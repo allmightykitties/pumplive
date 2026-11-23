@@ -1489,13 +1489,20 @@
       width: 100%;
     }
     .data-table {
-      width: max-content;
+      width: 100%;
       min-width: 100%;
       table-layout: fixed;
       border-collapse: separate;
       border-spacing: 0;
       text-align: left;
       font-size: 12.5px;
+    }
+    .th-filler, .td-filler {
+      padding: 0 !important;
+      border: none !important;
+      width: auto !important;
+      pointer-events: none;
+      background: transparent !important;
     }
     .data-table th {
       background: #0d121c;
@@ -3970,9 +3977,11 @@
 
     let draggedCol = null;
     let isDraggingCol = false;
+    let isResizingCol = false;
+    let wasJustResizingCol = false;
 
     function toggleSort(col) {
-      if (isDraggingCol) return;
+      if (isDraggingCol || isResizingCol || wasJustResizingCol) return;
       const select = document.getElementById('sortSelect');
       let newSort = 'newest';
 
@@ -4524,7 +4533,7 @@
       switch (colKey) {
         case 'status':
           return `
-            <th class="sortable-th col-draggable th-resizable" data-col="status" onclick="toggleSort('status')" style="width:${w}px; min-width:${w}px;" title="Drag handle to reorder • Click to sort by Status">
+            <th class="sortable-th col-draggable th-resizable" data-col="status" onclick="toggleSort('status')" style="width:${w}px; min-width:${w}px; max-width:${w}px;" title="Drag handle to reorder • Click to sort by Status">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span>STATUS${getSortIndicator('status')}</span>
@@ -4534,7 +4543,7 @@
           `;
         case 'token':
           return `
-            <th class="col-draggable th-resizable" data-col="token" style="width:${w}px; min-width:${w}px;" title="Drag handle to reorder column">
+            <th class="col-draggable th-resizable" data-col="token" style="width:${w}px; min-width:${w}px; max-width:${w}px;" title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span>TOKEN</span>
@@ -4544,7 +4553,7 @@
           `;
         case 'stream':
           return `
-            <th class="col-draggable th-resizable" data-col="stream" style="width:${w}px; min-width:${w}px;" title="Drag handle to reorder column">
+            <th class="col-draggable th-resizable" data-col="stream" style="width:${w}px; min-width:${w}px; max-width:${w}px;" title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span>STREAM</span>
@@ -4554,7 +4563,7 @@
           `;
         case 'mcap':
           return `
-            <th class="th-col-header col-draggable th-resizable" data-col="mcap" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag handle to reorder column">
+            <th class="th-col-header col-draggable th-resizable" data-col="mcap" style="width:${w}px; min-width:${w}px; max-width:${w}px; position: relative;" title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span class="col-title-btn" onclick="toggleSort('mcap')" title="Click to sort by Market Cap (High / Low)">
@@ -4588,7 +4597,7 @@
           `;
         case 'ath':
           return `
-            <th class="th-col-header col-draggable th-resizable" data-col="ath" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag handle to reorder column">
+            <th class="th-col-header col-draggable th-resizable" data-col="ath" style="width:${w}px; min-width:${w}px; max-width:${w}px; position: relative;" title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span class="col-title-btn" onclick="toggleSort('ath')" title="Click to sort by ATH Market Cap (High / Low)">
@@ -4622,7 +4631,7 @@
           `;
         case 'migrated':
           return `
-            <th class="th-col-header col-draggable th-resizable" data-col="migrated" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag handle to reorder column">
+            <th class="th-col-header col-draggable th-resizable" data-col="migrated" style="width:${w}px; min-width:${w}px; max-width:${w}px; position: relative;" title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span class="col-title-btn" title="Migration Status">
@@ -4649,7 +4658,7 @@
           `;
         case 'vol':
           return `
-            <th class="th-col-header col-draggable th-resizable" data-col="vol" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag handle to reorder column">
+            <th class="th-col-header col-draggable th-resizable" data-col="vol" style="width:${w}px; min-width:${w}px; max-width:${w}px; position: relative;" title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span class="col-title-btn" onclick="toggleSort('vol')" title="Click to sort by volume (High / Low / Reset)">
@@ -4666,7 +4675,7 @@
                   </div>
                   <div class="col-popover-list">
                     <button class="col-popover-item ${activeVol === '0' ? 'selected' : ''}" onclick="setVolumeFilter('0')">
-                      <span>All Volumes</span>
+                       <span>All Volumes</span>
                       ${activeVol === '0' ? '✓' : ''}
                     </button>
                     <button class="col-popover-item highlight-nonzero ${activeVol === 'nonzero' ? 'selected' : ''}" onclick="setVolumeFilter('nonzero')">
@@ -4711,7 +4720,7 @@
           `;
         case 'gain':
           return `
-            <th class="th-col-header col-draggable th-resizable" data-col="gain" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag handle to reorder column">
+            <th class="th-col-header col-draggable th-resizable" data-col="gain" style="width:${w}px; min-width:${w}px; max-width:${w}px; position: relative;" title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span class="col-title-btn" onclick="toggleSort('gain')" title="Sort by Gain / Performance">
@@ -4743,7 +4752,7 @@
           `;
         case 'created':
           return `
-            <th class="sortable-th col-draggable th-resizable" data-col="created" onclick="toggleSort('created')" style="width:${w}px; min-width:${w}px;" title="Drag handle to reorder • Click to sort by Age / Created">
+            <th class="sortable-th col-draggable th-resizable" data-col="created" onclick="toggleSort('created')" style="width:${w}px; min-width:${w}px; max-width:${w}px;" title="Drag handle to reorder • Click to sort by Age / Created">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span>CREATED${getSortIndicator('created')}</span>
@@ -4753,7 +4762,7 @@
           `;
         case 'duration':
           return `
-            <th class="sortable-th col-draggable th-resizable" data-col="duration" onclick="toggleSort('duration')" style="width:${w}px; min-width:${w}px;" title="Drag handle to reorder • Click to sort by Duration">
+            <th class="sortable-th col-draggable th-resizable" data-col="duration" onclick="toggleSort('duration')" style="width:${w}px; min-width:${w}px; max-width:${w}px;" title="Drag handle to reorder • Click to sort by Duration">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span>DURATION${getSortIndicator('duration')}</span>
@@ -4884,6 +4893,7 @@
       return `
         <tr class="${isLive ? 'table-row-live' : ''}">
           ${visibleCols.map(colKey => renderColCell(colKey, c, isLive, gainPct, gainBadgeClass, gainSign, avatar, avatarFallback, vol, durationHtml)).join('')}
+          <td class="td-filler"></td>
         </tr>
       `;
     }
@@ -4903,10 +4913,12 @@
         <table class="data-table ${isTextWrap ? 'text-wrap' : ''}">
           <colgroup>
             ${visibleCols.map(colKey => `<col data-col="${colKey}" style="width: ${colWidths[colKey] || defaultColWidths[colKey] || 120}px;">`).join('')}
+            <col class="col-filler" style="width: auto;">
           </colgroup>
           <thead>
             <tr>
               ${visibleCols.map(colKey => renderColHeader(colKey, activeVol, activeMcap, activeGain, activeAth, activeMigration)).join('')}
+              <th class="th-filler"></th>
             </tr>
           </thead>
           <tbody>
@@ -4996,10 +5008,17 @@
       });
     }
 
-    let isResizingCol = false;
     let resizeStartX = 0;
     let resizeStartWidth = 0;
     let resizingColKey = null;
+
+    // Suppress any click events generated during or immediately after column resize
+    window.addEventListener('click', (e) => {
+      if (wasJustResizingCol || isResizingCol) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    }, true);
 
     function initColumnResizers() {
       const tables = document.querySelectorAll('.data-table');
@@ -5050,6 +5069,9 @@
             function onMouseUp() {
               if (!isResizingCol) return;
               isResizingCol = false;
+              wasJustResizingCol = true;
+              setTimeout(() => { wasJustResizingCol = false; }, 300);
+
               resizer.classList.remove('resizing');
               document.body.classList.remove('col-resizing-active');
               document.removeEventListener('mousemove', onMouseMove);
