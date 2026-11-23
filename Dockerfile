@@ -7,12 +7,13 @@ COPY package.json ./
 COPY db.js tracker.js server.js ./
 COPY public ./public
 
-# Environment variables
-ENV PORT=3000
+# Environment variables (Fly.io standard is port 8080)
+ENV PORT=8080
 ENV HOST=0.0.0.0
 ENV DATABASE_PATH=/data/pump_tracker.db
 
-# Expose port and persistent volume for SQLite DB
+# Expose ports
+EXPOSE 8080
 EXPOSE 3000
 VOLUME ["/data"]
 

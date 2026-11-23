@@ -5,13 +5,18 @@ import { dirname } from 'node:path';
 // shortcut: single-process SQLite file, upgrade to Postgres/Turso if scaling horizontally
 const DB_FILE = process.env.DATABASE_PATH || './pump_tracker.db';
 
+let dbInstance;
 try {
-  mkdirSync(dirname(DB_FILE), { recursive: true });
-} catch {
-  // ignore if current dir
+  try {
+    mkdirSync(dirname(DB_FILE), { recursive: true });
+  } catch {}
+  dbInstance = new DatabaseSync(DB_FILE);
+} catch (err) {
+  console.error(`[DB] Could not open ${DB_FILE}: ${err.message}. Using ./pump_tracker.db`);
+  dbInstance = new DatabaseSync('./pump_tracker.db');
 }
 
-export const db = new DatabaseSync(DB_FILE);
+export const db = dbInstance;
 
 // Initialize schema
 db.exec(`

@@ -9,7 +9,7 @@ import { startTracker, stopTracker, trackerStats } from './tracker.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-const PORT = parseInt(process.env.PORT || '3000', 10);
+const PORT = parseInt(process.env.PORT || '8080', 10);
 const HOST = process.env.HOST || '0.0.0.0';
 
 const MIME_TYPES = {
@@ -114,6 +114,15 @@ if (process.env.NODE_ENV !== 'test') {
 server.listen(PORT, HOST, () => {
   console.log(`[Server] Pump Live & Ended Coins Tracker running on http://${HOST}:${PORT}`);
 });
+
+// Dual-port binding: also respond on secondary port (8080 <-> 3000) to prevent Fly proxy timeouts
+const secondaryPort = PORT === 8080 ? 3000 : 8080;
+try {
+  const secondaryServer = createServer(server.listeners('request')[0]);
+  secondaryServer.listen(secondaryPort, HOST, () => {
+    console.log(`[Server] Secondary listener active on http://${HOST}:${secondaryPort}`);
+  });
+} catch {}
 
 function gracefulShutdown(signal) {
   console.log(`[Server] Received ${signal}. Shutting down gracefully...`);
