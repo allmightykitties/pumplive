@@ -31,6 +31,42 @@ function sendJson(res, statusCode, data) {
   res.end(JSON.stringify(data));
 }
 
+let solPriceCache = { price: 0, change24h: 0, lastUpdated: 0 };
+let isFetchingSol = false;
+
+async function refreshSolPrice() {
+  if (isFetchingSol) return;
+  isFetchingSol = true;
+  try {
+    const res = await fetch('https://api.binance.com/api/v3/ticker/24hr?symbol=SOLUSDT', { signal: AbortSignal.timeout(3500) });
+    if (res.ok) {
+      const d = await res.json();
+      const p = parseFloat(d.lastPrice);
+      const ch = parseFloat(d.priceChangePercent);
+      if (!isNaN(p) && p > 0) {
+        solPriceCache = { price: p, change24h: isNaN(ch) ? 0 : ch, lastUpdated: Date.now() };
+      }
+    }
+  } catch (e) {
+    try {
+      const cbRes = await fetch('https://api.coinbase.com/v2/prices/SOL-USD/spot', { signal: AbortSignal.timeout(3500) });
+      if (cbRes.ok) {
+        const d = await cbRes.json();
+        const p = parseFloat(d.data?.amount);
+        if (!isNaN(p) && p > 0) {
+          solPriceCache = { price: p, change24h: solPriceCache.change24h || 0, lastUpdated: Date.now() };
+        }
+      }
+    } catch (e2) {}
+  } finally {
+    isFetchingSol = false;
+  }
+}
+
+// Initial fetch & refresh every 30s
+refreshSolPrice();
+setInterval(refreshSolPrice, 30000);
+
 const server = createServer((req, res) => {
   // CORS Preflight
   if (req.method === 'OPTIONS') {
@@ -77,6 +113,8 @@ const server = createServer((req, res) => {
     const stats = getStats();
     return sendJson(res, 200, {
       ...stats,
+      sol_price: solPriceCache.price,
+      sol_change_24h: solPriceCache.change24h,
       tracker: trackerStats
     });
   }
