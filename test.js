@@ -172,4 +172,34 @@ assert.strictEqual(formatExactDateTimeTest(null, {}), '--', 'Null timestamp must
 assert.strictEqual(formatExactDateTimeTest(1732414000, { timeFormat: '24h', dateFormat: 'iso', timezone: 'utc' }), formattedIso, 'Seconds ts must convert to ms');
 console.log('✓ Test 11 Passed: Created exact date-time formatting (12h/24h, ISO, seconds-to-ms, time_only) verified');
 
+// 12. Test Settings Modal & Dedicated Filter Drawer DOM structure in index.html
+import fs from 'node:fs';
+const indexHtml = fs.readFileSync('public/index.html', 'utf8');
+const requiredIds = [
+  'filterToggleBtn',
+  'settingsBtn',
+  'filterDrawer',
+  'settingsModal',
+  'colCheckboxGroup',
+  'tabBtnColumns',
+  'tabBtnDateTime',
+  'tabBtnDisplay',
+  'tabContentColumns',
+  'tabContentDateTime',
+  'tabContentDisplay',
+  'settingTimeFormat',
+  'settingDateFormat',
+  'settingTimezone',
+  'dateTimePreview',
+  'activeFilterBadge',
+  'filterDrawerBadge'
+];
+for (const id of requiredIds) {
+  assert(indexHtml.includes(`id="${id}"`), `index.html must include id="${id}"`);
+}
+assert(indexHtml.includes('function openSettingsModal'), 'index.html must define openSettingsModal');
+assert(indexHtml.includes('function closeSettingsModal'), 'index.html must define closeSettingsModal');
+assert(indexHtml.includes('function switchSettingsTab'), 'index.html must define switchSettingsTab');
+console.log('✓ Test 12 Passed: Settings modal, tabs, and dedicated filter drawer DOM structure verified');
+
 console.log('🎉 ALL EXTENDED TESTS PASSED!');

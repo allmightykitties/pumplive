@@ -522,6 +522,57 @@
       color: #fff !important;
     }
 
+    /* Settings Modal & Tabs */
+    .settings-tabs-bar {
+      display: flex;
+      gap: 4px;
+      padding: 10px 18px 0 18px;
+      border-bottom: 1px solid var(--card-border);
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .settings-tab-btn {
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 8px 12px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .settings-tab-btn:hover {
+      color: #fff;
+    }
+    .settings-tab-btn.active {
+      color: #60a5fa;
+      border-bottom-color: #60a5fa;
+    }
+    .settings-tab-content {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .settings-section-card {
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 8px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .settings-section-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
     /* Table Column Header & Popover Filters */
     .col-header-flex {
       display: inline-flex;
@@ -2391,9 +2442,13 @@
             <option value="duration">⌛ Longest Stream Duration</option>
           </select>
 
-          <button class="filter-btn" id="filterToggleBtn" onclick="toggleFilterDrawer()" title="Filter by metrics or toggle visible columns">
-            <span>⚙️ Columns & Filters</span>
+          <button class="filter-btn" id="filterToggleBtn" onclick="toggleFilterDrawer()" title="Filter coins by metrics">
+            <span>🌪️ Filters</span>
             <span class="active-filter-badge" id="activeFilterBadge" style="display:none">0</span>
+          </button>
+
+          <button class="filter-btn" id="settingsBtn" onclick="openSettingsModal()" title="Customize columns, widths, and date/time format">
+            <span>⚙️ Settings</span>
           </button>
 
           <button class="wrap-toggle-btn" id="wrapToggleBtn" onclick="toggleTextWrap()" title="Toggle text wrap in table cells">
@@ -2418,192 +2473,125 @@
         </div>
       </div>
 
-      <!-- Expandable Filter & Columns Drawer -->
+      <!-- Expandable Metric Filters Drawer -->
       <div class="filter-drawer" id="filterDrawer" style="display:none;">
-        <!-- Saved Filter Presets in Drawer -->
-        <div class="filter-section" style="padding-bottom: 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);">
-          <div class="filter-section-header">
-            <span class="filter-section-title">💾 Saved Filter Presets:</span>
-            <div style="display:flex; gap:6px;">
-              <button class="mini-btn" onclick="promptSaveCurrentFilter()" style="color:#00FFA3; border-color:rgba(0,255,163,0.35);">+ Save Current as Preset</button>
-              <button class="mini-btn" onclick="resetMetricFilters()">Reset All Filters</button>
-            </div>
+        <div class="filter-section-header" style="margin-bottom: 2px;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="filter-section-title" style="font-size:12px; color:#fff;">🌪️ Filter Tokens by Metrics:</span>
+            <span class="active-filter-badge" id="filterDrawerBadge" style="display:none">0 active</span>
           </div>
-          <div class="saved-presets-bar" id="savedPresetsChips" style="margin-top: 8px;">
-            <!-- Dynamically populated by renderSavedFilterPresets() -->
-          </div>
-        </div>
-        <!-- Show / Hide Columns -->
-        <div class="filter-section">
-          <div class="filter-section-header">
-            <span class="filter-section-title">Column Order, Width &amp; Visibility:</span>
-            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button class="mini-btn" onclick="setAllColumns(true)">Select All</button>
-              <button class="mini-btn" onclick="resetDefaultColumns()">Reset Visibility</button>
-              <button class="mini-btn" onclick="resetColumnOrder()">Reset Order</button>
-              <button class="mini-btn" onclick="resetColumnWidths()">Reset Widths</button>
-              <button class="mini-btn" id="wrapToggleBtnDrawer" onclick="toggleTextWrap()">↩ Text Wrap: <span id="wrapStateLabel">OFF</span></button>
-              <button class="mini-btn" id="drawerTimeQuickBtn" onclick="toggleTimeFormat()" title="Toggle 12-hour / 24-hour time">🕒 Clock: <span id="drawerTimeQuickLabel">12H</span></button>
-            </div>
-          </div>
-          <div class="col-checkbox-group" id="colCheckboxGroup">
-            <!-- Dynamically populated by renderDrawerColumns() -->
+          <div style="display:flex; gap:6px;">
+            <button class="mini-btn" onclick="promptSaveCurrentFilter()" style="color:#00FFA3; border-color:rgba(0,255,163,0.35);">+ Save Current as Preset</button>
+            <button class="mini-btn" onclick="resetMetricFilters()">Reset All Filters</button>
           </div>
         </div>
 
-        <!-- Filter Tokens by Metrics -->
-        <div class="filter-section" style="border-top: 1px solid rgba(255, 255, 255, 0.06); padding-top: 10px;">
-          <div class="filter-section-header">
-            <span class="filter-section-title">Filter Tokens by Metrics:</span>
-            <button class="mini-btn" onclick="resetMetricFilters()">Reset Filters</button>
+        <div class="metric-filter-grid">
+          <div class="filter-field">
+            <label>Min Volume (<span id="filterVolLabel">24H</span>):</label>
+            <select id="filterMinVol" onchange="onDrawerVolFilterChange(this.value)">
+              <option value="0">All Volumes</option>
+              <option value="nonzero">⚡ Active Vol (&gt; $0)</option>
+              <option value="green">🟢 High Vol (&gt; $5K)</option>
+              <option value="yellow">🟡 Mid Vol ($1K - $5K)</option>
+              <option value="yellow_plus">🟡 Mid+High (≥ $1K)</option>
+              <option value="red">🔴 Low Vol (&lt; $1K)</option>
+              <option value="100">&gt; $100</option>
+              <option value="500">&gt; $500</option>
+              <option value="1000">&gt; $1,000</option>
+              <option value="5000">&gt; $5,000</option>
+              <option value="10000">&gt; $10,000</option>
+              <option value="25000">&gt; $25,000</option>
+              <option value="50000">&gt; $50,000</option>
+            </select>
           </div>
-          <div class="metric-filter-grid">
-            <div class="filter-field">
-              <label>Min Volume (<span id="filterVolLabel">24H</span>):</label>
-              <select id="filterMinVol" onchange="onDrawerVolFilterChange(this.value)">
-                <option value="0">All Volumes</option>
-                <option value="nonzero">⚡ Active Vol (&gt; $0)</option>
-                <option value="green">🟢 High Vol (&gt; $5K)</option>
-                <option value="yellow">🟡 Mid Vol ($1K - $5K)</option>
-                <option value="yellow_plus">🟡 Mid+High (≥ $1K)</option>
-                <option value="red">🔴 Low Vol (&lt; $1K)</option>
-                <option value="100">&gt; $100</option>
-                <option value="500">&gt; $500</option>
-                <option value="1000">&gt; $1,000</option>
-                <option value="5000">&gt; $5,000</option>
-                <option value="10000">&gt; $10,000</option>
-                <option value="25000">&gt; $25,000</option>
-                <option value="50000">&gt; $50,000</option>
-              </select>
-            </div>
 
-            <div class="filter-field">
-              <label>Min Market Cap:</label>
-              <select id="filterMinMcap" onchange="applyMetricFilters()">
-                <option value="0">All MCAPs</option>
-                <option value="2000">&gt; $2,000</option>
-                <option value="5000">&gt; $5,000</option>
-                <option value="10000">&gt; $10,000</option>
-                <option value="25000">&gt; $25,000</option>
-                <option value="50000">&gt; $50,000</option>
-                <option value="100000">&gt; $100,000</option>
-              </select>
-            </div>
+          <div class="filter-field">
+            <label>Min Market Cap:</label>
+            <select id="filterMinMcap" onchange="applyMetricFilters()">
+              <option value="0">All MCAPs</option>
+              <option value="2000">&gt; $2,000</option>
+              <option value="5000">&gt; $5,000</option>
+              <option value="10000">&gt; $10,000</option>
+              <option value="25000">&gt; $25,000</option>
+              <option value="50000">&gt; $50,000</option>
+              <option value="100000">&gt; $100,000</option>
+            </select>
+          </div>
 
-            <div class="filter-field">
-              <label>Since Start Performance:</label>
-              <select id="filterGain" onchange="applyMetricFilters()">
-                <option value="all">All Tokens</option>
-                <option value="gainers">🚀 Gainers (&gt; 0%)</option>
-                <option value="losers">📉 Losers (&lt; 0%)</option>
-                <option value="moon">&gt; +25% Pump</option>
-                <option value="rocket">&gt; +100% Rocket</option>
-              </select>
-            </div>
+          <div class="filter-field">
+            <label>Since Start Performance:</label>
+            <select id="filterGain" onchange="applyMetricFilters()">
+              <option value="all">All Tokens</option>
+              <option value="gainers">🚀 Gainers (&gt; 0%)</option>
+              <option value="losers">📉 Losers (&lt; 0%)</option>
+              <option value="moon">&gt; +25% Pump</option>
+              <option value="rocket">&gt; +100% Rocket</option>
+            </select>
+          </div>
 
-            <div class="filter-field">
-              <label>Min Viewers:</label>
-              <select id="filterMinViewers" onchange="applyMetricFilters()">
-                <option value="0">All</option>
-                <option value="2">&gt;= 2 Viewers</option>
-                <option value="5">&gt;= 5 Viewers</option>
-                <option value="10">&gt;= 10 Viewers</option>
-                <option value="25">&gt;= 25 Viewers</option>
-              </select>
-            </div>
+          <div class="filter-field">
+            <label>Min Viewers:</label>
+            <select id="filterMinViewers" onchange="applyMetricFilters()">
+              <option value="0">All</option>
+              <option value="2">&gt;= 2 Viewers</option>
+              <option value="5">&gt;= 5 Viewers</option>
+              <option value="10">&gt;= 10 Viewers</option>
+              <option value="25">&gt;= 25 Viewers</option>
+            </select>
+          </div>
 
-            <div class="filter-field">
-              <label>Stream Duration:</label>
-              <select id="filterDuration" onchange="applyMetricFilters()">
-                <option value="0">Any Duration</option>
-                <option value="120">&gt; 2 mins</option>
-                <option value="300">&gt; 5 mins</option>
-                <option value="900">&gt; 15 mins</option>
-                <option value="1800">&gt; 30 mins</option>
-                <option value="3600">&gt; 1 hour</option>
-              </select>
-            </div>
+          <div class="filter-field">
+            <label>Stream Duration:</label>
+            <select id="filterDuration" onchange="applyMetricFilters()">
+              <option value="0">Any Duration</option>
+              <option value="120">&gt; 2 mins</option>
+              <option value="300">&gt; 5 mins</option>
+              <option value="900">&gt; 15 mins</option>
+              <option value="1800">&gt; 30 mins</option>
+              <option value="3600">&gt; 1 hour</option>
+            </select>
+          </div>
 
-            <div class="filter-field">
-              <label>Created / Age:</label>
-              <select id="filterAge" onchange="applyMetricFilters()">
-                <option value="0">Any Age</option>
-                <option value="3600">&lt; 1 hour old</option>
-                <option value="21600">&lt; 6 hours old</option>
-                <option value="86400">&lt; 24 hours old</option>
-                <option value="604800">&lt; 7 days old</option>
-              </select>
-            </div>
+          <div class="filter-field">
+            <label>Created / Age:</label>
+            <select id="filterAge" onchange="applyMetricFilters()">
+              <option value="0">Any Age</option>
+              <option value="3600">&lt; 1 hour old</option>
+              <option value="21600">&lt; 6 hours old</option>
+              <option value="86400">&lt; 24 hours old</option>
+              <option value="604800">&lt; 7 days old</option>
+            </select>
+          </div>
 
-            <div class="filter-field">
-              <label>Min ATH Market Cap:</label>
-              <select id="filterMinAth" onchange="applyMetricFilters()">
-                <option value="0">All ATHs</option>
-                <option value="5000">&gt; $5,000</option>
-                <option value="10000">&gt; $10,000</option>
-                <option value="25000">&gt; $25,000</option>
-                <option value="50000">&gt; $50,000</option>
-                <option value="69000">&gt; $69,000 (Curve Target)</option>
-                <option value="100000">&gt; $100,000</option>
-              </select>
-            </div>
+          <div class="filter-field">
+            <label>Min ATH Market Cap:</label>
+            <select id="filterMinAth" onchange="applyMetricFilters()">
+              <option value="0">All ATHs</option>
+              <option value="5000">&gt; $5,000</option>
+              <option value="10000">&gt; $10,000</option>
+              <option value="25000">&gt; $25,000</option>
+              <option value="50000">&gt; $50,000</option>
+              <option value="69000">&gt; $69,000 (Curve Target)</option>
+              <option value="100000">&gt; $100,000</option>
+            </select>
+          </div>
 
-            <div class="filter-field">
-              <label>Migration Status:</label>
-              <select id="filterMigration" onchange="applyMetricFilters()">
-                <option value="all">All Tokens</option>
-                <option value="migrated">🎓 Migrated to Raydium</option>
-                <option value="bonding">💊 Pump Bonding Curve</option>
-              </select>
-            </div>
+          <div class="filter-field">
+            <label>Migration Status:</label>
+            <select id="filterMigration" onchange="applyMetricFilters()">
+              <option value="all">All Tokens</option>
+              <option value="migrated">🎓 Migrated to Raydium</option>
+              <option value="bonding">💊 Pump Bonding Curve</option>
+            </select>
           </div>
         </div>
 
-        <!-- Date & Time Format Settings -->
-        <div class="filter-section" style="border-top: 1px solid rgba(255, 255, 255, 0.06); padding-top: 10px;">
-          <div class="filter-section-header">
-            <span class="filter-section-title">🕒 Date &amp; Time Format (Created Column):</span>
-            <div style="display:flex; gap:6px;">
-              <button class="mini-btn" id="timeFormatToggleBtn" onclick="toggleTimeFormat()" title="Quick toggle 12-hour or 24-hour clock">🕒 <span id="timeFormatQuickLabel">12H</span></button>
-              <button class="mini-btn" onclick="resetDateTimeSettings()">Reset Time Format</button>
-            </div>
-          </div>
-          <div class="metric-filter-grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));">
-            <div class="filter-field">
-              <label>Clock System:</label>
-              <select id="settingTimeFormat" onchange="updateDateTimeSetting('timeFormat', this.value)">
-                <option value="12h">12-Hour (e.g. 2:14 PM)</option>
-                <option value="24h">24-Hour (e.g. 14:14)</option>
-              </select>
-            </div>
-
-            <div class="filter-field">
-              <label>Date &amp; Time Format:</label>
-              <select id="settingDateFormat" onchange="updateDateTimeSetting('dateFormat', this.value)">
-                <option value="compact">Time • Date (e.g. 2:14 PM • Nov 24)</option>
-                <option value="time_only">Time Only (e.g. 2:14 PM)</option>
-                <option value="short">With Year (e.g. Nov 24, 2026 • 2:14 PM)</option>
-                <option value="iso">ISO (YYYY-MM-DD 14:14)</option>
-                <option value="eu">Day First (DD/MM/YYYY 14:14)</option>
-                <option value="us">Month First (MM/DD/YYYY 2:14 PM)</option>
-              </select>
-            </div>
-
-            <div class="filter-field">
-              <label>Timezone:</label>
-              <select id="settingTimezone" onchange="updateDateTimeSetting('timezone', this.value)">
-                <option value="local">Local Time (Browser)</option>
-                <option value="utc">UTC</option>
-              </select>
-            </div>
-
-            <div class="filter-field">
-              <label>Format Preview:</label>
-              <div id="dateTimePreview" style="font-size:12px; font-weight:600; color:var(--accent-green, #00FFA3); padding:8px 10px; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.08); border-radius:6px; font-variant-numeric:tabular-nums; display:flex; align-items:center; height:36px; box-sizing:border-box;">
-                --
-              </div>
-            </div>
-          </div>
+        <div style="font-size:11.5px; color:var(--text-muted); display:flex; justify-content:space-between; align-items:center; border-top:1px solid rgba(255,255,255,0.06); padding-top:8px; margin-top:2px;">
+          <span>Looking to reorder columns, adjust widths or change clock format?</span>
+          <button class="mini-btn" onclick="openSettingsModal()" style="display:flex; align-items:center; gap:5px; color:#fff;">
+            <span>⚙️ Open Settings</span>
+          </button>
         </div>
       </div>
     </div>
@@ -2724,6 +2712,154 @@
         <div style="display:flex; justify-content:flex-end; gap:8px;">
           <button onclick="closeCreateListModal()" style="background:none; border:1px solid rgba(255,255,255,0.1); color:var(--text-muted); padding:8px 14px; border-radius:6px; cursor:pointer; font-size:12px;">Cancel</button>
           <button onclick="submitCreateNewList()" style="background:var(--accent-green); border:none; color:#0b0e14; font-weight:700; padding:8px 16px; border-radius:6px; cursor:pointer; font-size:12px;">Create List</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-overlay" id="settingsModal" onclick="closeSettingsModal(event)">
+    <div class="modal-content" style="max-width: 680px; max-height: 88vh; display: flex; flex-direction: column;" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h3 style="font-size:15px; font-weight:700; color:#fff; display:flex; align-items:center; gap:8px; margin:0;">
+          <span>⚙️</span> Display &amp; Table Settings
+        </h3>
+        <button class="modal-close" onclick="closeSettingsModal()">&times;</button>
+      </div>
+
+      <!-- Settings Tab Bar -->
+      <div class="settings-tabs-bar">
+        <button class="settings-tab-btn active" id="tabBtnColumns" onclick="switchSettingsTab('columns')">
+          <span>📋</span> Columns &amp; Widths
+        </button>
+        <button class="settings-tab-btn" id="tabBtnDateTime" onclick="switchSettingsTab('datetime')">
+          <span>🕒</span> Date &amp; Time
+        </button>
+        <button class="settings-tab-btn" id="tabBtnDisplay" onclick="switchSettingsTab('display')">
+          <span>🎛️</span> Table &amp; General
+        </button>
+      </div>
+
+      <div class="settings-modal-body" style="padding: 16px 20px; overflow-y: auto; flex: 1; display:flex; flex-direction:column; gap:16px;">
+        <!-- Tab 1: Columns & Layout -->
+        <div id="tabContentColumns" class="settings-tab-content">
+          <div class="settings-section-card">
+            <div class="settings-section-card-header">
+              <span class="filter-section-title">Column Order, Visibility &amp; Widths</span>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button class="mini-btn" onclick="setAllColumns(true)">Select All</button>
+                <button class="mini-btn" onclick="resetDefaultColumns()">Reset Visibility</button>
+                <button class="mini-btn" onclick="resetColumnOrder()">Reset Order</button>
+                <button class="mini-btn" onclick="resetColumnWidths()">Reset Widths</button>
+              </div>
+            </div>
+            <p style="font-size:12px; color:var(--text-muted); margin:0; line-height:1.4;">
+              Reorder columns with <strong>◀ ▶</strong>, adjust column width with <strong>− / +</strong>, or uncheck boxes to hide columns. You can also drag column header borders directly in the table.
+            </p>
+            <div class="col-checkbox-group" id="colCheckboxGroup" style="margin-top:6px;">
+              <!-- Dynamically populated by renderDrawerColumns() -->
+            </div>
+          </div>
+
+          <div class="settings-section-card">
+            <div class="settings-section-card-header">
+              <span class="filter-section-title">Text Wrapping in Table Cells</span>
+              <button class="mini-btn" id="wrapToggleBtnSettings" onclick="toggleTextWrap()">
+                ↩ Wrap Text: <span id="wrapStateLabelSettings">OFF</span>
+              </button>
+            </div>
+            <p style="font-size:12px; color:var(--text-muted); margin:0;">
+              Wrap long stream descriptions and token names onto multiple lines instead of truncating them with ellipses.
+            </p>
+          </div>
+        </div>
+
+        <!-- Tab 2: Date & Time -->
+        <div id="tabContentDateTime" class="settings-tab-content" style="display:none;">
+          <div class="settings-section-card">
+            <div class="settings-section-card-header">
+              <span class="filter-section-title">🕒 Date &amp; Time Format (Created Column)</span>
+              <div style="display:flex; gap:6px;">
+                <button class="mini-btn" id="timeFormatToggleBtn" onclick="toggleTimeFormat()" title="Quick toggle 12-hour or 24-hour clock">🕒 <span id="timeFormatQuickLabel">12H</span></button>
+                <button class="mini-btn" onclick="resetDateTimeSettings()">Reset Time Format</button>
+              </div>
+            </div>
+
+            <div class="metric-filter-grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-top:4px;">
+              <div class="filter-field">
+                <label>Clock System:</label>
+                <select id="settingTimeFormat" onchange="updateDateTimeSetting('timeFormat', this.value)">
+                  <option value="12h">12-Hour (e.g. 2:14 PM)</option>
+                  <option value="24h">24-Hour (e.g. 14:14)</option>
+                </select>
+              </div>
+
+              <div class="filter-field">
+                <label>Date &amp; Time Layout:</label>
+                <select id="settingDateFormat" onchange="updateDateTimeSetting('dateFormat', this.value)">
+                  <option value="compact">Time • Date (e.g. 2:14 PM • Nov 24)</option>
+                  <option value="time_only">Time Only (e.g. 2:14 PM)</option>
+                  <option value="short">With Year (e.g. Nov 24, 2026 • 2:14 PM)</option>
+                  <option value="iso">ISO (YYYY-MM-DD 14:14)</option>
+                  <option value="eu">Day First (DD/MM/YYYY 14:14)</option>
+                  <option value="us">Month First (MM/DD/YYYY 2:14 PM)</option>
+                </select>
+              </div>
+
+              <div class="filter-field">
+                <label>Timezone:</label>
+                <select id="settingTimezone" onchange="updateDateTimeSetting('timezone', this.value)">
+                  <option value="local">Local Time (Browser)</option>
+                  <option value="utc">UTC</option>
+                </select>
+              </div>
+
+              <div class="filter-field">
+                <label>Format Live Preview:</label>
+                <div id="dateTimePreview" style="font-size:12px; font-weight:600; color:var(--accent-green, #00FFA3); padding:8px 10px; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.08); border-radius:6px; font-variant-numeric:tabular-nums; display:flex; align-items:center; height:36px; box-sizing:border-box;">
+                  --
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Table & General -->
+        <div id="tabContentDisplay" class="settings-tab-content" style="display:none;">
+          <div class="settings-section-card">
+            <span class="filter-section-title">Table Pagination &amp; Layout</span>
+            <div class="metric-filter-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
+              <div class="filter-field">
+                <label>Coins per page:</label>
+                <select id="settingPageSize" onchange="setPageSize(this.value)">
+                  <option value="25">25 coins per page</option>
+                  <option value="50">50 coins per page</option>
+                  <option value="100">100 coins per page</option>
+                  <option value="all">Show All Coins</option>
+                </select>
+              </div>
+              <div class="filter-field">
+                <label>Default View Mode:</label>
+                <select id="settingDefaultView" onchange="setViewMode(this.value)">
+                  <option value="list">Full Table (List View)</option>
+                  <option value="grid">Card Grid View</option>
+                  <option value="split">Dual Columns Split</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-section-card" style="border-color: rgba(239, 68, 68, 0.2);">
+            <div class="settings-section-card-header">
+              <span class="filter-section-title" style="color: #f87171;">⚠️ Factory Reset Preferences</span>
+              <button class="mini-btn" onclick="resetAllSettingsToDefault()" style="color: #f87171; border-color: rgba(239, 68, 68, 0.4);">
+                Reset All Settings to Defaults
+              </button>
+            </div>
+            <p style="font-size:12px; color:var(--text-muted); margin:0;">
+              Reset column order, visibility toggles, customized widths, and date format preferences to factory defaults.
+            </p>
+          </div>
         </div>
       </div>
     </div>
@@ -3221,11 +3357,73 @@
       const btn = document.getElementById('wrapToggleBtn');
       if (btn) btn.classList.toggle('active', isTextWrap);
 
+      const btnSettings = document.getElementById('wrapToggleBtnSettings');
+      if (btnSettings) btnSettings.classList.toggle('active', isTextWrap);
+
+      const labelSettings = document.getElementById('wrapStateLabelSettings');
+      if (labelSettings) labelSettings.textContent = isTextWrap ? 'ON' : 'OFF';
+
       const btnDrawer = document.getElementById('wrapToggleBtnDrawer');
       if (btnDrawer) btnDrawer.classList.toggle('active', isTextWrap);
 
       const label = document.getElementById('wrapStateLabel');
       if (label) label.textContent = isTextWrap ? 'ON' : 'OFF';
+    }
+
+    /* Settings Modal Controls */
+    function openSettingsModal(tab = 'columns') {
+      const modal = document.getElementById('settingsModal');
+      if (modal) {
+        modal.style.display = 'flex';
+        switchSettingsTab(tab);
+      }
+      const pageSel = document.getElementById('settingPageSize');
+      if (pageSel) pageSel.value = pageSize || '25';
+      const viewSel = document.getElementById('settingDefaultView');
+      if (viewSel) viewSel.value = currentView || 'grid';
+    }
+
+    function closeSettingsModal(e) {
+      if (e && e.target && e.target !== e.currentTarget) return;
+      const modal = document.getElementById('settingsModal');
+      if (modal) modal.style.display = 'none';
+    }
+
+    function switchSettingsTab(tab) {
+      const tabs = ['columns', 'datetime', 'display'];
+      tabs.forEach(t => {
+        const btn = document.getElementById(`tabBtn${t.charAt(0).toUpperCase() + t.slice(1)}`);
+        const content = document.getElementById(`tabContent${t.charAt(0).toUpperCase() + t.slice(1)}`);
+        if (btn) btn.classList.toggle('active', t === tab);
+        if (content) content.style.display = (t === tab) ? 'flex' : 'none';
+      });
+      if (tab === 'columns') {
+        renderDrawerColumns();
+      } else if (tab === 'datetime') {
+        updateDateTimeUI();
+      }
+    }
+
+    function resetAllSettingsToDefault() {
+      if (!confirm('Reset all table columns, widths, and date format preferences to defaults?')) return;
+      try {
+        localStorage.removeItem('pump_tracker_cols');
+        localStorage.removeItem('pump_tracker_col_order');
+        localStorage.removeItem('pump_col_widths');
+        localStorage.removeItem('pump_datetime_config');
+        localStorage.removeItem('pump_text_wrap');
+      } catch (e) {}
+      colConfig = { ...defaultCols };
+      colOrder.length = 0;
+      colOrder.push(...defaultColOrder);
+      colWidths = { ...defaultColWidths };
+      dateTimeConfig = { timeFormat: '12h', dateFormat: 'compact', timezone: 'local' };
+      isTextWrap = false;
+      updateTextWrapUI();
+      updateDateTimeUI();
+      renderDrawerColumns();
+      renderCurrentView();
+      alert('✓ All display and table settings have been reset to defaults.');
     }
 
     let dateTimeConfig = {
@@ -3865,9 +4063,6 @@
       if (minAth > 0) count++;
       if (migFilter !== 'all') count++;
 
-      const hiddenCols = Object.values(colConfig).filter(v => !v).length;
-      if (hiddenCols > 0) count += 1;
-
       const badge = document.getElementById('activeFilterBadge');
       if (badge) {
         if (count > 0) {
@@ -3875,6 +4070,16 @@
           badge.style.display = 'inline-block';
         } else {
           badge.style.display = 'none';
+        }
+      }
+
+      const drawerBadge = document.getElementById('filterDrawerBadge');
+      if (drawerBadge) {
+        if (count > 0) {
+          drawerBadge.textContent = `${count} active`;
+          drawerBadge.style.display = 'inline-block';
+        } else {
+          drawerBadge.style.display = 'none';
         }
       }
     }
@@ -5164,6 +5369,17 @@
     updateWalletUI();
     tryAutoConnectWallet();
     updateSavedBadges();
+
+    // Close modals on Escape key
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeSettingsModal();
+        closeWalletModal();
+        closeCoinListsModal();
+        closeCreateListModal();
+        closeModal();
+      }
+    });
 
     // Auto-refresh every 12 seconds
     fetchData();
