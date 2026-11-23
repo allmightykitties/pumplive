@@ -37,13 +37,14 @@
       z-index: 50;
     }
     .header-content {
-      max-width: 1440px;
+      max-width: 100%;
       margin: 0 auto;
+      padding: 0 4px;
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 16px;
+      gap: 14px;
     }
     .brand {
       display: flex;
@@ -108,9 +109,9 @@
       100% { opacity: 1; transform: scale(1); }
     }
     .container {
-      max-width: 1440px;
-      margin: 0 auto;
-      padding: 20px 24px;
+      max-width: 100%;
+      margin: 0;
+      padding: 12px 18px;
       flex: 1;
       width: 100%;
     }
@@ -118,11 +119,11 @@
       background: var(--card);
       border: 1px solid var(--card-border);
       border-radius: 12px;
-      padding: 14px 18px;
-      margin-bottom: 20px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
     }
     .controls-row-top {
       display: flex;
@@ -300,8 +301,8 @@
     /* Grid View */
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-      gap: 20px;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 14px;
     }
     .coin-card {
       background: var(--card);
@@ -573,28 +574,29 @@
     .table-container {
       background: var(--card);
       border: 1px solid var(--card-border);
-      border-radius: 12px;
+      border-radius: 10px;
       overflow-x: auto;
       box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+      width: 100%;
     }
     .data-table {
       width: 100%;
       border-collapse: collapse;
       text-align: left;
-      font-size: 13.5px;
+      font-size: 12.5px;
     }
     .data-table th {
       background: #0d121c;
       color: var(--text-muted);
-      font-size: 11.5px;
+      font-size: 10.5px;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      padding: 12px 14px;
+      padding: 7px 10px;
       border-bottom: 1px solid var(--card-border);
       white-space: nowrap;
     }
     .data-table td {
-      padding: 12px 14px;
+      padding: 6px 10px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.04);
       vertical-align: middle;
       white-space: nowrap;
@@ -605,22 +607,55 @@
     .table-token-cell {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
     }
     .table-avatar {
-      width: 32px;
-      height: 32px;
+      width: 26px;
+      height: 26px;
       border-radius: 50%;
       object-fit: cover;
       background: #1e2638;
       border: 1px solid var(--card-border);
     }
     .table-stream-title {
-      max-width: 220px;
+      max-width: 160px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
       color: #cbd5e1;
+      font-size: 12px;
+    }
+
+    /* Dual Columns (Split View) */
+    .split-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(540px, 1fr));
+      gap: 14px;
+      width: 100%;
+    }
+    .split-col {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .split-header {
+      background: #0d121c;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--card-border);
+      font-size: 12.5px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .split-header-badge {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.1);
     }
 
     /* Modal */
@@ -739,7 +774,10 @@
             ⊞ Card View
           </button>
           <button class="view-btn" id="btnViewList" onclick="setViewMode('list')">
-            ☰ List View
+            ☰ Full Table
+          </button>
+          <button class="view-btn" id="btnViewSplit" onclick="setViewMode('split')">
+            ⫴ Dual Columns
           </button>
         </div>
       </div>
@@ -885,6 +923,7 @@
       localStorage.setItem('pump_tracker_view', mode);
       document.getElementById('btnViewGrid').classList.toggle('active', mode === 'grid');
       document.getElementById('btnViewList').classList.toggle('active', mode === 'list');
+      document.getElementById('btnViewSplit').classList.toggle('active', mode === 'split');
       renderCurrentView();
     }
 
@@ -997,7 +1036,9 @@
         return;
       }
 
-      if (currentView === 'list') {
+      if (currentView === 'split') {
+        renderSplitView(container, cachedCoins);
+      } else if (currentView === 'list') {
         renderListView(container, cachedCoins);
       } else {
         renderGridView(container, cachedCoins);
@@ -1111,98 +1152,152 @@
       `;
     }
 
+    function renderTableRow(c) {
+      const isLive = c.is_currently_live === 1;
+      const gainPct = c.gain_since_start_pct || 0;
+      const gainClass = gainPct > 0 ? 'gain-positive' : (gainPct < 0 ? 'gain-negative' : 'gain-neutral');
+      const gainSign = gainPct > 0 ? '+' : '';
+      const avatar = c.image_uri || 'https://thumbnails.pump.fun/default.png';
+      const vol = getVolumeForTf(c, currentTf);
+
+      let durationText = '';
+      if (isLive) {
+        const liveSecSoFar = Math.max(0, Math.floor((Date.now() - (c.first_seen_live_at || Date.now())) / 1000));
+        durationText = `${formatDuration(liveSecSoFar)} (ongoing)`;
+      } else {
+        durationText = `${formatDuration(c.total_stream_duration_sec)} (ended ${timeAgo(c.stream_ended_at)})`;
+      }
+
+      return `
+        <tr>
+          <td>
+            ${isLive
+              ? `<span class="badge badge-live" style="font-size:10px; padding:3px 6px;">
+                   <div class="pulse-dot" style="background:#fff; width:5px; height:5px;"></div> LIVE (${c.num_participants || 0})
+                 </span>`
+              : `<span class="badge badge-ended" style="font-size:10px; padding:3px 6px;">⏹️ ENDED</span>`
+            }
+          </td>
+          <td>
+            <div class="table-token-cell">
+              <img class="table-avatar" src="${avatar}" alt="${c.symbol}" onerror="this.src='https://thumbnails.pump.fun/default.png'">
+              <div>
+                <div style="display:flex; align-items:center; gap:5px;">
+                  <span style="font-weight:700; color:#fff;">${escapeHtml(c.name)}</span>
+                  <span class="coin-ticker">$${escapeHtml(c.symbol)}</span>
+                </div>
+                <div class="mint-row" style="margin-top:2px;">
+                  <span>${c.mint.slice(0, 4)}...${c.mint.slice(-4)}</span>
+                  <button class="copy-mint-btn" onclick="copyMint('${c.mint}', this)" title="Copy Mint">📋</button>
+                </div>
+              </div>
+            </div>
+          </td>
+          <td>
+            <div class="table-stream-title" title="${escapeHtml(c.livestream_title || '')}">
+              ${escapeHtml(c.livestream_title || 'Untitled Stream')}
+            </div>
+          </td>
+          <td style="font-weight:700; color:#fff;">${formatUsd(c.market_cap_usd)}</td>
+          <td style="font-weight:700; color:#38bdf8;">${formatUsd(vol)}</td>
+          <td class="${gainClass}" style="font-weight:700;">${gainSign}${gainPct}%</td>
+          <td style="color:var(--text-muted); font-size:11.5px;">${timeAgo(c.created_timestamp)}</td>
+          <td style="color:var(--text-muted); font-size:11.5px;">${durationText}</td>
+          <td>
+            <div style="display:flex; align-items:center; gap:4px;">
+              ${isLive ? `
+                <button onclick="playStream('${c.playlist_url || ''}', '${escapeHtml(c.livestream_title || c.name)}', '${c.mint}')" class="action-link" style="background:#ef4444; color:#fff; border:none; cursor:pointer;" title="Watch Stream">
+                  ▶
+                </button>
+              ` : ''}
+              <a href="https://pump.fun/coin/${c.mint}" target="_blank" class="action-link btn-pump" title="Pump.fun">
+                💊
+              </a>
+              <a href="https://dexscreener.com/solana/${c.mint}" target="_blank" class="action-link btn-dex" title="DexScreener">
+                📈
+              </a>
+              <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="action-link btn-gmgn" title="GMGN.ai">
+                🦁
+              </a>
+            </div>
+          </td>
+        </tr>
+      `;
+    }
+
+    function getTableHtml(coins) {
+      if (!coins || coins.length === 0) {
+        return `<div style="padding: 24px; text-align: center; color: var(--text-muted); font-size: 13px;">No coins in this list</div>`;
+      }
+      return `
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Status</th>
+              <th>Token</th>
+              <th>Stream</th>
+              <th>Market Cap</th>
+              <th>${currentTf.toUpperCase()} Vol</th>
+              <th>Since Start</th>
+              <th>Created</th>
+              <th>Duration</th>
+              <th>Trade / View</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${coins.map(c => renderTableRow(c)).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
     function renderListView(container, coins) {
       container.innerHTML = `
         <div class="table-container">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Status</th>
-                <th>Token</th>
-                <th>Livestream</th>
-                <th>Market Cap</th>
-                <th>${currentTf.toUpperCase()} Volume</th>
-                <th>Since Start</th>
-                <th>Created / Age</th>
-                <th>Stream Duration</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${coins.map(c => {
-                const isLive = c.is_currently_live === 1;
-                const gainPct = c.gain_since_start_pct || 0;
-                const gainClass = gainPct > 0 ? 'gain-positive' : (gainPct < 0 ? 'gain-negative' : 'gain-neutral');
-                const gainSign = gainPct > 0 ? '+' : '';
-                const avatar = c.image_uri || 'https://thumbnails.pump.fun/default.png';
-                const vol = getVolumeForTf(c, currentTf);
+          ${getTableHtml(coins)}
+        </div>
+      `;
+    }
 
-                let durationText = '';
-                if (isLive) {
-                  const liveSecSoFar = Math.max(0, Math.floor((Date.now() - (c.first_seen_live_at || Date.now())) / 1000));
-                  durationText = `${formatDuration(liveSecSoFar)} (ongoing)`;
-                } else {
-                  durationText = `${formatDuration(c.total_stream_duration_sec)} (ended ${timeAgo(c.stream_ended_at)})`;
-                }
+    function renderSplitView(container, coins) {
+      let leftList = [];
+      let rightList = [];
+      let leftTitle = '';
+      let rightTitle = '';
 
-                return `
-                  <tr>
-                    <td>
-                      ${isLive
-                        ? `<span class="badge badge-live" style="font-size:10px; padding:3px 7px;">
-                             <div class="pulse-dot" style="background:#fff; width:6px; height:6px;"></div> LIVE (${c.num_participants || 0})
-                           </span>`
-                        : `<span class="badge badge-ended" style="font-size:10px; padding:3px 7px;">⏹️ ENDED</span>`
-                      }
-                    </td>
-                    <td>
-                      <div class="table-token-cell">
-                        <img class="table-avatar" src="${avatar}" alt="${c.symbol}" onerror="this.src='https://thumbnails.pump.fun/default.png'">
-                        <div>
-                          <div style="display:flex; align-items:center; gap:6px;">
-                            <span style="font-weight:700; color:#fff;">${escapeHtml(c.name)}</span>
-                            <span class="coin-ticker">$${escapeHtml(c.symbol)}</span>
-                          </div>
-                          <div class="mint-row" style="margin-top:2px;">
-                            <span>${c.mint.slice(0, 5)}...${c.mint.slice(-5)}</span>
-                            <button class="copy-mint-btn" onclick="copyMint('${c.mint}', this)" title="Copy Mint">📋</button>
-                          </div>
-                        </div>
-                      </div>
-                    </td>
-                    <td>
-                      <div class="table-stream-title" title="${escapeHtml(c.livestream_title || '')}">
-                        ${escapeHtml(c.livestream_title || 'Untitled Stream')}
-                      </div>
-                    </td>
-                    <td style="font-weight:700; color:#fff;">${formatUsd(c.market_cap_usd)}</td>
-                    <td style="font-weight:700; color:#38bdf8;">${formatUsd(vol)}</td>
-                    <td class="${gainClass}" style="font-weight:700;">${gainSign}${gainPct}%</td>
-                    <td style="color:var(--text-muted); font-size:12px;">${timeAgo(c.created_timestamp)}</td>
-                    <td style="color:var(--text-muted); font-size:12px;">${durationText}</td>
-                    <td>
-                      <div style="display:flex; align-items:center; gap:6px;">
-                        ${isLive ? `
-                          <button onclick="playStream('${c.playlist_url || ''}', '${escapeHtml(c.livestream_title || c.name)}', '${c.mint}')" class="action-link" style="background:#ef4444; color:#fff; border:none; cursor:pointer;" title="Watch Stream">
-                            ▶
-                          </button>
-                        ` : ''}
-                        <a href="https://pump.fun/coin/${c.mint}" target="_blank" class="action-link btn-pump" title="Pump.fun">
-                          💊
-                        </a>
-                        <a href="https://dexscreener.com/solana/${c.mint}" target="_blank" class="action-link btn-dex" title="DexScreener">
-                          📈
-                        </a>
-                        <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="action-link btn-gmgn" title="GMGN.ai">
-                          🦁
-                        </a>
-                      </div>
-                    </td>
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table>
+      if (currentStatus === 'all') {
+        leftList = coins.filter(c => c.is_currently_live === 1);
+        rightList = coins.filter(c => c.is_currently_live === 0);
+        leftTitle = `🔴 Live Streams Now`;
+        rightTitle = `⏹️ Ended Streams`;
+      } else {
+        const half = Math.ceil(coins.length / 2);
+        leftList = coins.slice(0, half);
+        rightList = coins.slice(half);
+        leftTitle = `${currentStatus === 'live' ? '🔴 Live Now' : '⏹️ Ended Streams'} (Part 1)`;
+        rightTitle = `${currentStatus === 'live' ? '🔴 Live Now' : '⏹️ Ended Streams'} (Part 2)`;
+      }
+
+      container.innerHTML = `
+        <div class="split-grid">
+          <div class="split-col">
+            <div class="split-header">
+              <span>${leftTitle}</span>
+              <span class="split-header-badge">${leftList.length} tokens</span>
+            </div>
+            <div style="overflow-x: auto;">
+              ${getTableHtml(leftList)}
+            </div>
+          </div>
+          <div class="split-col">
+            <div class="split-header">
+              <span>${rightTitle}</span>
+              <span class="split-header-badge">${rightList.length} tokens</span>
+            </div>
+            <div style="overflow-x: auto;">
+              ${getTableHtml(rightList)}
+            </div>
+          </div>
         </div>
       `;
     }
@@ -1220,6 +1315,7 @@
     // Set initial view button state
     document.getElementById('btnViewGrid').classList.toggle('active', currentView === 'grid');
     document.getElementById('btnViewList').classList.toggle('active', currentView === 'list');
+    document.getElementById('btnViewSplit').classList.toggle('active', currentView === 'split');
 
     // Auto-refresh every 12 seconds
     fetchData();
