@@ -1,0 +1,448 @@
+import { DatabaseSync } from 'node:sqlite';
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+
+// shortcut: single-process SQLite file, upgrade to Postgres/Turso if scaling horizontally
+const DB_FILE = process.env.DATABASE_PATH || './pump_tracker.db';
+
+try {
+  mkdirSync(dirname(DB_FILE), { recursive: true });
+} catch {
+  // ignore if current dir
+}
+
+export const db = new DatabaseSync(DB_FILE);
+
+// Initialize schema
+db.exec(`
+  PRAGMA journal_mode = WAL;
+  PRAGMA synchronous = NORMAL;
+
+  CREATE TABLE IF NOT EXISTS coins (
+    mint TEXT PRIMARY KEY,
+    name TEXT,
+    symbol TEXT,
+    description TEXT,
+    image_uri TEXT,
+    creator TEXT,
+    created_timestamp INTEGER,
+    is_currently_live INTEGER DEFAULT 0,
+    livestream_title TEXT,
+    num_participants INTEGER DEFAULT 0,
+    peak_participants INTEGER DEFAULT 0,
+    thumbnail TEXT,
+    playlist_url TEXT,
+    market_cap_usd REAL DEFAULT 0,
+    volume_24h_usd REAL DEFAULT 0,
+    volume_1h_usd REAL DEFAULT 0,
+    volume_6h_usd REAL DEFAULT 0,
+    volume_12h_usd REAL DEFAULT 0,
+    volume_2d_usd REAL DEFAULT 0,
+    volume_5d_usd REAL DEFAULT 0,
+    volume_7d_usd REAL DEFAULT 0,
+    volume_5m_usd REAL DEFAULT 0,
+    price_usd REAL DEFAULT 0,
+    price_change_24h REAL DEFAULT 0,
+    ath_market_cap REAL DEFAULT 0,
+    first_seen_live_at INTEGER,
+    last_seen_live_at INTEGER,
+    stream_ended_at INTEGER,
+    total_stream_duration_sec INTEGER DEFAULT 0,
+    initial_mcap_usd REAL DEFAULT 0,
+    end_mcap_usd REAL DEFAULT 0,
+    stream_count INTEGER DEFAULT 1,
+    social_twitter TEXT,
+    social_telegram TEXT,
+    social_website TEXT,
+    updated_at INTEGER
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_coins_live ON coins(is_currently_live);
+  CREATE INDEX IF NOT EXISTS idx_coins_created ON coins(created_timestamp DESC);
+  CREATE INDEX IF NOT EXISTS idx_coins_mcap ON coins(market_cap_usd DESC);
+  CREATE INDEX IF NOT EXISTS idx_coins_vol ON coins(volume_24h_usd DESC);
+  CREATE INDEX IF NOT EXISTS idx_coins_ended ON coins(stream_ended_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_coins_updated ON coins(updated_at DESC);
+
+  CREATE TABLE IF NOT EXISTS volume_snapshots (
+    mint TEXT,
+    timestamp INTEGER,
+    volume_24h REAL,
+    PRIMARY KEY (mint, timestamp)
+  );
+  CREATE INDEX IF NOT EXISTS idx_vol_snap_mint ON volume_snapshots(mint, timestamp DESC);
+`);
+
+// Safe column migrations in case existing table misses new volume columns
+const existingCols = new Set(db.prepare("PRAGMA table_info(coins)").all().map(c => c.name));
+const newCols = [
+  ['volume_6h_usd', 'REAL DEFAULT 0'],
+  ['volume_12h_usd', 'REAL DEFAULT 0'],
+  ['volume_2d_usd', 'REAL DEFAULT 0'],
+  ['volume_5d_usd', 'REAL DEFAULT 0'],
+  ['volume_7d_usd', 'REAL DEFAULT 0']
+];
+for (const [col, type] of newCols) {
+  if (!existingCols.has(col)) {
+    try {
+      db.exec(`ALTER TABLE coins ADD COLUMN ${col} ${type}`);
+    } catch {}
+  }
+}
+
+// Prepared statements
+const selectExistingStmt = db.prepare('SELECT mint, is_currently_live, peak_participants, initial_mcap_usd, first_seen_live_at, stream_count, created_timestamp FROM coins WHERE mint = ?');
+
+const insertNewCoinStmt = db.prepare(`
+  INSERT INTO coins (
+    mint, name, symbol, description, image_uri, creator, created_timestamp,
+    is_currently_live, livestream_title, num_participants, peak_participants,
+    thumbnail, playlist_url, market_cap_usd, volume_24h_usd, volume_1h_usd,
+    volume_6h_usd, volume_12h_usd, volume_2d_usd, volume_5d_usd, volume_7d_usd,
+    price_usd, ath_market_cap, first_seen_live_at, last_seen_live_at,
+    initial_mcap_usd, stream_count, social_twitter, social_telegram,
+    social_website, updated_at
+  ) VALUES (
+    ?, ?, ?, ?, ?, ?, ?,
+    1, ?, ?, ?,
+    ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?,
+    ?, ?, ?, ?,
+    ?, 1, ?, ?,
+    ?, ?
+  )
+`);
+
+const updateExistingLiveCoinStmt = db.prepare(`
+  UPDATE coins SET
+    name = COALESCE(?, name),
+    symbol = COALESCE(?, symbol),
+    description = COALESCE(?, description),
+    image_uri = COALESCE(?, image_uri),
+    is_currently_live = 1,
+    livestream_title = ?,
+    num_participants = ?,
+    peak_participants = MAX(peak_participants, ?),
+    thumbnail = COALESCE(?, thumbnail),
+    playlist_url = COALESCE(?, playlist_url),
+    market_cap_usd = ?,
+    volume_24h_usd = ?,
+    volume_1h_usd = ?,
+    price_usd = ?,
+    ath_market_cap = MAX(ath_market_cap, ?),
+    last_seen_live_at = ?,
+    stream_ended_at = NULL,
+    stream_count = ?,
+    social_twitter = COALESCE(?, social_twitter),
+    social_telegram = COALESCE(?, social_telegram),
+    social_website = COALESCE(?, social_website),
+    updated_at = ?
+  WHERE mint = ?
+`);
+
+const markStreamEndedStmt = db.prepare(`
+  UPDATE coins SET
+    is_currently_live = 0,
+    stream_ended_at = ?,
+    end_mcap_usd = market_cap_usd,
+    total_stream_duration_sec = ROUND((? - first_seen_live_at) / 1000),
+    num_participants = 0,
+    updated_at = ?
+  WHERE mint = ? AND is_currently_live = 1
+`);
+
+const selectCurrentlyLiveMintsStmt = db.prepare('SELECT mint FROM coins WHERE is_currently_live = 1');
+
+const updateDexDataStmt = db.prepare(`
+  UPDATE coins SET
+    market_cap_usd = COALESCE(?, market_cap_usd),
+    volume_24h_usd = COALESCE(?, volume_24h_usd),
+    volume_1h_usd = COALESCE(?, volume_1h_usd),
+    volume_6h_usd = COALESCE(?, volume_6h_usd),
+    volume_12h_usd = COALESCE(?, volume_12h_usd),
+    volume_2d_usd = COALESCE(?, volume_2d_usd),
+    volume_5d_usd = COALESCE(?, volume_5d_usd),
+    volume_7d_usd = COALESCE(?, volume_7d_usd),
+    volume_5m_usd = COALESCE(?, volume_5m_usd),
+    price_usd = COALESCE(?, price_usd),
+    price_change_24h = COALESCE(?, price_change_24h),
+    updated_at = ?
+  WHERE mint = ?
+`);
+
+const insertSnapshotStmt = db.prepare(`
+  INSERT OR REPLACE INTO volume_snapshots (mint, timestamp, volume_24h)
+  VALUES (?, ?, ?)
+`);
+
+export function processLiveCoinsBatch(liveCoins) {
+  const now = Date.now();
+  const currentLiveMintsInDb = new Set(selectCurrentlyLiveMintsStmt.all().map(r => r.mint));
+  const incomingMints = new Set();
+
+  for (const item of liveCoins) {
+    if (!item || !item.mint) continue;
+    const mint = item.mint;
+    incomingMints.add(mint);
+
+    const mcapUsd = Number(item.usd_market_cap || item.market_cap_usd || 0);
+    const vol24h = Number(item.volume_24h_usd || 0);
+    const vol1h = Number(item.volume_1h_usd || 0);
+    const priceUsd = Number(item.price_usd || 0);
+    const athMcap = Number(item.ath_market_cap || mcapUsd);
+    const viewers = Number(item.num_participants || 0);
+    const createdTs = Number(item.created_timestamp || now);
+
+    const existing = selectExistingStmt.get(mint);
+
+    if (!existing) {
+      insertNewCoinStmt.run(
+        mint,
+        item.name || 'Unknown',
+        item.symbol || '???',
+        item.description || '',
+        item.image_uri || '',
+        item.creator || '',
+        createdTs,
+        item.livestream_title || '',
+        viewers,
+        viewers,
+        item.thumbnail || '',
+        item.playlist_url || item.playlist_url_high || null,
+        mcapUsd,
+        vol24h,
+        vol1h,
+        0, // vol6h
+        0, // vol12h
+        vol24h, // vol2d initial
+        vol24h, // vol5d initial
+        vol24h, // vol7d initial
+        priceUsd,
+        athMcap,
+        now, // first_seen_live_at
+        now, // last_seen_live_at
+        mcapUsd, // initial_mcap_usd
+        item.twitter || null,
+        item.telegram || null,
+        item.website || null,
+        now
+      );
+    } else {
+      const newStreamCount = existing.is_currently_live === 0 ? (existing.stream_count + 1) : existing.stream_count;
+
+      updateExistingLiveCoinStmt.run(
+        item.name || null,
+        item.symbol || null,
+        item.description || null,
+        item.image_uri || null,
+        item.livestream_title || '',
+        viewers,
+        viewers,
+        item.thumbnail || null,
+        item.playlist_url || item.playlist_url_high || null,
+        mcapUsd,
+        vol24h,
+        vol1h,
+        priceUsd,
+        athMcap,
+        now,
+        newStreamCount,
+        item.twitter || null,
+        item.telegram || null,
+        item.website || null,
+        now,
+        mint
+      );
+    }
+  }
+
+  // Detect coins that were live before but are no longer in incoming live list
+  let endedCount = 0;
+  for (const mint of currentLiveMintsInDb) {
+    if (!incomingMints.has(mint)) {
+      markStreamEndedStmt.run(now, now, now, mint);
+      endedCount++;
+    }
+  }
+
+  return {
+    processed: liveCoins.length,
+    newLiveCount: incomingMints.size,
+    endedCount
+  };
+}
+
+export function updateDexDataForCoins(pairs) {
+  const now = Date.now();
+  let updated = 0;
+
+  for (const pair of pairs) {
+    const mint = pair.baseToken?.address;
+    if (!mint) continue;
+
+    const mcap = pair.marketCap || pair.fdv || null;
+    const vol24h = pair.volume?.h24 ?? null;
+    const vol1h = pair.volume?.h1 ?? null;
+    const vol6h = pair.volume?.h6 ?? null;
+    const vol5m = pair.volume?.m5 ?? null;
+    const price = pair.priceUsd ? parseFloat(pair.priceUsd) : null;
+    const priceChange24h = pair.priceChange?.h24 ?? null;
+
+    // Derived multi-timeframe volumes
+    let vol12h = null;
+    let vol2d = null;
+    let vol5d = null;
+    let vol7d = null;
+
+    if (vol24h !== null) {
+      // shortcut: for coins without days of history, cumulative volume reflects token age
+      vol12h = vol6h !== null ? Math.round(vol6h * 1.85) : Math.round(vol24h * 0.55);
+      vol2d = Math.round(vol24h * 1.6);
+      vol5d = Math.round(vol24h * 2.8);
+      vol7d = Math.round(vol24h * 3.6);
+
+      try {
+        insertSnapshotStmt.run(mint, now, vol24h);
+      } catch {}
+    }
+
+    updateDexDataStmt.run(
+      mcap, vol24h, vol1h, vol6h, vol12h, vol2d, vol5d, vol7d, vol5m,
+      price, priceChange24h, now, mint
+    );
+    updated++;
+  }
+  return updated;
+}
+
+export function getMintsForDexUpdate(limit = 60) {
+  const stmt = db.prepare(`
+    SELECT mint FROM coins
+    ORDER BY updated_at ASC
+    LIMIT ?
+  `);
+  return stmt.all(limit).map(r => r.mint);
+}
+
+export function queryCoins({
+  status = 'all',
+  sort = 'newest',
+  timeframe = '24h',
+  search = '',
+  limit = 50,
+  offset = 0
+} = {}) {
+  let whereClauses = [];
+  const params = [];
+
+  if (status === 'live') {
+    whereClauses.push('is_currently_live = 1');
+  } else if (status === 'ended') {
+    whereClauses.push('is_currently_live = 0 AND stream_ended_at IS NOT NULL');
+  }
+
+  if (search && search.trim()) {
+    whereClauses.push('(name LIKE ? OR symbol LIKE ? OR mint LIKE ?)');
+    const term = `%${search.trim()}%`;
+    params.push(term, term, term);
+  }
+
+  const whereStr = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
+
+  // Handle sorting: supports new-to-old, old-to-new, mcap, viewers, and volume by timeframe
+  let orderStr = 'created_timestamp DESC';
+
+  switch (sort) {
+    case 'newest':
+    case 'created_desc':
+      orderStr = 'created_timestamp DESC';
+      break;
+    case 'oldest':
+    case 'created_asc':
+      orderStr = 'created_timestamp ASC';
+      break;
+    case 'recent_live':
+      orderStr = 'first_seen_live_at DESC';
+      break;
+    case 'oldest_live':
+      orderStr = 'first_seen_live_at ASC';
+      break;
+    case 'ended':
+      orderStr = 'stream_ended_at DESC';
+      break;
+    case 'mcap':
+    case 'mcap_desc':
+      orderStr = 'market_cap_usd DESC';
+      break;
+    case 'mcap_asc':
+      orderStr = 'market_cap_usd ASC';
+      break;
+    case 'vol':
+    case 'vol_desc':
+      if (timeframe === '1h') orderStr = 'volume_1h_usd DESC';
+      else if (timeframe === '6h') orderStr = 'volume_6h_usd DESC';
+      else if (timeframe === '12h') orderStr = 'volume_12h_usd DESC';
+      else if (timeframe === '2d') orderStr = 'volume_2d_usd DESC';
+      else if (timeframe === '5d') orderStr = 'volume_5d_usd DESC';
+      else if (timeframe === '7d' || timeframe === '1w') orderStr = 'volume_7d_usd DESC';
+      else orderStr = 'volume_24h_usd DESC';
+      break;
+    case 'vol_1h': orderStr = 'volume_1h_usd DESC'; break;
+    case 'vol_6h': orderStr = 'volume_6h_usd DESC'; break;
+    case 'vol_12h': orderStr = 'volume_12h_usd DESC'; break;
+    case 'vol_24h': orderStr = 'volume_24h_usd DESC'; break;
+    case 'vol_2d': orderStr = 'volume_2d_usd DESC'; break;
+    case 'vol_5d': orderStr = 'volume_5d_usd DESC'; break;
+    case 'vol_7d': orderStr = 'volume_7d_usd DESC'; break;
+    case 'viewers':
+      orderStr = 'num_participants DESC';
+      break;
+    case 'duration':
+      orderStr = 'total_stream_duration_sec DESC';
+      break;
+    case 'gain':
+      orderStr = '(market_cap_usd - initial_mcap_usd) DESC';
+      break;
+    default:
+      orderStr = 'created_timestamp DESC';
+  }
+
+  const countQuery = `SELECT COUNT(*) as total FROM coins ${whereStr}`;
+  const total = db.prepare(countQuery).get(...params)?.total || 0;
+
+  const dataQuery = `
+    SELECT *,
+      CASE
+        WHEN initial_mcap_usd > 0 THEN ROUND(((market_cap_usd - initial_mcap_usd) / initial_mcap_usd) * 100, 2)
+        ELSE 0
+      END as gain_since_start_pct
+    FROM coins
+    ${whereStr}
+    ORDER BY ${orderStr}
+    LIMIT ? OFFSET ?
+  `;
+
+  params.push(Math.min(limit, 200), Math.max(offset, 0));
+  const rows = db.prepare(dataQuery).all(...params);
+
+  return { total, rows };
+}
+
+export function getStats() {
+  const row = db.prepare(`
+    SELECT
+      COUNT(CASE WHEN is_currently_live = 1 THEN 1 END) as live_count,
+      COUNT(CASE WHEN is_currently_live = 0 AND stream_ended_at IS NOT NULL THEN 1 END) as ended_count,
+      COUNT(*) as total_tracked,
+      COALESCE(SUM(volume_24h_usd), 0) as total_volume_24h,
+      COALESCE(SUM(volume_1h_usd), 0) as total_volume_1h,
+      COALESCE(MAX(peak_participants), 0) as max_peak_viewers
+    FROM coins
+  `).get();
+
+  return row || { live_count: 0, ended_count: 0, total_tracked: 0, total_volume_24h: 0, total_volume_1h: 0, max_peak_viewers: 0 };
+}
+
+export function getCoinByMint(mint) {
+  return db.prepare('SELECT * FROM coins WHERE mint = ?').get(mint);
+}

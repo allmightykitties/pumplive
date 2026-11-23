@@ -1,0 +1,130 @@
+import { createServer } from 'node:http';
+import { readFileSync, existsSync } from 'node:fs';
+import { join, extname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { dirname } from 'node:path';
+import { queryCoins, getStats, getCoinByMint } from './db.js';
+import { startTracker, stopTracker, trackerStats } from './tracker.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+const PORT = parseInt(process.env.PORT || '3000', 10);
+const HOST = process.env.HOST || '0.0.0.0';
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon'
+};
+
+function sendJson(res, statusCode, data) {
+  res.writeHead(statusCode, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Access-Control-Allow-Origin': '*',
+    'Cache-Control': 'no-cache, no-store, must-revalidate'
+  });
+  res.end(JSON.stringify(data));
+}
+
+const server = createServer((req, res) => {
+  // CORS Preflight
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type'
+    });
+    return res.end();
+  }
+
+  const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  const pathname = parsedUrl.pathname;
+
+  // Health check for Docker / Cloud platforms
+  if (pathname === '/health') {
+    const stats = getStats();
+    return sendJson(res, 200, {
+      status: 'ok',
+      uptime_sec: Math.round(process.uptime()),
+      stats,
+      tracker: trackerStats
+    });
+  }
+
+  // API: Get Coins list with filter/sort/search
+  if (pathname === '/api/coins') {
+    const status = parsedUrl.searchParams.get('status') || 'all';
+    const sort = parsedUrl.searchParams.get('sort') || 'newest';
+    const timeframe = parsedUrl.searchParams.get('timeframe') || '24h';
+    const search = parsedUrl.searchParams.get('search') || '';
+    const limit = parseInt(parsedUrl.searchParams.get('limit') || '50', 10);
+    const offset = parseInt(parsedUrl.searchParams.get('offset') || '0', 10);
+
+    const result = queryCoins({ status, sort, timeframe, search, limit, offset });
+    return sendJson(res, 200, result);
+  }
+
+  // API: Get Global Stats
+  if (pathname === '/api/stats') {
+    const stats = getStats();
+    return sendJson(res, 200, {
+      ...stats,
+      tracker: trackerStats
+    });
+  }
+
+  // API: Single coin lookup
+  if (pathname.startsWith('/api/coins/')) {
+    const mint = pathname.replace('/api/coins/', '').trim();
+    const coin = getCoinByMint(mint);
+    if (!coin) {
+      return sendJson(res, 404, { error: 'Coin not found' });
+    }
+    return sendJson(res, 200, coin);
+  }
+
+  // Serve Frontend / Static Files
+  let filePath = join(__dirname, 'public', pathname === '/' ? 'index.html' : pathname);
+  if (!existsSync(filePath) || !filePath.startsWith(join(__dirname, 'public'))) {
+    filePath = join(__dirname, 'public', 'index.html');
+  }
+
+  try {
+    const ext = extname(filePath);
+    const contentType = MIME_TYPES[ext] || 'text/html';
+    const content = readFileSync(filePath);
+    res.writeHead(200, { 'Content-Type': contentType });
+    res.end(content);
+  } catch (err) {
+    res.writeHead(500, { 'Content-Type': 'text/plain' });
+    res.end('Internal Server Error');
+  }
+});
+
+// Start tracking if not in test mode
+if (process.env.NODE_ENV !== 'test') {
+  startTracker();
+}
+
+server.listen(PORT, HOST, () => {
+  console.log(`[Server] Pump Live & Ended Coins Tracker running on http://${HOST}:${PORT}`);
+});
+
+function gracefulShutdown(signal) {
+  console.log(`[Server] Received ${signal}. Shutting down gracefully...`);
+  stopTracker();
+  server.close(() => {
+    console.log('[Server] Closed all connections. Exiting.');
+    process.exit(0);
+  });
+}
+
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+
+export { server };

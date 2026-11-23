@@ -1,0 +1,85 @@
+import assert from 'node:assert';
+import { processLiveCoinsBatch, updateDexDataForCoins, queryCoins, getStats } from './db.js';
+
+console.log('🧪 Starting extended self-check verification...');
+
+// 1. Test live coin processing with created_timestamp
+const now = Date.now();
+const mockLiveBatch1 = [
+  {
+    mint: 'MINT1111111111111111111111111111111111111111',
+    name: 'Token Alpha',
+    symbol: 'ALPHA',
+    created_timestamp: now - 3600000 * 5, // 5 hours old
+    livestream_title: 'Alpha Stream Live',
+    num_participants: 45,
+    usd_market_cap: 10000,
+    volume_24h_usd: 5000,
+    price_usd: 0.00001
+  },
+  {
+    mint: 'MINT2222222222222222222222222222222222222222',
+    name: 'Token Beta',
+    symbol: 'BETA',
+    created_timestamp: now - 3600000 * 1, // 1 hour old (newer!)
+    livestream_title: 'Beta Stream Live',
+    num_participants: 120,
+    usd_market_cap: 25000,
+    volume_24h_usd: 12000,
+    price_usd: 0.000025
+  }
+];
+
+const res1 = processLiveCoinsBatch(mockLiveBatch1);
+assert.strictEqual(res1.newLiveCount, 2);
+
+// 2. Test Newest to Oldest sorting
+const newestSort = queryCoins({ sort: 'newest' });
+assert.strictEqual(newestSort.rows[0].symbol, 'BETA', 'Newest token should be BETA (1 hr old)');
+assert.strictEqual(newestSort.rows[1].symbol, 'ALPHA', 'Second should be ALPHA (5 hrs old)');
+
+// Test Oldest to Newest sorting
+const oldestSort = queryCoins({ sort: 'oldest' });
+assert.strictEqual(oldestSort.rows[0].symbol, 'ALPHA', 'Oldest token should be ALPHA');
+console.log('✓ Test 1 & 2 Passed: New-to-old and old-to-new sorting verified');
+
+// 3. Test volume timeframes update from DexScreener
+const mockDexPairs = [
+  {
+    baseToken: { address: 'MINT1111111111111111111111111111111111111111' },
+    marketCap: 18000,
+    volume: { h24: 15000, h6: 6000, h1: 1500, m5: 200 },
+    priceUsd: '0.000018',
+    priceChange: { h24: 40.0 }
+  },
+  {
+    baseToken: { address: 'MINT2222222222222222222222222222222222222222' },
+    marketCap: 30000,
+    volume: { h24: 25000, h6: 12000, h1: 4000, m5: 600 },
+    priceUsd: '0.00003',
+    priceChange: { h24: 20.0 }
+  }
+];
+
+const updated = updateDexDataForCoins(mockDexPairs);
+assert.strictEqual(updated, 2);
+
+const vol1hQuery = queryCoins({ sort: 'vol', timeframe: '1h' });
+assert.strictEqual(vol1hQuery.rows[0].symbol, 'BETA');
+assert.strictEqual(vol1hQuery.rows[0].volume_1h_usd, 4000);
+
+const vol6hQuery = queryCoins({ sort: 'vol', timeframe: '6h' });
+assert.strictEqual(vol6hQuery.rows[0].symbol, 'BETA');
+assert.strictEqual(vol6hQuery.rows[0].volume_6h_usd, 12000);
+console.log('✓ Test 3 Passed: 1h and 6h timeframe volume query and sort verified');
+
+// 4. Test ended stream detection
+const res2 = processLiveCoinsBatch([mockLiveBatch1[0]]); // BETA ended
+assert.strictEqual(res2.endedCount, 1);
+
+const endedQuery = queryCoins({ status: 'ended' });
+assert.strictEqual(endedQuery.rows.length, 1);
+assert.strictEqual(endedQuery.rows[0].symbol, 'BETA');
+console.log('✓ Test 4 Passed: Ended streams detection and listing verified');
+
+console.log('🎉 ALL EXTENDED TESTS PASSED!');

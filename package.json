@@ -1,0 +1,14 @@
+{
+  "name": "pump-live-tracker",
+  "version": "1.0.0",
+  "description": "24/7 Pump.fun live coins and ended live streams volume and market cap tracker",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "DATABASE_PATH=:memory: node test.js"
+  },
+  "keywords": ["pumpfun", "solana", "crypto", "tracker", "livestreams"],
+  "author": "",
+  "license": "MIT"
+}
