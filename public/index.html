@@ -1531,6 +1531,80 @@
       border-right: 3px solid #38bdf8 !important;
       background: rgba(56, 189, 248, 0.12) !important;
     }
+    .th-resizable {
+      position: relative !important;
+      box-sizing: border-box;
+    }
+    .col-resizer {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 8px;
+      cursor: col-resize;
+      user-select: none;
+      z-index: 10;
+      transition: background 0.15s ease;
+    }
+    .col-resizer::after {
+      content: '';
+      position: absolute;
+      top: 25%;
+      bottom: 25%;
+      right: 2px;
+      width: 2px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 1px;
+      transition: background 0.15s ease;
+    }
+    .col-resizer:hover,
+    .col-resizer.resizing {
+      background: rgba(0, 255, 163, 0.25);
+    }
+    .col-resizer:hover::after,
+    .col-resizer.resizing::after {
+      background: #00FFA3;
+      box-shadow: 0 0 6px rgba(0, 255, 163, 0.8);
+    }
+    body.col-resizing-active,
+    body.col-resizing-active * {
+      cursor: col-resize !important;
+      user-select: none !important;
+    }
+    .col-width-stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+      padding: 1px 3px;
+      margin: 0 4px;
+    }
+    .col-w-btn {
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0 4px;
+      line-height: 14px;
+      border-radius: 3px;
+      transition: all 0.15s ease;
+    }
+    .col-w-btn:hover {
+      background: rgba(255, 255, 255, 0.15);
+      color: #00FFA3;
+    }
+    .col-w-val {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #cbd5e1;
+      min-width: 34px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
     .col-order-pill {
       display: inline-flex;
       align-items: center;
@@ -1613,7 +1687,7 @@
       gap: 4px;
     }
     .table-stream-title {
-      max-width: 180px;
+      max-width: 100%;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -2300,11 +2374,12 @@
         <!-- Show / Hide Columns -->
         <div class="filter-section">
           <div class="filter-section-header">
-            <span class="filter-section-title">Column Order &amp; Visibility:</span>
-            <div style="display:flex; gap:6px;">
+            <span class="filter-section-title">Column Order, Width &amp; Visibility:</span>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
               <button class="mini-btn" onclick="setAllColumns(true)">Select All</button>
               <button class="mini-btn" onclick="resetDefaultColumns()">Reset Visibility</button>
               <button class="mini-btn" onclick="resetColumnOrder()">Reset Order</button>
+              <button class="mini-btn" onclick="resetColumnWidths()">Reset Widths</button>
             </div>
           </div>
           <div class="col-checkbox-group" id="colCheckboxGroup">
@@ -2975,6 +3050,48 @@
       duration: 'Duration'
     };
 
+    const defaultColWidths = {
+      status: 110,
+      token: 280,
+      stream: 180,
+      vol: 120,
+      migrated: 120,
+      mcap: 120,
+      ath: 120,
+      gain: 115,
+      created: 110,
+      duration: 150
+    };
+    let colWidths = { ...defaultColWidths };
+    try {
+      const savedWidths = localStorage.getItem('pump_col_widths');
+      if (savedWidths) {
+        colWidths = { ...defaultColWidths, ...JSON.parse(savedWidths) };
+      }
+    } catch (e) {}
+
+    function adjustColWidth(colKey, delta) {
+      const cur = colWidths[colKey] || defaultColWidths[colKey] || 120;
+      const minW = 60;
+      const maxW = 800;
+      const newW = Math.max(minW, Math.min(maxW, cur + delta));
+      colWidths[colKey] = newW;
+      try {
+        localStorage.setItem('pump_col_widths', JSON.stringify(colWidths));
+      } catch (e) {}
+      renderCurrentView();
+      renderDrawerColumns();
+    }
+
+    function resetColumnWidths() {
+      colWidths = { ...defaultColWidths };
+      try {
+        localStorage.setItem('pump_col_widths', JSON.stringify(colWidths));
+      } catch (e) {}
+      renderCurrentView();
+      renderDrawerColumns();
+    }
+
     function moveColumn(fromCol, toCol, insertBefore = true) {
       const fromIdx = colOrder.indexOf(fromCol);
       if (fromIdx === -1) return;
@@ -3022,6 +3139,7 @@
         ${colOrder.map((colKey, idx) => {
           const isVisible = colConfig[colKey] !== false;
           const label = colLabels[colKey] || colKey;
+          const w = colWidths[colKey] || defaultColWidths[colKey] || 120;
           return `
             <div class="col-order-pill" data-col="${colKey}">
               <button class="col-move-btn" onclick="moveColStep('${colKey}', -1)" title="Move left" ${idx === 0 ? 'disabled style="opacity:0.3; cursor:not-allowed;"' : ''}>◀</button>
@@ -3029,6 +3147,11 @@
                 <input type="checkbox" id="col-${colKey}" onchange="toggleCol('${colKey}', this.checked)" ${isVisible ? 'checked' : ''}>
                 <span>${label}</span>
               </label>
+              <div class="col-width-stepper" title="Adjust column width (pixels)">
+                <button class="col-w-btn" onclick="adjustColWidth('${colKey}', -20)" title="Narrow column (−20px)">−</button>
+                <span class="col-w-val">${w}px</span>
+                <button class="col-w-btn" onclick="adjustColWidth('${colKey}', 20)" title="Widen column (+20px)">+</button>
+              </div>
               <button class="col-move-btn" onclick="moveColStep('${colKey}', 1)" title="Move right" ${idx === colOrder.length - 1 ? 'disabled style="opacity:0.3; cursor:not-allowed;"' : ''}>▶</button>
             </div>
           `;
@@ -4097,37 +4220,43 @@
     }
 
     function renderColHeader(colKey, activeVol, activeMcap, activeGain, activeAth = 0, activeMigration = 'all') {
+      const w = colWidths[colKey] || defaultColWidths[colKey] || 120;
+      const resizerHtml = `<div class="col-resizer" data-col="${colKey}" title="Drag to adjust column width • Double-click to reset"></div>`;
+
       switch (colKey) {
         case 'status':
           return `
-            <th class="sortable-th col-draggable" draggable="true" data-col="status" onclick="toggleSort('status')" title="Drag to reorder • Click to sort by Status">
+            <th class="sortable-th col-draggable th-resizable" draggable="true" data-col="status" onclick="toggleSort('status')" style="width:${w}px; min-width:${w}px;" title="Drag to reorder • Click to sort by Status">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span>STATUS${getSortIndicator('status')}</span>
               </div>
+              ${resizerHtml}
             </th>
           `;
         case 'token':
           return `
-            <th class="col-draggable" draggable="true" data-col="token" title="Drag to reorder column">
+            <th class="col-draggable th-resizable" draggable="true" data-col="token" style="width:${w}px; min-width:${w}px;" title="Drag to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span>TOKEN</span>
               </div>
+              ${resizerHtml}
             </th>
           `;
         case 'stream':
           return `
-            <th class="col-draggable" draggable="true" data-col="stream" title="Drag to reorder column">
+            <th class="col-draggable th-resizable" draggable="true" data-col="stream" style="width:${w}px; min-width:${w}px;" title="Drag to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span>STREAM</span>
               </div>
+              ${resizerHtml}
             </th>
           `;
         case 'mcap':
           return `
-            <th class="th-col-header col-draggable" draggable="true" data-col="mcap" style="position: relative;" title="Drag to reorder column">
+            <th class="th-col-header col-draggable th-resizable" draggable="true" data-col="mcap" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span class="col-title-btn" onclick="toggleSort('mcap')" title="Click to sort by Market Cap (High / Low)">
@@ -4156,11 +4285,12 @@
                   </div>
                 </div>
               </div>
+              ${resizerHtml}
             </th>
           `;
         case 'ath':
           return `
-            <th class="th-col-header col-draggable" draggable="true" data-col="ath" style="position: relative;" title="Drag to reorder column">
+            <th class="th-col-header col-draggable th-resizable" draggable="true" data-col="ath" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span class="col-title-btn" onclick="toggleSort('ath')" title="Click to sort by ATH Market Cap (High / Low)">
@@ -4189,11 +4319,12 @@
                   </div>
                 </div>
               </div>
+              ${resizerHtml}
             </th>
           `;
         case 'migrated':
           return `
-            <th class="th-col-header col-draggable" draggable="true" data-col="migrated" style="position: relative;" title="Drag to reorder column">
+            <th class="th-col-header col-draggable th-resizable" draggable="true" data-col="migrated" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span class="col-title-btn" title="Migration Status">
@@ -4215,11 +4346,12 @@
                   </div>
                 </div>
               </div>
+              ${resizerHtml}
             </th>
           `;
         case 'vol':
           return `
-            <th class="th-col-header col-draggable" draggable="true" data-col="vol" style="position: relative;" title="Drag to reorder column">
+            <th class="th-col-header col-draggable th-resizable" draggable="true" data-col="vol" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span class="col-title-btn" onclick="toggleSort('vol')" title="Click to sort by volume (High / Low / Reset)">
@@ -4276,11 +4408,12 @@
                   </div>
                 </div>
               </div>
+              ${resizerHtml}
             </th>
           `;
         case 'gain':
           return `
-            <th class="th-col-header col-draggable" draggable="true" data-col="gain" style="position: relative;" title="Drag to reorder column">
+            <th class="th-col-header col-draggable th-resizable" draggable="true" data-col="gain" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span class="col-title-btn" onclick="toggleSort('gain')" title="Sort by Gain / Performance">
@@ -4307,24 +4440,27 @@
                   </div>
                 </div>
               </div>
+              ${resizerHtml}
             </th>
           `;
         case 'created':
           return `
-            <th class="sortable-th col-draggable" draggable="true" data-col="created" onclick="toggleSort('created')" title="Drag to reorder • Click to sort by Age / Created">
+            <th class="sortable-th col-draggable th-resizable" draggable="true" data-col="created" onclick="toggleSort('created')" style="width:${w}px; min-width:${w}px;" title="Drag to reorder • Click to sort by Age / Created">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span>CREATED${getSortIndicator('created')}</span>
               </div>
+              ${resizerHtml}
             </th>
           `;
         case 'duration':
           return `
-            <th class="sortable-th col-draggable" draggable="true" data-col="duration" onclick="toggleSort('duration')" title="Drag to reorder • Click to sort by Duration">
+            <th class="sortable-th col-draggable th-resizable" draggable="true" data-col="duration" onclick="toggleSort('duration')" style="width:${w}px; min-width:${w}px;" title="Drag to reorder • Click to sort by Duration">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span>DURATION${getSortIndicator('duration')}</span>
               </div>
+              ${resizerHtml}
             </th>
           `;
         default:
@@ -4537,6 +4673,92 @@
       });
     }
 
+    let isResizingCol = false;
+    let resizeStartX = 0;
+    let resizeStartWidth = 0;
+    let resizingColKey = null;
+    let resizingTh = null;
+
+    function initColumnResizers() {
+      const tables = document.querySelectorAll('.data-table');
+      if (!tables.length) return;
+
+      tables.forEach(table => {
+        const resizers = table.querySelectorAll('.col-resizer');
+        resizers.forEach(resizer => {
+          resizer.addEventListener('click', (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+          });
+
+          resizer.addEventListener('mousedown', (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            isResizingCol = true;
+            resizingColKey = resizer.getAttribute('data-col');
+            resizingTh = resizer.closest('th');
+            if (!resizingTh) return;
+
+            resizingTh.setAttribute('draggable', 'false');
+            resizeStartX = e.clientX;
+            resizeStartWidth = resizingTh.offsetWidth;
+            resizer.classList.add('resizing');
+            document.body.classList.add('col-resizing-active');
+
+            function onMouseMove(moveEvent) {
+              if (!isResizingCol || !resizingTh) return;
+              moveEvent.preventDefault();
+              const delta = moveEvent.clientX - resizeStartX;
+              const minW = 60;
+              const maxW = 800;
+              const newW = Math.max(minW, Math.min(maxW, Math.round(resizeStartWidth + delta)));
+
+              colWidths[resizingColKey] = newW;
+              document.querySelectorAll(`.data-table th[data-col="${resizingColKey}"]`).forEach(th => {
+                th.style.width = newW + 'px';
+                th.style.minWidth = newW + 'px';
+              });
+            }
+
+            function onMouseUp() {
+              if (!isResizingCol) return;
+              isResizingCol = false;
+              resizer.classList.remove('resizing');
+              document.body.classList.remove('col-resizing-active');
+              if (resizingTh) {
+                resizingTh.setAttribute('draggable', 'true');
+              }
+              document.removeEventListener('mousemove', onMouseMove);
+              document.removeEventListener('mouseup', onMouseUp);
+
+              try {
+                localStorage.setItem('pump_col_widths', JSON.stringify(colWidths));
+              } catch (err) {}
+
+              renderDrawerColumns();
+            }
+
+            document.addEventListener('mousemove', onMouseMove);
+            document.addEventListener('mouseup', onMouseUp);
+          });
+
+          resizer.addEventListener('dblclick', (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            const colKey = resizer.getAttribute('data-col');
+            if (defaultColWidths[colKey]) {
+              colWidths[colKey] = defaultColWidths[colKey];
+              try {
+                localStorage.setItem('pump_col_widths', JSON.stringify(colWidths));
+              } catch (err) {}
+              renderCurrentView();
+              renderDrawerColumns();
+            }
+          });
+        });
+      });
+    }
+
     function renderListView(container, coins) {
       container.innerHTML = `
         <div class="table-container">
@@ -4544,6 +4766,7 @@
         </div>
       `;
       setupTableDragAndDrop();
+      initColumnResizers();
     }
 
     function renderSplitView(container, coins) {
@@ -4588,6 +4811,7 @@
         </div>
       `;
       setupTableDragAndDrop();
+      initColumnResizers();
     }
 
     function escapeHtml(str) {
