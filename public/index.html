@@ -811,8 +811,20 @@
     .card-gmgn-badges {
       display: flex;
       align-items: center;
-      gap: 5px;
+      gap: 6px;
       margin-left: auto;
+    }
+    .card-vol-box {
+      display: flex;
+      align-items: baseline;
+      gap: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+    .vol-lbl {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
     }
     .card-vol-badge {
       font-size: 11px;
@@ -2132,7 +2144,12 @@
                       <span title="${durationText}">⏱️ ${timeAgo(c.created_timestamp)}</span>
                     </div>
                     <div class="card-gmgn-badges">
-                      ${colConfig.vol ? `<span class="card-vol-badge ${getVolColorClass(vol)}" title="${currentTf.toUpperCase()} Volume">${formatUsd(vol)}</span>` : ''}
+                      ${colConfig.vol ? `
+                        <div class="card-vol-box" title="${currentTf.toUpperCase()} Volume">
+                          <span class="vol-lbl">Vol</span>
+                          <span class="card-vol-badge ${getVolColorClass(vol)}">${formatUsd(vol)}</span>
+                        </div>
+                      ` : ''}
                       ${colConfig.gain ? `<span class="gain-badge ${gainClass === 'gain-positive' ? 'gain-badge-positive' : (gainClass === 'gain-negative' ? 'gain-badge-negative' : 'gain-badge-neutral')}" title="Since Start Gain">${gainSign}${gainPct}%</span>` : ''}
                     </div>
                   </div>
