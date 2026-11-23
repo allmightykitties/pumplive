@@ -768,14 +768,14 @@
       flex: 1;
     }
     .coin-avatar-mini {
-      width: 26px;
-      height: 26px;
+      width: 32px;
+      height: 32px;
       border-radius: 50%;
       object-fit: cover;
       background: #1e2638;
-      border: 1.5px solid rgba(255, 255, 255, 0.15);
+      border: 1.5px solid rgba(255, 255, 255, 0.18);
       flex-shrink: 0;
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
     }
     .coin-name-gmgn {
       font-weight: 700;
@@ -1112,22 +1112,27 @@
     .table-token-cell {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
     }
     .table-token-info {
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: 3px;
     }
     .table-avatar {
-      width: 44px;
-      height: 44px;
+      width: 56px;
+      height: 56px;
       border-radius: 50%;
       object-fit: cover;
       background: #1e2638;
-      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      border: 2px solid rgba(255, 255, 255, 0.18);
       flex-shrink: 0;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .table-avatar:hover {
+      transform: scale(1.06);
+      border-color: rgba(255, 255, 255, 0.35);
     }
     .token-sub-row {
       display: flex;
