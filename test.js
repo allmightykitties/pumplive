@@ -112,6 +112,14 @@ assert.strictEqual(bondingCoins.rows.length, 2, 'Both tokens are still on bondin
 // 9. Test combined preset filters (e.g. min_mcap + min_vol + migrated)
 const combinedPreset = queryCoins({ min_mcap: 10000, min_vol: 4000, migrated: 'bonding' });
 assert.strictEqual(combinedPreset.rows.length, 2, 'Both ALPHA and BETA match bonding + mcap >= 10k + vol >= 4k');
-console.log('✓ Test 7, 8 & 9 Passed: ATH sorting, migration filtering, and combined preset query verified');
+
+// 10. Test pagination (limit & offset)
+const page1 = queryCoins({ limit: 1, offset: 0 });
+const page2 = queryCoins({ limit: 1, offset: 1 });
+assert.strictEqual(page1.rows.length, 1, 'Page 1 has 1 item');
+assert.strictEqual(page2.rows.length, 1, 'Page 2 has 1 item');
+assert.notStrictEqual(page1.rows[0].mint, page2.rows[0].mint, 'Page 1 and Page 2 contain different items');
+assert.strictEqual(page1.total, 2, 'Total remains accurate regardless of limit');
+console.log('✓ Test 7, 8, 9 & 10 Passed: ATH, migration, preset query, and pagination verified');
 
 console.log('🎉 ALL EXTENDED TESTS PASSED!');

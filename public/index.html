@@ -938,6 +938,85 @@
       border-color: #00FFA3;
       box-shadow: 0 0 10px rgba(0, 255, 163, 0.35);
     }
+    .pagination-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 20px;
+      padding: 12px 18px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      flex-wrap: wrap;
+    }
+    .pagination-info {
+      font-size: 12.5px;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .pagination-controls {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .page-btn {
+      min-width: 34px;
+      height: 32px;
+      padding: 0 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 7px;
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+    .page-btn:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.3);
+      color: #fff;
+    }
+    .page-btn.active {
+      background: rgba(0, 255, 163, 0.18);
+      border-color: rgba(0, 255, 163, 0.55);
+      color: #00FFA3;
+      box-shadow: 0 0 10px rgba(0, 255, 163, 0.25);
+    }
+    .page-btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+    .page-ellipsis {
+      color: #64748b;
+      font-size: 13px;
+      padding: 0 4px;
+      user-select: none;
+    }
+    .page-size-selector {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .page-size-select {
+      background: rgba(11, 15, 22, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 6px;
+      color: #f1f5f9;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      outline: none;
+      cursor: pointer;
+    }
     .badge-migrated {
       display: inline-flex;
       align-items: center;
@@ -2164,7 +2243,7 @@
             <input type="text" id="searchInput" class="search-input" placeholder="Search ticker, name, mint..." oninput="onSearch()">
           </div>
 
-          <select id="sortSelect" class="sort-select" onchange="fetchData()">
+          <select id="sortSelect" class="sort-select" onchange="currentPage = 1; fetchData();">
             <option value="newest">⏱️ Newest Created (New to Old)</option>
             <option value="oldest">⏳ Oldest Created (Old to New)</option>
             <option value="recent_live">🔴 Recently Started Stream</option>
@@ -2475,6 +2554,8 @@
     let searchTimeout = null;
     let hlsInstance = null;
     let cachedCoins = [];
+    let pageSize = localStorage.getItem('pump_page_size') || '25';
+    let currentPage = 1;
 
     // Wallet State & Solana Connection
     let currentWallet = localStorage.getItem('pump_wallet_address') || '';
@@ -3035,6 +3116,7 @@
 
     function setTab(status) {
       currentStatus = status;
+      currentPage = 1;
       document.querySelectorAll('.tab-btn').forEach(b => {
         if (status.startsWith('list:')) {
           b.classList.toggle('active', b.id === 'listsDropdownBtn');
@@ -3074,6 +3156,7 @@
     }
 
     function onSearch() {
+      currentPage = 1;
       clearTimeout(searchTimeout);
       searchTimeout = setTimeout(fetchData, 250);
     }
@@ -3317,11 +3400,13 @@
     }
 
     function applyMetricFilters() {
+      currentPage = 1;
       updateFilterBadge();
       renderCurrentView();
     }
 
     function resetMetricFilters() {
+      currentPage = 1;
       activeFilterPresetId = null;
       renderSavedFilterPresets();
 
@@ -3489,6 +3574,7 @@
       }
 
       select.value = newSort;
+      currentPage = 1;
       fetchData();
     }
 
@@ -3593,6 +3679,7 @@
       const select = document.getElementById('sortSelect');
       if (select) {
         select.value = val;
+        currentPage = 1;
         closeAllColFilters();
         fetchData();
       }
@@ -3682,7 +3769,7 @@
       try {
         const apiStatus = (currentStatus === 'saved' || currentStatus.startsWith('list:')) ? 'all' : currentStatus;
         const [coinsRes, statsRes] = await Promise.all([
-          fetch(`/api/coins?status=${apiStatus}&sort=${sort}&timeframe=${currentTf}&search=${encodeURIComponent(search)}&limit=150`),
+          fetch(`/api/coins?status=${apiStatus}&sort=${sort}&timeframe=${currentTf}&search=${encodeURIComponent(search)}&limit=350`),
           fetch('/api/stats')
         ]);
 
@@ -3728,6 +3815,98 @@
       }
     }
 
+    function goToPage(page) {
+      currentPage = page;
+      renderCurrentView();
+      const el = document.querySelector('.controls-row-bottom') || document.getElementById('contentContainer');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function setPageSize(val) {
+      pageSize = val;
+      try {
+        localStorage.setItem('pump_page_size', val);
+      } catch (e) {}
+      currentPage = 1;
+      renderCurrentView();
+    }
+
+    function getPaginationHtml(totalItems, startIndex, endIndex, totalPages) {
+      if (totalItems <= 0) return '';
+
+      let pageButtonsHtml = '';
+      if (totalPages > 1) {
+        pageButtonsHtml += `
+          <button class="page-btn" onclick="goToPage(${currentPage - 1})" ${currentPage <= 1 ? 'disabled' : ''} title="Previous Page">
+            ◀ Prev
+          </button>
+        `;
+
+        if (totalPages <= 7) {
+          for (let p = 1; p <= totalPages; p++) {
+            pageButtonsHtml += `
+              <button class="page-btn ${p === currentPage ? 'active' : ''}" onclick="goToPage(${p})">
+                ${p}
+              </button>
+            `;
+          }
+        } else {
+          pageButtonsHtml += `
+            <button class="page-btn ${currentPage === 1 ? 'active' : ''}" onclick="goToPage(1)">1</button>
+          `;
+
+          if (currentPage > 3) {
+            pageButtonsHtml += `<span class="page-ellipsis">…</span>`;
+          }
+
+          const startP = Math.max(2, currentPage - 1);
+          const endP = Math.min(totalPages - 1, currentPage + 1);
+
+          for (let p = startP; p <= endP; p++) {
+            pageButtonsHtml += `
+              <button class="page-btn ${p === currentPage ? 'active' : ''}" onclick="goToPage(${p})">
+                ${p}
+              </button>
+            `;
+          }
+
+          if (currentPage < totalPages - 2) {
+            pageButtonsHtml += `<span class="page-ellipsis">…</span>`;
+          }
+
+          pageButtonsHtml += `
+            <button class="page-btn ${currentPage === totalPages ? 'active' : ''}" onclick="goToPage(${totalPages})">${totalPages}</button>
+          `;
+        }
+
+        pageButtonsHtml += `
+          <button class="page-btn" onclick="goToPage(${currentPage + 1})" ${currentPage >= totalPages ? 'disabled' : ''} title="Next Page">
+            Next ▶
+          </button>
+        `;
+      }
+
+      return `
+        <div class="pagination-bar">
+          <div class="pagination-info">
+            Showing <span style="color:#f1f5f9; font-weight:700;">${totalItems === 0 ? 0 : startIndex + 1}–${endIndex}</span> of <span style="color:#00FFA3; font-weight:700;">${totalItems}</span> tokens
+          </div>
+
+          ${totalPages > 1 ? `<div class="pagination-controls">${pageButtonsHtml}</div>` : ''}
+
+          <div class="page-size-selector">
+            <span>Show:</span>
+            <select class="page-size-select" onchange="setPageSize(this.value)">
+              <option value="25" ${pageSize === '25' ? 'selected' : ''}>25 per page</option>
+              <option value="50" ${pageSize === '50' ? 'selected' : ''}>50 per page</option>
+              <option value="100" ${pageSize === '100' ? 'selected' : ''}>100 per page</option>
+              <option value="all" ${pageSize === 'all' ? 'selected' : ''}>All</option>
+            </select>
+          </div>
+        </div>
+      `;
+    }
+
     function renderCurrentView() {
       const container = document.getElementById('contentContainer');
       const filtered = getFilteredCoins();
@@ -3761,13 +3940,30 @@
         return;
       }
 
-      if (currentView === 'split') {
-        renderSplitView(container, filtered);
-      } else if (currentView === 'list') {
-        renderListView(container, filtered);
-      } else {
-        renderGridView(container, filtered);
+      const totalItems = filtered.length;
+      const numPerPage = pageSize === 'all' ? totalItems : parseInt(pageSize, 10);
+      const totalPages = Math.max(1, Math.ceil(totalItems / (numPerPage || 1)));
+
+      if (currentPage > totalPages) {
+        currentPage = totalPages;
       }
+      if (currentPage < 1) {
+        currentPage = 1;
+      }
+
+      const startIndex = pageSize === 'all' ? 0 : (currentPage - 1) * numPerPage;
+      const endIndex = pageSize === 'all' ? totalItems : Math.min(startIndex + numPerPage, totalItems);
+      const pagedCoins = filtered.slice(startIndex, endIndex);
+
+      if (currentView === 'split') {
+        renderSplitView(container, pagedCoins);
+      } else if (currentView === 'list') {
+        renderListView(container, pagedCoins);
+      } else {
+        renderGridView(container, pagedCoins);
+      }
+
+      container.insertAdjacentHTML('beforeend', getPaginationHtml(totalItems, startIndex, endIndex, totalPages));
     }
 
     function renderGridView(container, coins) {

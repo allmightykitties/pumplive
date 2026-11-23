@@ -507,7 +507,7 @@ export function queryCoins({
     LIMIT ? OFFSET ?
   `;
 
-  params.push(Math.min(limit, 200), Math.max(offset, 0));
+  params.push(Math.min(limit, 500), Math.max(offset, 0));
   const rows = db.prepare(dataQuery).all(...params);
 
   return { total, rows };
