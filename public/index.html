@@ -885,18 +885,19 @@
       background: rgba(34, 197, 94, 0.14);
       border: 1px solid rgba(34, 197, 94, 0.35);
       color: #22c55e;
-      padding: 0 8px;
-      border-radius: 6px;
-      font-size: 11px;
+      padding: 0 7px;
+      border-radius: 4px;
+      font-size: 10.5px;
       font-weight: 700;
       text-decoration: none;
       display: inline-flex;
       align-items: center;
-      gap: 3px;
+      gap: 2px;
       transition: all 0.15s ease;
-      height: 28px;
+      height: 22px;
       cursor: pointer;
       white-space: nowrap;
+      line-height: 20px;
     }
     .tbl-buy-btn:hover {
       background: #22c55e;
@@ -1074,17 +1075,34 @@
     .table-token-cell {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
+    }
+    .table-token-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
     }
     .table-avatar {
-      width: 40px;
-      height: 40px;
+      width: 44px;
+      height: 44px;
       border-radius: 50%;
       object-fit: cover;
       background: #1e2638;
       border: 1.5px solid rgba(255, 255, 255, 0.16);
       flex-shrink: 0;
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+    .token-sub-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-top: 2px;
+      flex-wrap: wrap;
+    }
+    .token-action-icons {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
     }
     .table-stream-title {
       max-width: 180px;
@@ -1094,14 +1112,18 @@
       color: #cbd5e1;
       font-size: 12.5px;
     }
+    .table-stream-title.clickable:hover {
+      color: var(--accent-blue);
+      text-decoration: underline;
+    }
 
     /* Table Action Buttons */
     .tbl-action-btn {
-      width: 28px;
-      height: 28px;
+      width: 22px;
+      height: 22px;
       background: #141b29;
       border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 6px;
+      border-radius: 5px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -1116,24 +1138,6 @@
       border-color: rgba(255, 255, 255, 0.2);
       transform: translateY(-1px);
     }
-    .tbl-action-btn.btn-play {
-      background: rgba(239, 68, 68, 0.16);
-      border-color: rgba(239, 68, 68, 0.35);
-      color: #ef4444;
-      font-size: 11px;
-    }
-    .tbl-action-btn.btn-play:hover {
-      background: rgba(239, 68, 68, 0.3);
-      color: #fff;
-      box-shadow: 0 0 8px rgba(239, 68, 68, 0.4);
-    }
-    .tbl-action-btn.btn-play-disabled {
-      background: rgba(255, 255, 255, 0.02);
-      border-color: rgba(255, 255, 255, 0.04);
-      color: rgba(255, 255, 255, 0.15);
-      cursor: default;
-      font-size: 11px;
-    }
     .tbl-action-btn.btn-tbl-pump:hover {
       background: rgba(16, 185, 129, 0.18);
       border-color: rgba(16, 185, 129, 0.4);
@@ -1147,8 +1151,8 @@
       border-color: rgba(245, 158, 11, 0.4);
     }
     .table-btn-icon {
-      width: 15px;
-      height: 15px;
+      width: 13px;
+      height: 13px;
       object-fit: contain;
       vertical-align: middle;
       display: block;
@@ -1395,7 +1399,7 @@
             <label class="col-check"><input type="checkbox" id="col-gain" onchange="toggleCol('gain', this.checked)"> Since Start</label>
             <label class="col-check"><input type="checkbox" id="col-created" onchange="toggleCol('created', this.checked)"> Created</label>
             <label class="col-check"><input type="checkbox" id="col-duration" onchange="toggleCol('duration', this.checked)"> Duration</label>
-            <label class="col-check"><input type="checkbox" id="col-actions" onchange="toggleCol('actions', this.checked)"> Trade / View</label>
+            <label class="col-check"><input type="checkbox" id="col-actions" onchange="toggleCol('actions', this.checked)"> Action Buttons</label>
           </div>
         </div>
 
@@ -2186,8 +2190,8 @@
           ${colConfig.status ? `
             <td>
               ${isLive
-                ? `<span class="badge badge-live" style="font-size:10.5px; padding:3px 9px; border-radius:20px;">
-                     <span class="pulse-dot" style="background:#ef4444; width:6px; height:6px;"></span> LIVE (${c.num_participants || 0})
+                ? `<span class="badge badge-live" onclick="playStream('${c.playlist_url || ''}', '${escapeHtml(c.livestream_title || c.name)}', '${c.mint}')" style="font-size:10.5px; padding:3px 9px; border-radius:20px; cursor:pointer;" title="Click to watch live stream">
+                     <span class="pulse-dot" style="background:#ef4444; width:6px; height:6px;"></span> LIVE (${c.num_participants || 0}) ▶
                    </span>`
                 : `<span class="badge badge-ended" style="font-size:10.5px; padding:3px 9px; border-radius:20px;">
                      <span style="width:6px; height:6px; border-radius:50%; background:#64748b; display:inline-block;"></span> ENDED
@@ -2198,21 +2202,39 @@
           <td>
             <div class="table-token-cell">
               <img class="table-avatar" src="${avatar}" alt="${c.symbol}" onerror="if(this.src!=='${avatarFallback}'){this.src='${avatarFallback}';}else{this.src='/icons/pump.png';}">
-              <div>
+              <div class="table-token-info">
                 <div style="display:flex; align-items:center; gap:6px;">
                   <span style="font-weight:700; color:#fff; font-size:13px;">${escapeHtml(c.name)}</span>
                   <span class="coin-ticker">$${escapeHtml(c.symbol)}</span>
                 </div>
-                <div class="mint-row" style="margin-top:2px;">
-                  <span>${c.mint.slice(0, 4)}...${c.mint.slice(-4)}</span>
-                  <button class="copy-mint-btn" onclick="copyMint('${c.mint}', this)" title="Copy Mint">📋</button>
+                <div class="token-sub-row">
+                  <div class="mint-row">
+                    <span>${c.mint.slice(0, 4)}...${c.mint.slice(-4)}</span>
+                    <button class="copy-mint-btn" onclick="copyMint('${c.mint}', this)" title="Copy Mint">📋</button>
+                  </div>
+                  ${colConfig.actions ? `
+                    <div class="token-action-icons">
+                      <a href="https://pump.fun/coin/${c.mint}" target="_blank" class="tbl-action-btn btn-tbl-pump" title="View & Stream on Pump.fun">
+                        <img src="/icons/pump.png" class="table-btn-icon" alt="Pump">
+                      </a>
+                      <a href="https://dexscreener.com/solana/${c.mint}" target="_blank" class="tbl-action-btn btn-tbl-dex" title="View on DexScreener">
+                        <img src="/icons/dex.png" class="table-btn-icon" alt="Dex">
+                      </a>
+                      <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="tbl-action-btn btn-tbl-gmgn" title="Trade on GMGN.ai">
+                        <img src="/icons/gmgn.png" class="table-btn-icon" alt="GMGN">
+                      </a>
+                      <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="tbl-buy-btn" title="Instant Buy on GMGN">
+                        ⚡ Buy
+                      </a>
+                    </div>
+                  ` : ''}
                 </div>
               </div>
             </div>
           </td>
           ${colConfig.stream ? `
             <td>
-              <div class="table-stream-title" title="${escapeHtml(c.livestream_title || '')}">
+              <div class="table-stream-title ${isLive ? 'clickable' : ''}" ${isLive ? `onclick="playStream('${c.playlist_url || ''}', '${escapeHtml(c.livestream_title || c.name)}', '${c.mint}')"` : ''} style="${isLive ? 'cursor:pointer;' : ''}" title="${isLive ? 'Click to watch stream: ' : ''}${escapeHtml(c.livestream_title || '')}">
                 ${escapeHtml(c.livestream_title || 'Untitled Stream')}
               </div>
             </td>
@@ -2222,31 +2244,6 @@
           ${colConfig.gain ? `<td><span class="gain-badge ${gainBadgeClass}">${gainSign}${gainPct}%</span></td>` : ''}
           ${colConfig.created ? `<td style="color:var(--text-muted); font-size:12px; font-variant-numeric:tabular-nums;">${timeAgo(c.created_timestamp)}</td>` : ''}
           ${colConfig.duration ? `<td style="font-size:12px; font-variant-numeric:tabular-nums;">${durationHtml}</td>` : ''}
-          ${colConfig.actions ? `
-            <td>
-              <div style="display:flex; align-items:center; gap:5px;">
-                ${isLive ? `
-                  <button onclick="playStream('${c.playlist_url || ''}', '${escapeHtml(c.livestream_title || c.name)}', '${c.mint}')" class="tbl-action-btn btn-play" title="Watch Stream">
-                    ▶
-                  </button>
-                ` : `
-                  <span class="tbl-action-btn btn-play-disabled" title="Stream ended">▶</span>
-                `}
-                <a href="https://pump.fun/coin/${c.mint}" target="_blank" class="tbl-action-btn btn-tbl-pump" title="View on Pump.fun">
-                  <img src="/icons/pump.png" class="table-btn-icon" alt="Pump">
-                </a>
-                <a href="https://dexscreener.com/solana/${c.mint}" target="_blank" class="tbl-action-btn btn-tbl-dex" title="View on DexScreener">
-                  <img src="/icons/dex.png" class="table-btn-icon" alt="Dex">
-                </a>
-                <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="tbl-action-btn btn-tbl-gmgn" title="Trade on GMGN.ai">
-                  <img src="/icons/gmgn.png" class="table-btn-icon" alt="GMGN">
-                </a>
-                <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="tbl-buy-btn" title="Instant Buy on GMGN">
-                  ⚡ Buy
-                </a>
-              </div>
-            </td>
-          ` : ''}
         </tr>
       `;
     }
@@ -2387,7 +2384,6 @@
               ` : ''}
               ${colConfig.created ? `<th class="sortable-th" onclick="toggleSort('created')" title="Sort by Age / Created">Created${getSortIndicator('created')}</th>` : ''}
               ${colConfig.duration ? `<th class="sortable-th" onclick="toggleSort('duration')" title="Sort by Duration">Duration${getSortIndicator('duration')}</th>` : ''}
-              ${colConfig.actions ? `<th>Trade / View</th>` : ''}
             </tr>
           </thead>
           <tbody>
