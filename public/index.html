@@ -1423,6 +1423,336 @@
       font-size: 12px;
       color: var(--text-muted);
     }
+
+    /* Wallet & Login Button */
+    .wallet-wrapper {
+      position: relative;
+    }
+    .wallet-btn {
+      background: linear-gradient(135deg, rgba(147, 51, 234, 0.18) 0%, rgba(59, 130, 246, 0.18) 100%);
+      border: 1px solid rgba(168, 85, 247, 0.4);
+      color: #e2e8f0;
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.2s ease;
+      height: 48px;
+    }
+    .wallet-btn:hover {
+      border-color: rgba(168, 85, 247, 0.7);
+      box-shadow: 0 0 14px rgba(168, 85, 247, 0.25);
+      color: #fff;
+    }
+    .wallet-btn.connected {
+      background: rgba(0, 255, 163, 0.08);
+      border-color: rgba(0, 255, 163, 0.35);
+      color: #00ffa3;
+    }
+    .wallet-btn.connected:hover {
+      border-color: rgba(0, 255, 163, 0.6);
+      box-shadow: 0 0 12px rgba(0, 255, 163, 0.2);
+    }
+    .wallet-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #00ffa3;
+      box-shadow: 0 0 6px #00ffa3;
+    }
+    .wallet-popover {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      background: #111827;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 12px;
+      width: 220px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
+      z-index: 1000;
+    }
+    .wallet-popover-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 12px;
+      color: #e2e8f0;
+      font-family: monospace;
+    }
+    .wallet-copy-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--text-muted);
+      font-size: 13px;
+      padding: 2px 4px;
+      border-radius: 4px;
+    }
+    .wallet-copy-btn:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.1);
+    }
+    .wallet-popover-links {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .wallet-popover-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      color: var(--text-muted);
+      text-decoration: none;
+      background: transparent;
+      border: none;
+      width: 100%;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .wallet-popover-item:hover {
+      background: rgba(255, 255, 255, 0.06);
+      color: #fff;
+    }
+    .wallet-disconnect {
+      color: #ef4444 !important;
+    }
+    .wallet-disconnect:hover {
+      background: rgba(239, 68, 68, 0.12) !important;
+    }
+
+    /* Saved Coins & Lists Styles */
+    .card-star-btn {
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #94a3b8;
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      line-height: 1;
+      padding: 0;
+    }
+    .card-star-btn:hover {
+      color: #fbbf24;
+      border-color: rgba(251, 191, 36, 0.4);
+      transform: scale(1.08);
+    }
+    .card-star-btn.saved {
+      color: #fbbf24;
+      background: rgba(251, 191, 36, 0.2);
+      border-color: #fbbf24;
+      text-shadow: 0 0 8px rgba(251, 191, 36, 0.6);
+    }
+    .star-btn-tbl {
+      background: none;
+      border: none;
+      color: #64748b;
+      font-size: 14px;
+      cursor: pointer;
+      padding: 0 3px;
+      transition: all 0.15s ease;
+      line-height: 1;
+    }
+    .star-btn-tbl:hover {
+      color: #fbbf24;
+      transform: scale(1.2);
+    }
+    .star-btn-tbl.saved {
+      color: #fbbf24;
+      text-shadow: 0 0 8px rgba(251, 191, 36, 0.6);
+    }
+
+    /* Lists Dropdown & Popover */
+    .lists-menu-wrapper {
+      position: relative;
+      display: inline-flex;
+    }
+    .lists-menu-popover {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      background: #111827;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      min-width: 220px;
+      padding: 10px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
+      z-index: 1000;
+    }
+    .lists-menu-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+      letter-spacing: 0.5px;
+    }
+    .btn-create-list-small {
+      background: rgba(0, 255, 163, 0.1);
+      border: 1px solid rgba(0, 255, 163, 0.3);
+      color: #00ffa3;
+      border-radius: 4px;
+      padding: 2px 7px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-create-list-small:hover {
+      background: rgba(0, 255, 163, 0.2);
+    }
+    .lists-menu-items {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 8px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .list-menu-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      color: #e2e8f0;
+      transition: background 0.15s;
+    }
+    .list-menu-row:hover {
+      background: rgba(255, 255, 255, 0.06);
+    }
+    .list-menu-row.active {
+      background: rgba(0, 255, 163, 0.12);
+      color: #00ffa3;
+      font-weight: 600;
+    }
+    .list-delete-btn {
+      background: none;
+      border: none;
+      color: #64748b;
+      font-size: 12px;
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 4px;
+      opacity: 0.6;
+    }
+    .list-delete-btn:hover {
+      color: #ef4444;
+      opacity: 1;
+    }
+
+    /* Modal list styling */
+    .modal-list-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .coin-list-checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      cursor: pointer;
+      font-size: 13px;
+      color: #e2e8f0;
+      transition: all 0.15s ease;
+    }
+    .coin-list-checkbox-row:hover {
+      background: rgba(255, 255, 255, 0.07);
+      border-color: rgba(255, 255, 255, 0.12);
+    }
+    .coin-list-checkbox-row input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent-green);
+      cursor: pointer;
+    }
+    .coin-list-name {
+      font-weight: 600;
+      flex: 1;
+    }
+    .coin-list-count {
+      color: var(--text-muted);
+      font-size: 11px;
+    }
+    .create-list-inline-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .create-list-inline-row input {
+      flex: 1;
+      background: #0d121f;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 6px;
+      padding: 7px 10px;
+      color: #fff;
+      font-size: 12px;
+    }
+    .create-list-inline-row input:focus {
+      outline: none;
+      border-color: var(--accent-green);
+    }
+    .inline-create-btn {
+      background: rgba(0, 255, 163, 0.12);
+      border: 1px solid rgba(0, 255, 163, 0.35);
+      color: var(--accent-green);
+      border-radius: 6px;
+      padding: 0 12px;
+      font-weight: 600;
+      font-size: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .inline-create-btn:hover {
+      background: rgba(0, 255, 163, 0.25);
+    }
+    .wallet-modal-option {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: #131926;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #fff;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 0.2s;
+      cursor: pointer;
+    }
+    .wallet-modal-option:hover {
+      border-color: rgba(0, 255, 163, 0.4);
+      background: rgba(0, 255, 163, 0.06);
+    }
   </style>
 </head>
 <body>
@@ -1438,6 +1768,32 @@
       </div>
 
       <div class="stats-bar">
+        <div class="wallet-wrapper">
+          <button id="walletBtn" class="wallet-btn" onclick="handleWalletClick()" title="Connect Solana Wallet (Phantom, Solflare)">
+            <span class="wallet-dot" id="walletDot" style="display:none;"></span>
+            <svg class="wallet-icon-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"></path>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+              <circle cx="16" cy="14" r="1"></circle>
+            </svg>
+            <span id="walletBtnText">Connect Wallet</span>
+          </button>
+          <div id="walletDropdown" class="wallet-popover" style="display:none;">
+            <div class="wallet-popover-header">
+              <span class="wallet-address-full" id="walletAddressDisplay">--</span>
+              <button class="wallet-copy-btn" onclick="copyWalletAddress()" title="Copy Address">📋</button>
+            </div>
+            <div class="wallet-popover-links">
+              <a id="walletSolscanLink" href="#" target="_blank" class="wallet-popover-item">
+                🔍 View on Solscan ↗
+              </a>
+              <button class="wallet-popover-item wallet-disconnect" onclick="disconnectWallet()">
+                🔌 Disconnect
+              </button>
+            </div>
+          </div>
+        </div>
+
         <div class="stat-pill stat-pill-sol" title="Solana Live Price & 24h Change">
           <span class="stat-label">
             <svg class="sol-icon-svg" width="11" height="11" viewBox="0 0 397 311" fill="none">
@@ -1488,6 +1844,21 @@
           <button class="tab-btn" data-status="all" onclick="setTab('all')">
             🌐 All Tracked <span class="tab-badge" id="tab-all-count">0</span>
           </button>
+          <button class="tab-btn" data-status="saved" onclick="setTab('saved')" title="View Saved Coins Watchlist">
+            ⭐ Saved <span class="tab-badge" id="tab-saved-count">0</span>
+          </button>
+          <div class="lists-menu-wrapper">
+            <button class="tab-btn list-tab-btn" id="listsDropdownBtn" onclick="toggleListsMenu(event)" title="Custom Token Lists">
+              📑 My Lists <span class="tab-badge" id="tab-lists-count">0</span> ▾
+            </button>
+            <div id="listsMenuPopover" class="lists-menu-popover" style="display:none;">
+              <div class="lists-menu-head">
+                <span>MY TOKEN LISTS</span>
+                <button class="btn-create-list-small" onclick="promptCreateNewList(event)">+ New List</button>
+              </div>
+              <div id="listsMenuItems" class="lists-menu-items"></div>
+            </div>
+          </div>
         </div>
 
         <div class="view-mode-toggle">
@@ -1711,6 +2082,89 @@
     </div>
   </div>
 
+  <!-- Wallet Connection Modal -->
+  <div class="modal-overlay" id="walletModal" onclick="closeWalletModal(event)">
+    <div class="modal-content" style="max-width: 440px;" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h3 style="font-size:15px; font-weight:700; color:#fff; display:flex; align-items:center; gap:8px;">
+          <span>🔑</span> Connect Solana Wallet
+        </h3>
+        <button class="modal-close" onclick="closeWalletModal()">&times;</button>
+      </div>
+      <div style="padding: 20px; display:flex; flex-direction:column; gap:12px;">
+        <p style="font-size:12px; color:var(--text-muted); margin:0;">
+          Connect your Solana wallet to sync saved coins and custom lists.
+        </p>
+        <a href="https://phantom.app/" target="_blank" class="wallet-modal-option">
+          <span style="display:flex; align-items:center; gap:10px;">
+            <span style="font-size:18px;">🦊</span>
+            Phantom Wallet
+          </span>
+          <span style="font-size:11px; color:var(--accent-green);">Install Extension ↗</span>
+        </a>
+        <a href="https://solflare.com/" target="_blank" class="wallet-modal-option">
+          <span style="display:flex; align-items:center; gap:10px;">
+            <span style="font-size:18px;">☀️</span>
+            Solflare Wallet
+          </span>
+          <span style="font-size:11px; color:var(--accent-green);">Install Extension ↗</span>
+        </a>
+        <div style="border-top: 1px solid rgba(255,255,255,0.08); margin-top:4px; padding-top:12px;">
+          <label style="font-size:11px; color:var(--text-muted); font-weight:600; display:block; margin-bottom:6px;">OR ENTER SOLANA ADDRESS MANUALLY</label>
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="manualWalletInput" placeholder="Paste Solana address..." style="flex:1; background:#0d121f; border:1px solid rgba(255,255,255,0.12); border-radius:6px; padding:8px 10px; color:#fff; font-size:12px; font-family:monospace;" onkeydown="if(event.key==='Enter') connectManualWallet()">
+            <button onclick="connectManualWallet()" style="background:rgba(0,255,163,0.12); border:1px solid rgba(0,255,163,0.3); color:var(--accent-green); font-weight:600; padding:0 12px; border-radius:6px; cursor:pointer; font-size:12px;">Login</button>
+          </div>
+        </div>
+        <div style="text-align:center; margin-top:4px;">
+          <button onclick="useGuestMode()" style="background:none; border:none; color:var(--text-muted); font-size:11px; text-decoration:underline; cursor:pointer;">Continue as Guest (Store favorites locally)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Lists Manager Modal -->
+  <div class="modal-overlay" id="coinListsModal" onclick="closeCoinListsModal(event)">
+    <div class="modal-content" style="max-width: 440px;" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <h3 style="font-size:15px; font-weight:700; color:#fff; display:flex; align-items:center; gap:8px;">
+            <span>📑</span> Add to Custom Lists
+          </h3>
+          <div id="coinListsTokenSubtitle" style="font-size:11px; color:var(--text-muted); margin-top:2px;"></div>
+        </div>
+        <button class="modal-close" onclick="closeCoinListsModal()">&times;</button>
+      </div>
+      <div style="padding: 16px 20px;">
+        <div id="coinListsContainer" class="modal-list-box" style="padding:0; max-height:220px; overflow-y:auto;">
+          <!-- dynamic checkboxes -->
+        </div>
+        <div class="create-list-inline-row">
+          <input type="text" id="inlineNewListName" placeholder="New list name (e.g. Gems, Degens)..." maxlength="30" onkeydown="if(event.key==='Enter') createAndAddFromModal()">
+          <button class="inline-create-btn" onclick="createAndAddFromModal()">+ Create & Add</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create List Modal -->
+  <div class="modal-overlay" id="createListModal" onclick="closeCreateListModal(event)">
+    <div class="modal-content" style="max-width: 400px;" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h3 style="font-size:15px; font-weight:700; color:#fff;">📑 Create New Token List</h3>
+        <button class="modal-close" onclick="closeCreateListModal()">&times;</button>
+      </div>
+      <div style="padding: 20px; display:flex; flex-direction:column; gap:14px;">
+        <p style="font-size:12px; color:var(--text-muted); margin:0;">Create a custom watchlist to track your favorite coins, whales, or alpha plays.</p>
+        <input type="text" id="newListNameInput" placeholder="List name (e.g. Gems, High Vol)..." maxlength="30" style="background:#0d121f; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:10px 12px; color:#fff; font-size:13px;" onkeydown="if(event.key==='Enter') submitCreateNewList()">
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button onclick="closeCreateListModal()" style="background:none; border:1px solid rgba(255,255,255,0.1); color:var(--text-muted); padding:8px 14px; border-radius:6px; cursor:pointer; font-size:12px;">Cancel</button>
+          <button onclick="submitCreateNewList()" style="background:var(--accent-green); border:none; color:#0b0e14; font-weight:700; padding:8px 16px; border-radius:6px; cursor:pointer; font-size:12px;">Create List</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <footer>
     PumpFun 24/7 Live & Ended Tracker • Running autonomous background scraper & DexScreener sync
   </footer>
@@ -1723,6 +2177,372 @@
     let searchTimeout = null;
     let hlsInstance = null;
     let cachedCoins = [];
+
+    // Wallet State & Solana Connection
+    let currentWallet = localStorage.getItem('pump_wallet_address') || '';
+
+    function getSolanaProvider() {
+      if ('phantom' in window && window.phantom?.solana?.isPhantom) {
+        return window.phantom.solana;
+      }
+      if ('solana' in window) {
+        return window.solana;
+      }
+      return null;
+    }
+
+    async function handleWalletClick() {
+      if (currentWallet) {
+        const drop = document.getElementById('walletDropdown');
+        if (drop) drop.style.display = (drop.style.display === 'none' || !drop.style.display) ? 'block' : 'none';
+        return;
+      }
+      const provider = getSolanaProvider();
+      if (provider) {
+        try {
+          const resp = await provider.connect();
+          setConnectedWallet(resp.publicKey.toString());
+        } catch (err) {
+          console.log('User cancelled wallet connection');
+        }
+      } else {
+        openWalletModal();
+      }
+    }
+
+    function setConnectedWallet(pubkey) {
+      currentWallet = pubkey;
+      localStorage.setItem('pump_wallet_address', pubkey);
+      updateWalletUI();
+      updateSavedBadges();
+      closeWalletModal();
+      if (currentStatus === 'saved' || currentStatus.startsWith('list:')) {
+        renderCurrentView();
+      }
+    }
+
+    async function disconnectWallet() {
+      const provider = getSolanaProvider();
+      if (provider && provider.disconnect) {
+        try { await provider.disconnect(); } catch (e) {}
+      }
+      currentWallet = '';
+      localStorage.removeItem('pump_wallet_address');
+      updateWalletUI();
+      updateSavedBadges();
+      const drop = document.getElementById('walletDropdown');
+      if (drop) drop.style.display = 'none';
+      if (currentStatus === 'saved' || currentStatus.startsWith('list:')) {
+        renderCurrentView();
+      }
+    }
+
+    function updateWalletUI() {
+      const btn = document.getElementById('walletBtn');
+      const txt = document.getElementById('walletBtnText');
+      const dot = document.getElementById('walletDot');
+      const addrDisp = document.getElementById('walletAddressDisplay');
+      const solscan = document.getElementById('walletSolscanLink');
+
+      if (currentWallet) {
+        if (btn) btn.classList.add('connected');
+        if (dot) dot.style.display = 'inline-block';
+        const shortAddr = currentWallet.slice(0, 4) + '...' + currentWallet.slice(-4);
+        if (txt) txt.textContent = shortAddr;
+        if (addrDisp) addrDisp.textContent = shortAddr;
+        if (solscan) solscan.href = `https://solscan.io/account/${currentWallet}`;
+      } else {
+        if (btn) btn.classList.remove('connected');
+        if (dot) dot.style.display = 'none';
+        if (txt) txt.textContent = 'Connect Wallet';
+        if (addrDisp) addrDisp.textContent = '--';
+      }
+    }
+
+    async function tryAutoConnectWallet() {
+      const provider = getSolanaProvider();
+      if (provider && localStorage.getItem('pump_wallet_address')) {
+        try {
+          const resp = await provider.connect({ onlyIfTrusted: true });
+          setConnectedWallet(resp.publicKey.toString());
+        } catch (e) {
+          if (currentWallet) updateWalletUI();
+        }
+      } else if (currentWallet) {
+        updateWalletUI();
+      }
+
+      if (provider) {
+        provider.on?.('accountChanged', (pk) => {
+          if (pk) setConnectedWallet(pk.toString());
+          else disconnectWallet();
+        });
+        provider.on?.('disconnect', () => disconnectWallet());
+      }
+    }
+
+    function copyWalletAddress() {
+      if (!currentWallet) return;
+      navigator.clipboard.writeText(currentWallet);
+      const disp = document.getElementById('walletAddressDisplay');
+      if (disp) {
+        const orig = disp.textContent;
+        disp.textContent = '✓ Copied!';
+        setTimeout(() => { disp.textContent = orig; }, 1500);
+      }
+    }
+
+    function openWalletModal() {
+      const modal = document.getElementById('walletModal');
+      if (modal) modal.style.display = 'flex';
+    }
+
+    function closeWalletModal(e) {
+      if (e && e.target && e.target !== e.currentTarget) return;
+      const modal = document.getElementById('walletModal');
+      if (modal) modal.style.display = 'none';
+    }
+
+    function connectManualWallet() {
+      const input = document.getElementById('manualWalletInput');
+      const addr = input ? input.value.trim() : '';
+      if (addr.length >= 32 && addr.length <= 44) {
+        setConnectedWallet(addr);
+        if (input) input.value = '';
+      } else {
+        alert('Please enter a valid Solana public key (32-44 characters).');
+      }
+    }
+
+    function useGuestMode() {
+      closeWalletModal();
+      updateSavedBadges();
+    }
+
+    // Saved Coins Watchlist (scoped to wallet or local guest)
+    function getSavedKey() {
+      return 'pump_saved_' + (currentWallet || 'local');
+    }
+
+    function getSavedCoins() {
+      try {
+        return JSON.parse(localStorage.getItem(getSavedKey()) || '[]');
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function isCoinSaved(mint) {
+      return getSavedCoins().includes(mint);
+    }
+
+    function toggleSaveCoin(mint) {
+      let saved = getSavedCoins();
+      if (saved.includes(mint)) {
+        saved = saved.filter(m => m !== mint);
+      } else {
+        saved.push(mint);
+      }
+      localStorage.setItem(getSavedKey(), JSON.stringify(saved));
+      updateSavedBadges();
+      renderCurrentView();
+    }
+
+    // Custom Token Lists
+    function getListsKey() {
+      return 'pump_lists_' + (currentWallet || 'local');
+    }
+
+    function getCustomLists() {
+      try {
+        return JSON.parse(localStorage.getItem(getListsKey()) || '[]');
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveCustomLists(lists) {
+      localStorage.setItem(getListsKey(), JSON.stringify(lists));
+      updateSavedBadges();
+    }
+
+    function isCoinInList(listId, mint) {
+      const l = getCustomLists().find(x => x.id === listId);
+      return l && Array.isArray(l.mints) ? l.mints.includes(mint) : false;
+    }
+
+    function toggleCoinInList(listId, mint) {
+      let lists = getCustomLists();
+      const l = lists.find(x => x.id === listId);
+      if (!l) return;
+      if (!Array.isArray(l.mints)) l.mints = [];
+      if (l.mints.includes(mint)) {
+        l.mints = l.mints.filter(m => m !== mint);
+      } else {
+        l.mints.push(mint);
+      }
+      saveCustomLists(lists);
+      renderCoinListsModal();
+      if (currentStatus === 'list:' + listId) renderCurrentView();
+    }
+
+    function createCustomList(name) {
+      if (!name || !name.trim()) return null;
+      let lists = getCustomLists();
+      const newList = {
+        id: 'list_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+        name: name.trim().slice(0, 30),
+        mints: []
+      };
+      lists.push(newList);
+      saveCustomLists(lists);
+      return newList;
+    }
+
+    function deleteCustomList(listId) {
+      if (!confirm('Are you sure you want to delete this list?')) return;
+      let lists = getCustomLists().filter(l => l.id !== listId);
+      saveCustomLists(lists);
+      if (currentStatus === 'list:' + listId) {
+        setTab('live');
+      } else {
+        renderListsMenu();
+      }
+    }
+
+    function updateSavedBadges() {
+      const savedCount = getSavedCoins().length;
+      const elSaved = document.getElementById('tab-saved-count');
+      if (elSaved) elSaved.textContent = savedCount;
+
+      const listsCount = getCustomLists().length;
+      const elLists = document.getElementById('tab-lists-count');
+      if (elLists) elLists.textContent = listsCount;
+    }
+
+    function toggleListsMenu(e) {
+      if (e) e.stopPropagation();
+      const popover = document.getElementById('listsMenuPopover');
+      const isHidden = popover.style.display === 'none' || !popover.style.display;
+      if (isHidden) {
+        renderListsMenu();
+        popover.style.display = 'block';
+      } else {
+        popover.style.display = 'none';
+      }
+    }
+
+    function renderListsMenu() {
+      const container = document.getElementById('listsMenuItems');
+      const lists = getCustomLists();
+      if (lists.length === 0) {
+        container.innerHTML = `<div style="color:var(--text-muted); font-size:12px; padding:10px 6px; text-align:center;">No custom lists yet.<br><span style="font-size:11px; opacity:0.8;">Click "+ New List" above.</span></div>`;
+        return;
+      }
+      container.innerHTML = lists.map(l => {
+        const isCurrent = currentStatus === 'list:' + l.id;
+        return `
+          <div class="list-menu-row ${isCurrent ? 'active' : ''}" onclick="selectCustomList('${l.id}')">
+            <span style="display:flex; align-items:center; gap:6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:160px;">
+              <span>📁</span>
+              <span>${escapeHtml(l.name)}</span>
+              <span style="font-size:11px; color:var(--text-muted);">(${l.mints ? l.mints.length : 0})</span>
+            </span>
+            <button class="list-delete-btn" onclick="event.stopPropagation(); deleteCustomList('${l.id}')" title="Delete list">🗑️</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectCustomList(listId) {
+      setTab('list:' + listId);
+      const popover = document.getElementById('listsMenuPopover');
+      if (popover) popover.style.display = 'none';
+    }
+
+    function promptCreateNewList(e) {
+      if (e) e.stopPropagation();
+      const modal = document.getElementById('createListModal');
+      const input = document.getElementById('newListNameInput');
+      if (input) input.value = '';
+      if (modal) {
+        modal.style.display = 'flex';
+        setTimeout(() => input && input.focus(), 50);
+      }
+      const popover = document.getElementById('listsMenuPopover');
+      if (popover) popover.style.display = 'none';
+    }
+
+    function closeCreateListModal(e) {
+      if (e && e.target && e.target !== e.currentTarget) return;
+      const modal = document.getElementById('createListModal');
+      if (modal) modal.style.display = 'none';
+    }
+
+    function submitCreateNewList() {
+      const input = document.getElementById('newListNameInput');
+      const name = input ? input.value.trim() : '';
+      if (name) {
+        const created = createCustomList(name);
+        closeCreateListModal();
+        if (created) selectCustomList(created.id);
+      }
+    }
+
+    // Modal to add specific coin to custom lists
+    let activeModalCoin = null;
+
+    function openCoinListsModal(mint, name, symbol) {
+      activeModalCoin = { mint, name, symbol };
+      renderCoinListsModal();
+      const modal = document.getElementById('coinListsModal');
+      if (modal) modal.style.display = 'flex';
+    }
+
+    function closeCoinListsModal(e) {
+      if (e && e.target && e.target !== e.currentTarget) return;
+      const modal = document.getElementById('coinListsModal');
+      if (modal) modal.style.display = 'none';
+      activeModalCoin = null;
+    }
+
+    function renderCoinListsModal() {
+      if (!activeModalCoin) return;
+      const { mint, name, symbol } = activeModalCoin;
+      const subtitle = document.getElementById('coinListsTokenSubtitle');
+      if (subtitle) subtitle.textContent = `${name} ($${symbol}) • ${mint.slice(0, 4)}...${mint.slice(-4)}`;
+
+      const lists = getCustomLists();
+      const container = document.getElementById('coinListsContainer');
+      if (!container) return;
+
+      if (lists.length === 0) {
+        container.innerHTML = `<div style="color:var(--text-muted); font-size:12px; text-align:center; padding:14px 6px;">No custom lists yet. Create your first list below:</div>`;
+      } else {
+        container.innerHTML = lists.map(l => {
+          const inList = isCoinInList(l.id, mint);
+          return `
+            <label class="coin-list-checkbox-row">
+              <input type="checkbox" ${inList ? 'checked' : ''} onchange="toggleCoinInList('${l.id}', '${mint}')">
+              <span class="coin-list-name">${escapeHtml(l.name)}</span>
+              <span class="coin-list-count">${l.mints ? l.mints.length : 0} coins</span>
+            </label>
+          `;
+        }).join('');
+      }
+    }
+
+    function createAndAddFromModal() {
+      const input = document.getElementById('inlineNewListName');
+      const name = input ? input.value.trim() : '';
+      if (!name || !activeModalCoin) return;
+      const created = createCustomList(name);
+      if (created) {
+        toggleCoinInList(created.id, activeModalCoin.mint);
+      }
+      if (input) input.value = '';
+      renderCoinListsModal();
+    }
 
     // Column visibility preferences
     const defaultCols = {
@@ -1914,8 +2734,21 @@
     function setTab(status) {
       currentStatus = status;
       document.querySelectorAll('.tab-btn').forEach(b => {
-        b.classList.toggle('active', b.dataset.status === status);
+        if (status.startsWith('list:')) {
+          b.classList.toggle('active', b.id === 'listsDropdownBtn');
+        } else {
+          b.classList.toggle('active', b.dataset.status === status);
+        }
       });
+      if (status.startsWith('list:')) {
+        const listId = status.split(':')[1];
+        const l = getCustomLists().find(x => x.id === listId);
+        const btn = document.getElementById('listsDropdownBtn');
+        if (btn) btn.innerHTML = `📑 ${escapeHtml(l ? l.name : 'List')} <span class="tab-badge">${l && l.mints ? l.mints.length : 0}</span> ▾`;
+      } else {
+        const btn = document.getElementById('listsDropdownBtn');
+        if (btn) btn.innerHTML = `📑 My Lists <span class="tab-badge" id="tab-lists-count">${getCustomLists().length}</span> ▾`;
+      }
       fetchData();
     }
 
@@ -2065,6 +2898,13 @@
       const maxAgeSec = parseInt(document.getElementById('filterAge')?.value || 0, 10);
 
       return cachedCoins.filter(c => {
+        if (currentStatus === 'saved') {
+          if (!isCoinSaved(c.mint)) return false;
+        } else if (currentStatus.startsWith('list:')) {
+          const listId = currentStatus.split(':')[1];
+          if (!isCoinInList(listId, c.mint)) return false;
+        }
+
         const vol = getVolumeForTf(c, currentTf);
 
         // Volume Filter matching user requests & color thresholds
@@ -2228,6 +3068,14 @@
       if (!e.target.closest('.col-header-flex') && !e.target.closest('.col-popover')) {
         closeAllColFilters();
       }
+      if (!e.target.closest('.wallet-wrapper')) {
+        const w = document.getElementById('walletDropdown');
+        if (w) w.style.display = 'none';
+      }
+      if (!e.target.closest('.lists-menu-wrapper')) {
+        const l = document.getElementById('listsMenuPopover');
+        if (l) l.style.display = 'none';
+      }
     });
 
     async function copyMint(mint, btn) {
@@ -2298,8 +3146,9 @@
       spin.style.animation = 'pulse 0.5s infinite';
 
       try {
+        const apiStatus = (currentStatus === 'saved' || currentStatus.startsWith('list:')) ? 'all' : currentStatus;
         const [coinsRes, statsRes] = await Promise.all([
-          fetch(`/api/coins?status=${currentStatus}&sort=${sort}&timeframe=${currentTf}&search=${encodeURIComponent(search)}&limit=150`),
+          fetch(`/api/coins?status=${apiStatus}&sort=${sort}&timeframe=${currentTf}&search=${encodeURIComponent(search)}&limit=150`),
           fetch('/api/stats')
         ]);
 
@@ -2334,6 +3183,7 @@
         document.getElementById('tab-live-count').textContent = stats.live_count || 0;
         document.getElementById('tab-ended-count').textContent = stats.ended_count || 0;
         document.getElementById('tab-all-count').textContent = stats.total_tracked || 0;
+        updateSavedBadges();
 
         cachedCoins = coinsData.rows || [];
         renderCurrentView();
@@ -2349,11 +3199,29 @@
       const filtered = getFilteredCoins();
 
       if (!filtered || filtered.length === 0) {
+        let emptyTitle = 'No coins found';
+        let emptyDesc = 'No coins match the current filter or search criteria.';
+        let emptyIcon = '🔍';
+        if (currentStatus === 'saved') {
+          emptyIcon = '⭐';
+          emptyTitle = 'No Saved Coins Yet';
+          emptyDesc = 'Click the ★ star icon on any coin card or table row to bookmark it to your Saved watchlist.';
+        } else if (currentStatus.startsWith('list:')) {
+          const listId = currentStatus.split(':')[1];
+          const l = getCustomLists().find(x => x.id === listId);
+          emptyIcon = '📑';
+          emptyTitle = `"${l ? l.name : 'List'}" is Empty`;
+          emptyDesc = 'Click the 📑 icon on any coin card or table row to add coins to this list.';
+        }
+
         container.innerHTML = `
           <div class="empty-state">
-            <h3>No coins found</h3>
-            <p>No coins match the current filter or search criteria.</p>
-            <button class="mini-btn" style="margin-top:12px; padding:6px 14px; font-size:12px;" onclick="resetMetricFilters()">Clear Filters</button>
+            <div style="font-size:36px; margin-bottom:8px;">${emptyIcon}</div>
+            <h3>${emptyTitle}</h3>
+            <p>${emptyDesc}</p>
+            ${(currentStatus === 'saved' || currentStatus.startsWith('list:')) ? '' : `
+              <button class="mini-btn" style="margin-top:12px; padding:6px 14px; font-size:12px;" onclick="resetMetricFilters()">Clear Filters</button>
+            `}
           </div>
         `;
         return;
@@ -2373,6 +3241,7 @@
         <div class="grid" id="coinsGrid">
           ${coins.map(c => {
             const isLive = c.is_currently_live === 1;
+            const isSaved = isCoinSaved(c.mint);
             const gainPct = c.gain_since_start_pct || 0;
             const gainClass = gainPct > 0 ? 'gain-positive' : (gainPct < 0 ? 'gain-negative' : 'gain-neutral');
             const gainSign = gainPct > 0 ? '+' : '';
@@ -2392,15 +3261,16 @@
                     : `<img class="stream-placeholder-capsule" src="/icons/pump.png" alt="Pump Capsule">`
                   }
                   <div class="card-preview-overlay"></div>
-                  ${colConfig.status ? `
-                    <div class="card-preview-top">
-                      ${isLive 
+                  <div class="card-preview-top">
+                    <div style="display:flex; align-items:center; gap:6px;">
+                      ${colConfig.status ? (isLive 
                         ? `<span class="stitch-badge-live"><span class="pulse-dot" style="background:#ef4444; width:6px; height:6px;"></span> LIVE</span>`
                         : `<span class="stitch-badge-ended">ENDED</span>`
-                      }
-                      ${isLive ? `<span class="stitch-viewers-pill">👁 ${c.num_participants || 0}</span>` : ''}
+                      ) : ''}
+                      ${(colConfig.status && isLive) ? `<span class="stitch-viewers-pill">👁 ${c.num_participants || 0}</span>` : ''}
                     </div>
-                  ` : ''}
+                    <button class="card-star-btn ${isSaved ? 'saved' : ''}" onclick="event.stopPropagation(); toggleSaveCoin('${c.mint}')" title="${isSaved ? 'Remove from Saved' : 'Add to Saved'}">${isSaved ? '★' : '☆'}</button>
+                  </div>
                   ${isLive ? `
                     <div class="stream-play-hint" title="Watch Stream">
                       ▶
@@ -2463,6 +3333,9 @@
                         </a>
                         <button class="gmgn-action-btn copy-btn" onclick="event.stopPropagation(); copyMint('${c.mint}', this)" title="Copy Mint Address">
                           📋
+                        </button>
+                        <button class="gmgn-action-btn" onclick="event.stopPropagation(); openCoinListsModal('${c.mint}', '${escapeHtml(c.name)}', '${escapeHtml(c.symbol)}')" title="Add to Custom List">
+                          📑
                         </button>
                         ${c.social_website ? `<a href="${c.social_website}" target="_blank" class="gmgn-action-btn" title="Website" onclick="event.stopPropagation()">🌐</a>` : ''}
                         ${c.social_twitter ? `<a href="${c.social_twitter}" target="_blank" class="gmgn-action-btn" title="Twitter / X" onclick="event.stopPropagation()">𝕏</a>` : ''}
@@ -2673,12 +3546,14 @@
             </td>
           `;
         case 'token':
+          const isSaved = isCoinSaved(c.mint);
           return `
             <td>
               <div class="table-token-cell">
                 <img class="table-avatar" src="${avatar}" alt="${c.symbol}" onerror="if(this.src!=='${avatarFallback}'){this.src='${avatarFallback}';}else{this.src='/icons/pump.png';}">
                 <div class="table-token-info">
                   <div style="display:flex; align-items:center; gap:6px;">
+                    <button class="star-btn-tbl ${isSaved ? 'saved' : ''}" onclick="event.stopPropagation(); toggleSaveCoin('${c.mint}')" title="${isSaved ? 'Remove from Saved' : 'Add to Saved'}">${isSaved ? '★' : '☆'}</button>
                     <span style="font-weight:700; color:#fff; font-size:13px;">${escapeHtml(c.name)}</span>
                     <span class="coin-ticker">$${escapeHtml(c.symbol)}</span>
                   </div>
@@ -2698,6 +3573,9 @@
                         <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="tbl-action-btn btn-tbl-gmgn" title="Trade on GMGN.ai">
                           <img src="/icons/gmgn.png" class="table-btn-icon" alt="GMGN">
                         </a>
+                        <button class="tbl-action-btn" onclick="event.stopPropagation(); openCoinListsModal('${c.mint}', '${escapeHtml(c.name)}', '${escapeHtml(c.symbol)}')" title="Add to Custom List">
+                          📑
+                        </button>
                         <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="tbl-buy-btn" title="Instant Buy on GMGN">
                           ⚡ Buy
                         </a>
@@ -2912,6 +3790,9 @@
 
     renderDrawerColumns();
     updateFilterBadge();
+    updateWalletUI();
+    tryAutoConnectWallet();
+    updateSavedBadges();
 
     // Auto-refresh every 12 seconds
     fetchData();
