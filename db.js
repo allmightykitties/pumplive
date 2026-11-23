@@ -95,6 +95,15 @@ for (const [col, type] of newCols) {
   }
 }
 
+// Clean up unreliable ipfs.io links to fast pump.mypinata.cloud & images.pump.fun
+try {
+  db.exec(`
+    UPDATE coins SET image_uri = REPLACE(image_uri, 'https://ipfs.io/ipfs/', 'https://pump.mypinata.cloud/ipfs/') WHERE image_uri LIKE '%https://ipfs.io/ipfs/%';
+    UPDATE coins SET image_uri = REPLACE(image_uri, 'http://ipfs.io/ipfs/', 'https://pump.mypinata.cloud/ipfs/') WHERE image_uri LIKE '%http://ipfs.io/ipfs/%';
+    UPDATE coins SET image_uri = 'https://images.pump.fun/coin-image/' || mint WHERE image_uri IS NULL OR image_uri = '';
+  `);
+} catch {}
+
 // Prepared statements
 const selectExistingStmt = db.prepare('SELECT mint, is_currently_live, peak_participants, initial_mcap_usd, first_seen_live_at, stream_count, created_timestamp FROM coins WHERE mint = ?');
 
@@ -198,6 +207,14 @@ export function processLiveCoinsBatch(liveCoins) {
     const viewers = Number(item.num_participants || 0);
     const createdTs = Number(item.created_timestamp || now);
 
+    let imageUri = item.image_uri || `https://images.pump.fun/coin-image/${mint}`;
+    if (imageUri.includes('ipfs.io/ipfs/')) {
+      imageUri = imageUri.replace('https://ipfs.io/ipfs/', 'https://pump.mypinata.cloud/ipfs/')
+                         .replace('http://ipfs.io/ipfs/', 'https://pump.mypinata.cloud/ipfs/');
+    } else if (imageUri.startsWith('ipfs://')) {
+      imageUri = `https://pump.mypinata.cloud/ipfs/${imageUri.replace('ipfs://', '')}`;
+    }
+
     const existing = selectExistingStmt.get(mint);
 
     if (!existing) {
@@ -206,7 +223,7 @@ export function processLiveCoinsBatch(liveCoins) {
         item.name || 'Unknown',
         item.symbol || '???',
         item.description || '',
-        item.image_uri || '',
+        imageUri,
         item.creator || '',
         createdTs,
         item.livestream_title || '',
@@ -239,7 +256,7 @@ export function processLiveCoinsBatch(liveCoins) {
         item.name || null,
         item.symbol || null,
         item.description || null,
-        item.image_uri || null,
+        imageUri || null,
         item.livestream_title || '',
         viewers,
         viewers,

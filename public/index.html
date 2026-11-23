@@ -1246,6 +1246,34 @@
       return '$' + Number(num).toFixed(2);
     }
 
+    function getCoinLogoUrl(c) {
+      if (c && c.mint) {
+        return `https://images.pump.fun/coin-image/${c.mint}`;
+      }
+      if (c && c.image_uri) {
+        if (c.image_uri.includes('ipfs.io/ipfs/')) {
+          return c.image_uri.replace('https://ipfs.io/ipfs/', 'https://pump.mypinata.cloud/ipfs/')
+                             .replace('http://ipfs.io/ipfs/', 'https://pump.mypinata.cloud/ipfs/');
+        }
+        return c.image_uri;
+      }
+      return '/icons/pump.png';
+    }
+
+    function getCoinLogoFallback(c) {
+      if (c && c.image_uri) {
+        if (c.image_uri.includes('ipfs.io/ipfs/')) {
+          return c.image_uri.replace('https://ipfs.io/ipfs/', 'https://pump.mypinata.cloud/ipfs/')
+                             .replace('http://ipfs.io/ipfs/', 'https://pump.mypinata.cloud/ipfs/');
+        }
+        if (c.image_uri.startsWith('ipfs://')) {
+          return `https://pump.mypinata.cloud/ipfs/${c.image_uri.replace('ipfs://', '')}`;
+        }
+        return c.image_uri;
+      }
+      return '/icons/pump.png';
+    }
+
     function formatDuration(sec) {
       if (!sec || sec < 60) return `${sec || 0}s`;
       const m = Math.floor(sec / 60);
@@ -1610,8 +1638,9 @@
             const gainPct = c.gain_since_start_pct || 0;
             const gainClass = gainPct > 0 ? 'gain-positive' : (gainPct < 0 ? 'gain-negative' : 'gain-neutral');
             const gainSign = gainPct > 0 ? '+' : '';
-            const thumb = c.thumbnail || c.image_uri || 'https://thumbnails.pump.fun/default.png';
-            const avatar = c.image_uri || 'https://thumbnails.pump.fun/default.png';
+            const avatar = getCoinLogoUrl(c);
+            const avatarFallback = getCoinLogoFallback(c);
+            const thumb = (c.thumbnail && !c.thumbnail.includes('default.png')) ? c.thumbnail : avatar;
             const vol = getVolumeForTf(c, currentTf);
 
             let durationText = '';
@@ -1644,7 +1673,7 @@
 
                 <div class="card-body">
                   <div class="coin-header">
-                    <img class="coin-avatar" src="${avatar}" alt="${c.symbol}" onerror="this.src='https://thumbnails.pump.fun/default.png'">
+                    <img class="coin-avatar" src="${avatar}" alt="${c.symbol}" onerror="if(this.src!=='${avatarFallback}'){this.src='${avatarFallback}';}else{this.src='/icons/pump.png';}">
                     <div class="coin-titles">
                       <div class="coin-name-row">
                         <span class="coin-name" title="${escapeHtml(c.name)}">${escapeHtml(c.name)}</span>
@@ -1732,7 +1761,8 @@
       const gainPct = c.gain_since_start_pct || 0;
       const gainBadgeClass = gainPct > 0 ? 'gain-badge-positive' : (gainPct < 0 ? 'gain-badge-negative' : 'gain-badge-neutral');
       const gainSign = gainPct > 0 ? '+' : '';
-      const avatar = c.image_uri || 'https://thumbnails.pump.fun/default.png';
+      const avatar = getCoinLogoUrl(c);
+      const avatarFallback = getCoinLogoFallback(c);
       const vol = getVolumeForTf(c, currentTf);
 
       let durationHtml = '';
@@ -1759,7 +1789,7 @@
           ` : ''}
           <td>
             <div class="table-token-cell">
-              <img class="table-avatar" src="${avatar}" alt="${c.symbol}" onerror="this.src='https://thumbnails.pump.fun/default.png'">
+              <img class="table-avatar" src="${avatar}" alt="${c.symbol}" onerror="if(this.src!=='${avatarFallback}'){this.src='${avatarFallback}';}else{this.src='/icons/pump.png';}">
               <div>
                 <div style="display:flex; align-items:center; gap:6px;">
                   <span style="font-weight:700; color:#fff; font-size:13px;">${escapeHtml(c.name)}</span>
