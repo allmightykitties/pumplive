@@ -148,10 +148,13 @@
       border-color: rgba(0, 255, 163, 0.4) !important;
       box-shadow: 0 0 10px rgba(0, 255, 163, 0.15);
     }
-    .sol-icon-svg {
+    .sol-icon-img {
       display: inline-block;
-      vertical-align: -1px;
-      margin-right: 3px;
+      width: 12px;
+      height: 12px;
+      vertical-align: -1.5px;
+      margin-right: 4px;
+      object-fit: contain;
     }
     .sol-change {
       font-size: 10px;
@@ -1855,16 +1858,7 @@
 
         <div class="stat-pill stat-pill-sol" title="Solana Live Price & 24h Change">
           <span class="stat-label">
-            <svg class="sol-icon-svg" width="11" height="11" viewBox="0 0 397 311" fill="none">
-              <path d="M64.6 237.9c2.4-2.4 5.7-3.8 9.2-3.8h317.4c5.8 0 8.7 7 4.6 11.1l-62.7 62.7c-2.4 2.4-5.7 3.8-9.2 3.8H6.5c-5.8 0-8.7-7-4.6-11.1l62.7-62.7z" fill="url(#sol-grad-1)"/>
-              <path d="M64.6 3.8C67 1.4 70.3 0 73.8 0h317.4c5.8 0 8.7 7 4.6 11.1l-62.7 62.7c-2.4 2.4-5.7 3.8-9.2 3.8H6.5c-5.8 0-8.7-7-4.6-11.1L64.6 3.8z" fill="url(#sol-grad-2)"/>
-              <path d="M333.1 120.1c-2.4-2.4-5.7-3.8-9.2-3.8H6.5c-5.8 0-8.7 7-4.6 11.1l62.7 62.7c2.4 2.4 5.7 3.8 9.2 3.8h317.4c5.8 0 8.7-7 4.6-11.1l-62.7-62.7z" fill="url(#sol-grad-3)"/>
-              <defs>
-                <linearGradient id="sol-grad-1" x1="363.8" y1="289.8" x2="33.7" y2="256.4" gradientUnits="userSpaceOnUse"><stop stop-color="#00FFA3"/><stop offset="1" stop-color="#DC1FFF"/></linearGradient>
-                <linearGradient id="sol-grad-2" x1="363.8" y1="55.7" x2="33.7" y2="22.3" gradientUnits="userSpaceOnUse"><stop stop-color="#00FFA3"/><stop offset="1" stop-color="#DC1FFF"/></linearGradient>
-                <linearGradient id="sol-grad-3" x1="33.7" y1="172" x2="363.8" y2="138.6" gradientUnits="userSpaceOnUse"><stop stop-color="#00FFA3"/><stop offset="1" stop-color="#DC1FFF"/></linearGradient>
-              </defs>
-            </svg>
+            <img src="/icons/sol.png" alt="SOL" class="sol-icon-img">
             SOL Price
           </span>
           <span class="stat-val" id="stat-sol-price">$---.--</span>
