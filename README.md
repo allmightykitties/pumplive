@@ -1,4 +1,4 @@
-# 💊 PumpFun 24/7 Live & Ended Stream Tracker
+# 💊 PumpLive - 24/7 Real-Time Streams & Token Tracker
 
 A lightweight, zero-dependency 24/7 tool to track Pump.fun livestreaming coins, their viewers, duration, market cap, and volume — **including coins whose livestreams have ended**.
 

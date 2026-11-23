@@ -1,7 +1,7 @@
 {
-  "name": "pump-live-tracker",
+  "name": "pumplive",
   "version": "1.0.0",
-  "description": "24/7 Pump.fun live coins and ended live streams volume and market cap tracker",
+  "description": "PumpLive - 24/7 Pump.fun live coins and ended live streams volume and market cap tracker",
   "main": "server.js",
   "type": "module",
   "scripts": {
