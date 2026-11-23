@@ -1478,8 +1478,11 @@
       width: 100%;
     }
     .data-table {
-      width: 100%;
-      border-collapse: collapse;
+      width: max-content;
+      min-width: 100%;
+      table-layout: fixed;
+      border-collapse: separate;
+      border-spacing: 0;
       text-align: left;
       font-size: 12.5px;
     }
@@ -1492,17 +1495,19 @@
       letter-spacing: 0.05em;
       padding: 10px 14px;
       border-bottom: 1px solid var(--card-border);
+      border-right: 1px solid rgba(255, 255, 255, 0.07);
       white-space: nowrap;
+      position: relative;
+      box-sizing: border-box;
+    }
+    .data-table th:last-child {
+      border-right: none;
     }
     /* Draggable & Reorderable Table Headers */
     .data-table th.col-draggable {
-      cursor: grab;
       user-select: none;
       position: relative;
       transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
-    }
-    .data-table th.col-draggable:active {
-      cursor: grabbing;
     }
     .col-drag-handle {
       display: inline-block;
@@ -1513,6 +1518,9 @@
       transition: opacity 0.15s, color 0.15s;
       letter-spacing: -1px;
       user-select: none;
+    }
+    .col-drag-handle:active {
+      cursor: grabbing;
     }
     .data-table th.col-draggable:hover .col-drag-handle {
       opacity: 0.85;
@@ -1540,31 +1548,33 @@
       top: 0;
       right: 0;
       bottom: 0;
-      width: 8px;
-      cursor: col-resize;
+      width: 10px;
+      cursor: col-resize !important;
       user-select: none;
-      z-index: 10;
+      z-index: 25;
       transition: background 0.15s ease;
+      touch-action: none;
     }
     .col-resizer::after {
       content: '';
       position: absolute;
-      top: 25%;
-      bottom: 25%;
-      right: 2px;
+      top: 15%;
+      bottom: 15%;
+      right: 0;
       width: 2px;
-      background: rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.25);
       border-radius: 1px;
-      transition: background 0.15s ease;
+      transition: all 0.15s ease;
     }
     .col-resizer:hover,
     .col-resizer.resizing {
-      background: rgba(0, 255, 163, 0.25);
+      background: rgba(0, 255, 163, 0.18);
     }
     .col-resizer:hover::after,
     .col-resizer.resizing::after {
       background: #00FFA3;
-      box-shadow: 0 0 6px rgba(0, 255, 163, 0.8);
+      box-shadow: 0 0 8px rgba(0, 255, 163, 0.9);
+      width: 3px;
     }
     body.col-resizing-active,
     body.col-resizing-active * {
@@ -1642,9 +1652,16 @@
     .data-table td {
       padding: 8px 14px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      border-right: 1px solid rgba(255, 255, 255, 0.05);
       vertical-align: middle;
       white-space: nowrap;
       font-variant-numeric: tabular-nums;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      box-sizing: border-box;
+    }
+    .data-table td:last-child {
+      border-right: none;
     }
     .data-table tr:hover {
       background: rgba(255, 255, 255, 0.025);
@@ -4226,7 +4243,7 @@
       switch (colKey) {
         case 'status':
           return `
-            <th class="sortable-th col-draggable th-resizable" draggable="true" data-col="status" onclick="toggleSort('status')" style="width:${w}px; min-width:${w}px;" title="Drag to reorder • Click to sort by Status">
+            <th class="sortable-th col-draggable th-resizable" data-col="status" onclick="toggleSort('status')" style="width:${w}px; min-width:${w}px;" title="Drag handle to reorder • Click to sort by Status">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span>STATUS${getSortIndicator('status')}</span>
@@ -4236,7 +4253,7 @@
           `;
         case 'token':
           return `
-            <th class="col-draggable th-resizable" draggable="true" data-col="token" style="width:${w}px; min-width:${w}px;" title="Drag to reorder column">
+            <th class="col-draggable th-resizable" data-col="token" style="width:${w}px; min-width:${w}px;" title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span>TOKEN</span>
@@ -4246,7 +4263,7 @@
           `;
         case 'stream':
           return `
-            <th class="col-draggable th-resizable" draggable="true" data-col="stream" style="width:${w}px; min-width:${w}px;" title="Drag to reorder column">
+            <th class="col-draggable th-resizable" data-col="stream" style="width:${w}px; min-width:${w}px;" title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span>STREAM</span>
@@ -4256,7 +4273,7 @@
           `;
         case 'mcap':
           return `
-            <th class="th-col-header col-draggable th-resizable" draggable="true" data-col="mcap" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag to reorder column">
+            <th class="th-col-header col-draggable th-resizable" data-col="mcap" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span class="col-title-btn" onclick="toggleSort('mcap')" title="Click to sort by Market Cap (High / Low)">
@@ -4290,7 +4307,7 @@
           `;
         case 'ath':
           return `
-            <th class="th-col-header col-draggable th-resizable" draggable="true" data-col="ath" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag to reorder column">
+            <th class="th-col-header col-draggable th-resizable" data-col="ath" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span class="col-title-btn" onclick="toggleSort('ath')" title="Click to sort by ATH Market Cap (High / Low)">
@@ -4324,7 +4341,7 @@
           `;
         case 'migrated':
           return `
-            <th class="th-col-header col-draggable th-resizable" draggable="true" data-col="migrated" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag to reorder column">
+            <th class="th-col-header col-draggable th-resizable" data-col="migrated" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span class="col-title-btn" title="Migration Status">
@@ -4351,7 +4368,7 @@
           `;
         case 'vol':
           return `
-            <th class="th-col-header col-draggable th-resizable" draggable="true" data-col="vol" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag to reorder column">
+            <th class="th-col-header col-draggable th-resizable" data-col="vol" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span class="col-title-btn" onclick="toggleSort('vol')" title="Click to sort by volume (High / Low / Reset)">
@@ -4413,7 +4430,7 @@
           `;
         case 'gain':
           return `
-            <th class="th-col-header col-draggable th-resizable" draggable="true" data-col="gain" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag to reorder column">
+            <th class="th-col-header col-draggable th-resizable" data-col="gain" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span class="col-title-btn" onclick="toggleSort('gain')" title="Sort by Gain / Performance">
@@ -4445,7 +4462,7 @@
           `;
         case 'created':
           return `
-            <th class="sortable-th col-draggable th-resizable" draggable="true" data-col="created" onclick="toggleSort('created')" style="width:${w}px; min-width:${w}px;" title="Drag to reorder • Click to sort by Age / Created">
+            <th class="sortable-th col-draggable th-resizable" data-col="created" onclick="toggleSort('created')" style="width:${w}px; min-width:${w}px;" title="Drag handle to reorder • Click to sort by Age / Created">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span>CREATED${getSortIndicator('created')}</span>
@@ -4455,7 +4472,7 @@
           `;
         case 'duration':
           return `
-            <th class="sortable-th col-draggable th-resizable" draggable="true" data-col="duration" onclick="toggleSort('duration')" style="width:${w}px; min-width:${w}px;" title="Drag to reorder • Click to sort by Duration">
+            <th class="sortable-th col-draggable th-resizable" data-col="duration" onclick="toggleSort('duration')" style="width:${w}px; min-width:${w}px;" title="Drag handle to reorder • Click to sort by Duration">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span>DURATION${getSortIndicator('duration')}</span>
@@ -4598,6 +4615,9 @@
 
       return `
         <table class="data-table">
+          <colgroup>
+            ${visibleCols.map(colKey => `<col data-col="${colKey}" style="width: ${colWidths[colKey] || defaultColWidths[colKey] || 120}px;">`).join('')}
+          </colgroup>
           <thead>
             <tr>
               ${visibleCols.map(colKey => renderColHeader(colKey, activeVol, activeMcap, activeGain, activeAth, activeMigration)).join('')}
@@ -4617,9 +4637,23 @@
       tables.forEach(table => {
         const ths = table.querySelectorAll('th.col-draggable');
         ths.forEach(th => {
-          th.setAttribute('draggable', 'true');
+          th.setAttribute('draggable', 'false');
+
+          const handle = th.querySelector('.col-drag-handle');
+          if (handle) {
+            handle.addEventListener('mousedown', () => {
+              th.setAttribute('draggable', 'true');
+            });
+            handle.addEventListener('mouseup', () => {
+              if (!isDraggingCol) th.setAttribute('draggable', 'false');
+            });
+          }
 
           th.addEventListener('dragstart', (e) => {
+            if (isResizingCol) {
+              e.preventDefault();
+              return;
+            }
             isDraggingCol = true;
             draggedCol = th.getAttribute('data-col');
             e.dataTransfer.effectAllowed = 'move';
@@ -4653,6 +4687,7 @@
             e.stopPropagation();
             const targetCol = th.getAttribute('data-col');
             th.classList.remove('col-drag-over-left', 'col-drag-over-right');
+            th.setAttribute('draggable', 'false');
 
             if (!draggedCol || !targetCol || draggedCol === targetCol) return;
 
@@ -4664,9 +4699,11 @@
 
           th.addEventListener('dragend', () => {
             draggedCol = null;
+            th.setAttribute('draggable', 'false');
             setTimeout(() => { isDraggingCol = false; }, 100);
             document.querySelectorAll('.data-table th').forEach(t => {
               t.classList.remove('col-dragging', 'col-drag-over-left', 'col-drag-over-right');
+              t.setAttribute('draggable', 'false');
             });
           });
         });
@@ -4677,7 +4714,6 @@
     let resizeStartX = 0;
     let resizeStartWidth = 0;
     let resizingColKey = null;
-    let resizingTh = null;
 
     function initColumnResizers() {
       const tables = document.querySelectorAll('.data-table');
@@ -4696,27 +4732,32 @@
             e.preventDefault();
             isResizingCol = true;
             resizingColKey = resizer.getAttribute('data-col');
-            resizingTh = resizer.closest('th');
-            if (!resizingTh) return;
+            const th = resizer.closest('th');
+            if (!th) return;
 
-            resizingTh.setAttribute('draggable', 'false');
+            th.setAttribute('draggable', 'false');
             resizeStartX = e.clientX;
-            resizeStartWidth = resizingTh.offsetWidth;
+            resizeStartWidth = th.offsetWidth;
             resizer.classList.add('resizing');
             document.body.classList.add('col-resizing-active');
 
+            const targetCols = document.querySelectorAll(`col[data-col="${resizingColKey}"]`);
+            const targetThs = document.querySelectorAll(`th[data-col="${resizingColKey}"]`);
+
             function onMouseMove(moveEvent) {
-              if (!isResizingCol || !resizingTh) return;
+              if (!isResizingCol) return;
               moveEvent.preventDefault();
               const delta = moveEvent.clientX - resizeStartX;
               const minW = 60;
-              const maxW = 800;
+              const maxW = 900;
               const newW = Math.max(minW, Math.min(maxW, Math.round(resizeStartWidth + delta)));
 
               colWidths[resizingColKey] = newW;
-              document.querySelectorAll(`.data-table th[data-col="${resizingColKey}"]`).forEach(th => {
-                th.style.width = newW + 'px';
-                th.style.minWidth = newW + 'px';
+              targetCols.forEach(c => { c.style.width = newW + 'px'; });
+              targetThs.forEach(t => {
+                t.style.width = newW + 'px';
+                t.style.minWidth = newW + 'px';
+                t.style.maxWidth = newW + 'px';
               });
             }
 
@@ -4725,9 +4766,6 @@
               isResizingCol = false;
               resizer.classList.remove('resizing');
               document.body.classList.remove('col-resizing-active');
-              if (resizingTh) {
-                resizingTh.setAttribute('draggable', 'true');
-              }
               document.removeEventListener('mousemove', onMouseMove);
               document.removeEventListener('mouseup', onMouseUp);
 
