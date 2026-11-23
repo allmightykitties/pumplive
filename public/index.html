@@ -1663,6 +1663,59 @@
     .data-table td:last-child {
       border-right: none;
     }
+    /* Table Text Wrap Mode */
+    .data-table.text-wrap td {
+      white-space: normal;
+      word-break: break-word;
+      vertical-align: top;
+    }
+    .data-table.text-wrap .table-stream-title {
+      white-space: normal;
+      word-break: break-word;
+      line-height: 1.35;
+      overflow: visible;
+      text-overflow: unset;
+    }
+    .data-table.text-wrap .table-token-cell {
+      white-space: normal;
+      align-items: flex-start;
+    }
+    .data-table.text-wrap .badge-live,
+    .data-table.text-wrap .badge-ended,
+    .data-table.text-wrap .badge-migrated,
+    .data-table.text-wrap .badge-bonding,
+    .data-table.text-wrap .gain-badge,
+    .data-table.text-wrap .tbl-action-btn,
+    .data-table.text-wrap .tbl-buy-btn,
+    .data-table.text-wrap .mint-row {
+      white-space: nowrap;
+    }
+    .wrap-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      color: #94a3b8;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .wrap-toggle-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.2);
+      color: #fff;
+    }
+    .wrap-toggle-btn.active {
+      background: rgba(0, 255, 163, 0.12);
+      border-color: rgba(0, 255, 163, 0.5);
+      color: #00FFA3;
+      box-shadow: 0 0 10px rgba(0, 255, 163, 0.2);
+    }
     .data-table tr:hover {
       background: rgba(255, 255, 255, 0.025);
     }
@@ -2355,6 +2408,10 @@
             <span class="active-filter-badge" id="activeFilterBadge" style="display:none">0</span>
           </button>
 
+          <button class="wrap-toggle-btn" id="wrapToggleBtn" onclick="toggleTextWrap()" title="Toggle text wrap in table cells">
+            <span>↩ Wrap Text</span>
+          </button>
+
           <button class="save-filter-btn" id="saveFilterQuickBtn" onclick="promptSaveCurrentFilter()" title="Save current filter settings as a preset">
             💾 Save Filter
           </button>
@@ -2397,6 +2454,7 @@
               <button class="mini-btn" onclick="resetDefaultColumns()">Reset Visibility</button>
               <button class="mini-btn" onclick="resetColumnOrder()">Reset Order</button>
               <button class="mini-btn" onclick="resetColumnWidths()">Reset Widths</button>
+              <button class="mini-btn" id="wrapToggleBtnDrawer" onclick="toggleTextWrap()">↩ Text Wrap: <span id="wrapStateLabel">OFF</span></button>
             </div>
           </div>
           <div class="col-checkbox-group" id="colCheckboxGroup">
@@ -3107,6 +3165,28 @@
       } catch (e) {}
       renderCurrentView();
       renderDrawerColumns();
+    }
+
+    let isTextWrap = localStorage.getItem('pump_text_wrap') === '1';
+
+    function toggleTextWrap() {
+      isTextWrap = !isTextWrap;
+      try {
+        localStorage.setItem('pump_text_wrap', isTextWrap ? '1' : '0');
+      } catch (e) {}
+      updateTextWrapUI();
+      renderCurrentView();
+    }
+
+    function updateTextWrapUI() {
+      const btn = document.getElementById('wrapToggleBtn');
+      if (btn) btn.classList.toggle('active', isTextWrap);
+
+      const btnDrawer = document.getElementById('wrapToggleBtnDrawer');
+      if (btnDrawer) btnDrawer.classList.toggle('active', isTextWrap);
+
+      const label = document.getElementById('wrapStateLabel');
+      if (label) label.textContent = isTextWrap ? 'ON' : 'OFF';
     }
 
     function moveColumn(fromCol, toCol, insertBefore = true) {
@@ -4614,7 +4694,7 @@
       const visibleCols = colOrder.filter(k => colConfig[k] !== false);
 
       return `
-        <table class="data-table">
+        <table class="data-table ${isTextWrap ? 'text-wrap' : ''}">
           <colgroup>
             ${visibleCols.map(colKey => `<col data-col="${colKey}" style="width: ${colWidths[colKey] || defaultColWidths[colKey] || 120}px;">`).join('')}
           </colgroup>
@@ -4870,6 +4950,7 @@
     renderDrawerColumns();
     renderSavedFilterPresets();
     updateFilterBadge();
+    updateTextWrapUI();
     updateWalletUI();
     tryAutoConnectWallet();
     updateSavedBadges();
