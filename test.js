@@ -108,6 +108,10 @@ assert(athSorted.rows[0].ath_market_cap >= 30000, 'BETA ath_market_cap should be
 // 8. Test migration detection
 const bondingCoins = queryCoins({ migrated: 'bonding' });
 assert.strictEqual(bondingCoins.rows.length, 2, 'Both tokens are still on bonding curve (< 69k)');
-console.log('✓ Test 7 & 8 Passed: ATH market cap sorting and migration filtering verified');
+
+// 9. Test combined preset filters (e.g. min_mcap + min_vol + migrated)
+const combinedPreset = queryCoins({ min_mcap: 10000, min_vol: 4000, migrated: 'bonding' });
+assert.strictEqual(combinedPreset.rows.length, 2, 'Both ALPHA and BETA match bonding + mcap >= 10k + vol >= 4k');
+console.log('✓ Test 7, 8 & 9 Passed: ATH sorting, migration filtering, and combined preset query verified');
 
 console.log('🎉 ALL EXTENDED TESTS PASSED!');

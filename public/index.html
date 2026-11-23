@@ -771,10 +771,10 @@
       z-index: 2;
     }
     .stitch-badge-live {
-      background: rgba(11, 15, 22, 0.88);
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.35) 0%, rgba(220, 38, 38, 0.2) 100%);
       backdrop-filter: blur(6px);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      color: #fff;
+      border: 1px solid rgba(239, 68, 68, 0.6);
+      color: #ff4d4d;
       font-size: 10px;
       font-weight: 800;
       padding: 3px 8px;
@@ -783,7 +783,7 @@
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.35);
     }
     .stitch-badge-ended {
       background: rgba(11, 15, 22, 0.88);
@@ -795,6 +795,144 @@
       padding: 3px 8px;
       border-radius: 9999px;
       letter-spacing: 0.03em;
+    }
+    .badge-live {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.28) 0%, rgba(220, 38, 38, 0.16) 100%);
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      color: #ff4d4d;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 11px;
+      border-radius: 9999px;
+      letter-spacing: 0.04em;
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.3);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .badge-live:hover {
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.42) 0%, rgba(220, 38, 38, 0.28) 100%);
+      border-color: #ef4444;
+      box-shadow: 0 0 14px rgba(239, 68, 68, 0.55);
+      transform: translateY(-1px);
+      color: #fff;
+    }
+    .badge-ended {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(148, 163, 184, 0.08);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      color: #94a3b8;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 9999px;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
+    .table-row-live {
+      background: rgba(239, 68, 68, 0.035) !important;
+      border-left: 3px solid #ef4444 !important;
+    }
+    .table-row-live:hover {
+      background: rgba(239, 68, 68, 0.08) !important;
+    }
+    .quick-presets-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      padding: 7px 12px;
+      background: rgba(15, 23, 42, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 10px;
+      overflow-x: auto;
+    }
+    .quick-presets-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .saved-presets-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      flex: 1;
+    }
+    .preset-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(148, 163, 184, 0.08);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      color: #cbd5e1;
+      padding: 4px 11px;
+      border-radius: 9999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+    .preset-pill:hover {
+      background: rgba(148, 163, 184, 0.18);
+      border-color: rgba(255, 255, 255, 0.35);
+      color: #fff;
+    }
+    .preset-pill.active {
+      background: rgba(0, 255, 163, 0.16);
+      border-color: rgba(0, 255, 163, 0.5);
+      color: #00FFA3;
+      box-shadow: 0 0 10px rgba(0, 255, 163, 0.25);
+    }
+    .preset-delete-btn {
+      background: none;
+      border: none;
+      color: #94a3b8;
+      cursor: pointer;
+      padding: 0;
+      font-size: 13px;
+      line-height: 1;
+      opacity: 0.6;
+      display: inline-flex;
+      align-items: center;
+    }
+    .preset-delete-btn:hover {
+      color: #ef4444;
+      opacity: 1;
+    }
+    .save-filter-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(0, 255, 163, 0.12);
+      border: 1px solid rgba(0, 255, 163, 0.35);
+      color: #00FFA3;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+    .save-filter-btn:hover {
+      background: rgba(0, 255, 163, 0.24);
+      border-color: #00FFA3;
+      box-shadow: 0 0 10px rgba(0, 255, 163, 0.35);
     }
     .badge-migrated {
       display: inline-flex;
@@ -2042,14 +2180,39 @@
             <span class="active-filter-badge" id="activeFilterBadge" style="display:none">0</span>
           </button>
 
+          <button class="save-filter-btn" id="saveFilterQuickBtn" onclick="promptSaveCurrentFilter()" title="Save current filter settings as a preset">
+            💾 Save Filter
+          </button>
+
           <button class="refresh-btn" onclick="fetchData()">
             <span id="refresh-spin">🔄</span> Refresh
           </button>
         </div>
       </div>
 
+      <!-- Quick Filter Presets Row -->
+      <div class="quick-presets-row">
+        <span class="quick-presets-label">⚡ Presets:</span>
+        <div class="saved-presets-bar" id="quickFilterPresetsBar">
+          <!-- Populated by renderSavedFilterPresets() -->
+        </div>
+      </div>
+
       <!-- Expandable Filter & Columns Drawer -->
       <div class="filter-drawer" id="filterDrawer" style="display:none;">
+        <!-- Saved Filter Presets in Drawer -->
+        <div class="filter-section" style="padding-bottom: 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);">
+          <div class="filter-section-header">
+            <span class="filter-section-title">💾 Saved Filter Presets:</span>
+            <div style="display:flex; gap:6px;">
+              <button class="mini-btn" onclick="promptSaveCurrentFilter()" style="color:#00FFA3; border-color:rgba(0,255,163,0.35);">+ Save Current as Preset</button>
+              <button class="mini-btn" onclick="resetMetricFilters()">Reset All Filters</button>
+            </div>
+          </div>
+          <div class="saved-presets-bar" id="savedPresetsChips" style="margin-top: 8px;">
+            <!-- Dynamically populated by renderSavedFilterPresets() -->
+          </div>
+        </div>
         <!-- Show / Hide Columns -->
         <div class="filter-section">
           <div class="filter-section-header">
@@ -2961,12 +3124,203 @@
       applyMetricFilters();
     }
 
+    // Saved Filter Presets
+    const DEFAULT_FILTER_PRESETS = [
+      {
+        id: 'preset_high_vol',
+        name: '🔥 High Vol (> $5K)',
+        vol: 'green',
+        mcap: 0,
+        gain: 'all',
+        viewers: 0,
+        duration: 0,
+        age: 0,
+        ath: 0,
+        migration: 'all'
+      },
+      {
+        id: 'preset_migrated',
+        name: '🎓 Migrated (Raydium)',
+        vol: '0',
+        mcap: 0,
+        gain: 'all',
+        viewers: 0,
+        duration: 0,
+        age: 0,
+        ath: 0,
+        migration: 'migrated'
+      },
+      {
+        id: 'preset_bonding_runners',
+        name: '💎 Bonding Curve (> $10K)',
+        vol: '0',
+        mcap: 10000,
+        gain: 'all',
+        viewers: 0,
+        duration: 0,
+        age: 0,
+        ath: 0,
+        migration: 'bonding'
+      },
+      {
+        id: 'preset_gainers',
+        name: '🚀 Top Gainers (> 0%)',
+        vol: '0',
+        mcap: 0,
+        gain: 'gainers',
+        viewers: 0,
+        duration: 0,
+        age: 0,
+        ath: 0,
+        migration: 'all'
+      }
+    ];
+
+    let activeFilterPresetId = null;
+
+    function getSavedFilterPresets() {
+      try {
+        const saved = localStorage.getItem('pump_saved_filter_presets');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {}
+      return [...DEFAULT_FILTER_PRESETS];
+    }
+
+    function saveFilterPresetsList(presets) {
+      try {
+        localStorage.setItem('pump_saved_filter_presets', JSON.stringify(presets));
+      } catch (e) {}
+      renderSavedFilterPresets();
+    }
+
+    function promptSaveCurrentFilter() {
+      const defaultName = `Filter Preset ${getSavedFilterPresets().length + 1}`;
+      const name = prompt('Enter a name for this filter preset:', defaultName);
+      if (!name || !name.trim()) return;
+
+      const quickVol = document.getElementById('quickVolFilter')?.value || '0';
+      const drawerVol = document.getElementById('filterMinVol')?.value || '0';
+      const activeVol = quickVol !== '0' ? quickVol : drawerVol;
+
+      const newPreset = {
+        id: 'preset_' + Date.now(),
+        name: name.trim(),
+        vol: activeVol,
+        mcap: parseFloat(document.getElementById('filterMinMcap')?.value || 0),
+        gain: document.getElementById('filterGain')?.value || 'all',
+        viewers: parseInt(document.getElementById('filterMinViewers')?.value || 0, 10),
+        duration: parseInt(document.getElementById('filterDuration')?.value || 0, 10),
+        age: parseInt(document.getElementById('filterAge')?.value || 0, 10),
+        ath: parseFloat(document.getElementById('filterMinAth')?.value || 0),
+        migration: document.getElementById('filterMigration')?.value || 'all'
+      };
+
+      const list = getSavedFilterPresets();
+      list.push(newPreset);
+      activeFilterPresetId = newPreset.id;
+      saveFilterPresetsList(list);
+      updateFilterBadge();
+      alert(`✓ Saved filter preset "${newPreset.name}"!`);
+    }
+
+    function applyFilterPreset(presetId) {
+      if (activeFilterPresetId === presetId) {
+        // Toggle off if already active
+        activeFilterPresetId = null;
+        resetMetricFilters();
+        renderSavedFilterPresets();
+        return;
+      }
+
+      const list = getSavedFilterPresets();
+      const p = list.find(x => x.id === presetId);
+      if (!p) return;
+
+      activeFilterPresetId = presetId;
+
+      const quickVol = document.getElementById('quickVolFilter');
+      const drawerVol = document.getElementById('filterMinVol');
+      if (quickVol) quickVol.value = p.vol || '0';
+      if (drawerVol) drawerVol.value = p.vol || '0';
+      const box = document.getElementById('quickVolFilterBox');
+      if (box) box.classList.toggle('active', (p.vol || '0') !== '0');
+
+      const elMcap = document.getElementById('filterMinMcap');
+      const elGain = document.getElementById('filterGain');
+      const elView = document.getElementById('filterMinViewers');
+      const elDur = document.getElementById('filterDuration');
+      const elAge = document.getElementById('filterAge');
+      const elAth = document.getElementById('filterMinAth');
+      const elMig = document.getElementById('filterMigration');
+
+      if (elMcap) elMcap.value = String(p.mcap || 0);
+      if (elGain) elGain.value = p.gain || 'all';
+      if (elView) elView.value = String(p.viewers || 0);
+      if (elDur) elDur.value = String(p.duration || 0);
+      if (elAge) elAge.value = String(p.age || 0);
+      if (elAth) elAth.value = String(p.ath || 0);
+      if (elMig) elMig.value = p.migration || 'all';
+
+      renderSavedFilterPresets();
+      applyMetricFilters();
+    }
+
+    function deleteFilterPreset(presetId, event) {
+      if (event) event.stopPropagation();
+      if (!confirm('Are you sure you want to delete this filter preset?')) return;
+      let list = getSavedFilterPresets();
+      list = list.filter(x => x.id !== presetId);
+      if (activeFilterPresetId === presetId) {
+        activeFilterPresetId = null;
+      }
+      saveFilterPresetsList(list);
+      renderSavedFilterPresets();
+    }
+
+    function renderSavedFilterPresets() {
+      const presets = getSavedFilterPresets();
+      
+      const drawerContainer = document.getElementById('savedPresetsChips');
+      if (drawerContainer) {
+        drawerContainer.innerHTML = presets.map(p => {
+          const isActive = activeFilterPresetId === p.id;
+          const isCustom = !p.id.startsWith('preset_high_vol') && !p.id.startsWith('preset_migrated') && !p.id.startsWith('preset_bonding_runners') && !p.id.startsWith('preset_gainers');
+          return `
+            <div class="preset-pill ${isActive ? 'active' : ''}" onclick="applyFilterPreset('${p.id}')" title="Click to apply this filter preset">
+              <span>${escapeHtml(p.name)}</span>
+              ${isCustom ? `<button class="preset-delete-btn" onclick="deleteFilterPreset('${p.id}', event)" title="Delete preset">&times;</button>` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+
+      const quickContainer = document.getElementById('quickFilterPresetsBar');
+      if (quickContainer) {
+        quickContainer.innerHTML = presets.map(p => {
+          const isActive = activeFilterPresetId === p.id;
+          const isCustom = !p.id.startsWith('preset_high_vol') && !p.id.startsWith('preset_migrated') && !p.id.startsWith('preset_bonding_runners') && !p.id.startsWith('preset_gainers');
+          return `
+            <div class="preset-pill ${isActive ? 'active' : ''}" onclick="applyFilterPreset('${p.id}')" title="Click to apply filter preset">
+              <span>${escapeHtml(p.name)}</span>
+              ${isCustom ? `<button class="preset-delete-btn" onclick="deleteFilterPreset('${p.id}', event)" title="Delete preset">&times;</button>` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
     function applyMetricFilters() {
       updateFilterBadge();
       renderCurrentView();
     }
 
     function resetMetricFilters() {
+      activeFilterPresetId = null;
+      renderSavedFilterPresets();
+
       const quickVol = document.getElementById('quickVolFilter');
       if (quickVol) quickVol.value = '0';
       const box = document.getElementById('quickVolFilterBox');
@@ -3778,10 +4132,10 @@
           return `
             <td>
               ${isLive
-                ? `<span class="badge badge-live" onclick="playStream('${c.playlist_url || ''}', '${escapeHtml(c.livestream_title || c.name)}', '${c.mint}')" style="font-size:10.5px; padding:3px 9px; border-radius:20px; cursor:pointer;" title="Click to watch live stream">
-                     <span class="pulse-dot" style="background:#ef4444; width:6px; height:6px;"></span> LIVE (${c.num_participants || 0}) ▶
+                ? `<span class="badge-live" onclick="playStream('${c.playlist_url || ''}', '${escapeHtml(c.livestream_title || c.name)}', '${c.mint}')" title="Click to watch live stream">
+                     <span class="pulse-dot" style="background:#ff3b30; width:7px; height:7px; box-shadow:0 0 6px #ff3b30;"></span> LIVE (${c.num_participants || 0}) ▶
                    </span>`
-                : `<span class="badge badge-ended" style="font-size:10.5px; padding:3px 9px; border-radius:20px;">
+                : `<span class="badge-ended">
                      <span style="width:6px; height:6px; border-radius:50%; background:#64748b; display:inline-block;"></span> ENDED
                    </span>`
               }
@@ -3883,7 +4237,7 @@
 
       const visibleCols = colOrder.filter(k => colConfig[k] !== false);
       return `
-        <tr>
+        <tr class="${isLive ? 'table-row-live' : ''}">
           ${visibleCols.map(colKey => renderColCell(colKey, c, isLive, gainPct, gainBadgeClass, gainSign, avatar, avatarFallback, vol, durationHtml)).join('')}
         </tr>
       `;
@@ -4046,6 +4400,7 @@
     document.getElementById('btnViewSplit').classList.toggle('active', currentView === 'split');
 
     renderDrawerColumns();
+    renderSavedFilterPresets();
     updateFilterBadge();
     updateWalletUI();
     tryAutoConnectWallet();
