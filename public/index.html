@@ -463,29 +463,31 @@
       color: #fff !important;
     }
 
-    /* Grid View */
+    /* GMGN-Style Grid & Cards */
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
-      gap: 14px;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
     }
     .coin-card {
-      background: var(--card);
-      border: 1px solid var(--card-border);
-      border-radius: 14px;
+      background: #0f141d;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
       overflow: hidden;
       display: flex;
       flex-direction: column;
-      transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
     }
     .coin-card:hover {
-      border-color: #2d3852;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      border-color: rgba(59, 130, 246, 0.4);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
     }
     .card-stream-preview {
       position: relative;
-      height: 160px;
-      background: #07090d;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #07090e;
       overflow: hidden;
       display: flex;
       align-items: center;
@@ -496,162 +498,256 @@
       height: 100%;
       object-fit: cover;
     }
-    .stream-status-overlay {
-      position: absolute;
-      top: 10px;
-      left: 10px;
-      display: flex;
-      gap: 8px;
-      align-items: center;
+    .stream-placeholder-capsule {
+      width: 52px;
+      height: 52px;
+      object-fit: contain;
+      opacity: 0.92;
+      filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6));
     }
-    .badge {
-      font-size: 11px;
-      font-weight: 700;
-      padding: 4px 9px;
-      border-radius: 6px;
-      letter-spacing: 0.03em;
-      text-transform: uppercase;
-      display: flex;
+    .gmgn-badge-live {
+      position: absolute;
+      bottom: 8px;
+      left: 8px;
+      background: #10b981;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 4px;
+      letter-spacing: 0.05em;
+      display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+    }
+    .gmgn-badge-ended {
+      position: absolute;
+      bottom: 8px;
+      left: 8px;
+      background: rgba(30, 41, 59, 0.85);
+      color: #94a3b8;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      letter-spacing: 0.03em;
+      border: 1px solid rgba(255, 255, 255, 0.08);
       backdrop-filter: blur(4px);
     }
-    .badge-live {
-      background: rgba(239, 68, 68, 0.16);
-      color: #fca5a5;
-      border: 1px solid rgba(239, 68, 68, 0.35);
-    }
-    .card-stream-preview .badge-live {
-      background: rgba(239, 68, 68, 0.9);
-      color: #fff;
-      border: none;
-    }
-    .badge-ended {
-      background: rgba(148, 163, 184, 0.08);
-      color: #94a3b8;
-      border: 1px solid rgba(148, 163, 184, 0.2);
-    }
-    .card-stream-preview .badge-ended {
-      background: rgba(30, 41, 59, 0.85);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-    }
-    .badge-viewers {
+    .gmgn-viewers-tag {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
       background: rgba(0, 0, 0, 0.7);
-      color: #fff;
+      color: #f1f5f9;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 4px;
+      backdrop-filter: blur(4px);
     }
     .stream-play-hint {
       position: absolute;
-      background: rgba(0, 0, 0, 0.6);
-      width: 44px;
-      height: 44px;
+      background: rgba(0, 0, 0, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      width: 38px;
+      height: 38px;
       border-radius: 50%;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 18px;
+      font-size: 15px;
+      color: #fff;
       cursor: pointer;
-      opacity: 0.85;
-      transition: transform 0.2s, opacity 0.2s;
+      opacity: 0;
+      transition: all 0.2s ease;
+      backdrop-filter: blur(4px);
     }
     .coin-card:hover .stream-play-hint {
-      transform: scale(1.1);
-      opacity: 1;
+      opacity: 0.95;
+      transform: scale(1.08);
     }
     .card-body {
-      padding: 16px;
+      padding: 9px 11px 11px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 7px;
       flex: 1;
     }
-    .coin-header {
+    .card-gmgn-row1 {
       display: flex;
       align-items: center;
-      gap: 12px;
+      justify-content: space-between;
+      gap: 8px;
     }
-    .coin-avatar {
-      width: 44px;
-      height: 44px;
+    .card-gmgn-token {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+    .coin-avatar-mini {
+      width: 20px;
+      height: 20px;
       border-radius: 50%;
       object-fit: cover;
       background: #1e2638;
-      border: 2px solid var(--card-border);
+      border: 1px solid rgba(255, 255, 255, 0.12);
       flex-shrink: 0;
     }
-    .coin-titles {
-      flex: 1;
-      min-width: 0;
-    }
-    .coin-name-row {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .coin-name {
+    .coin-name-gmgn {
       font-weight: 700;
-      font-size: 15px;
+      font-size: 13px;
+      color: #fff;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      color: #fff;
     }
-    .coin-ticker {
-      font-size: 12px;
+    .coin-ticker-gmgn {
+      font-size: 11px;
       color: #38bdf8;
       font-weight: 600;
-      background: rgba(56, 189, 248, 0.1);
-      padding: 1px 6px;
-      border-radius: 4px;
+      flex-shrink: 0;
     }
-    .mint-row {
+    .card-gmgn-mc {
+      display: flex;
+      align-items: baseline;
+      gap: 3px;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+    .mc-lbl {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    .mc-val {
+      font-size: 13px;
+      font-weight: 700;
+      color: #38bdf8;
+    }
+    .card-stream-title {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      background: rgba(0, 0, 0, 0.25);
+      padding: 3px 6px;
+      border-radius: 4px;
+      border-left: 2px solid var(--accent-blue);
+    }
+    .card-gmgn-row2 {
       display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: 6px;
+      flex-wrap: wrap;
       font-size: 11px;
       color: var(--text-muted);
-      margin-top: 2px;
     }
-    .copy-mint-btn {
-      background: none;
-      border: none;
-      color: var(--text-muted);
-      cursor: pointer;
-      font-size: 11px;
+    .card-gmgn-stats {
       display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .card-gmgn-badges {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-left: auto;
+    }
+    .card-vol-badge {
+      font-size: 11px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .card-gmgn-row3 {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      margin-top: auto;
+    }
+    .card-gmgn-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .gmgn-action-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      padding: 0;
+    }
+    .gmgn-action-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+    .gmgn-action-btn img {
+      width: 14px;
+      height: 14px;
+      object-fit: contain;
+    }
+    .gmgn-buy-btn {
+      background: rgba(34, 197, 94, 0.14);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      color: #22c55e;
+      padding: 3px 9px;
+      border-radius: 5px;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-decoration: none;
+      display: inline-flex;
       align-items: center;
       gap: 3px;
-      padding: 2px 4px;
-      border-radius: 4px;
-      transition: background 0.15s;
+      transition: all 0.15s ease;
+      cursor: pointer;
+      letter-spacing: 0.02em;
     }
-    .copy-mint-btn:hover {
-      background: rgba(255, 255, 255, 0.1);
-      color: #fff;
+    .gmgn-buy-btn:hover {
+      background: #22c55e;
+      color: #000;
+      border-color: #22c55e;
+      box-shadow: 0 0 10px rgba(34, 197, 94, 0.4);
     }
-    .stream-title-box {
-      background: #0d121c;
-      border-left: 3px solid var(--accent-live);
-      padding: 8px 10px;
-      border-radius: 0 6px 6px 0;
-      font-size: 13px;
-      color: #cbd5e1;
-      line-height: 1.35;
-      overflow: hidden;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
+    .tbl-buy-btn {
+      background: rgba(34, 197, 94, 0.14);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      color: #22c55e;
+      padding: 0 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      transition: all 0.15s ease;
+      height: 28px;
+      cursor: pointer;
+      white-space: nowrap;
     }
-    .stream-title-box.ended-stream {
-      border-left-color: #64748b;
-    }
-    .metrics-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      background: #0d121c;
-      border: 1px solid var(--card-border);
-      border-radius: 10px;
-      padding: 12px;
+    .tbl-buy-btn:hover {
+      background: #22c55e;
+      color: #000;
+      border-color: #22c55e;
+      box-shadow: 0 0 8px rgba(34, 197, 94, 0.4);
     }
     .metric-cell {
       display: flex;
@@ -1260,6 +1356,9 @@
           <a id="modalGmgnLink" href="#" target="_blank" class="action-link btn-gmgn">
             <img src="/icons/gmgn.png" class="btn-icon" alt="GMGN"> GMGN ↗
           </a>
+          <a id="modalBuyLink" href="#" target="_blank" class="gmgn-buy-btn" style="padding: 5px 12px; font-size: 12px;">
+            ⚡ Buy
+          </a>
         </div>
       </div>
     </div>
@@ -1632,6 +1731,8 @@
       document.getElementById('modalPumpLink').href = `https://pump.fun/coin/${mint}`;
       document.getElementById('modalDexLink').href = `https://dexscreener.com/solana/${mint}`;
       document.getElementById('modalGmgnLink').href = `https://gmgn.ai/sol/token/${mint}`;
+      const buyLink = document.getElementById('modalBuyLink');
+      if (buyLink) buyLink.href = `https://gmgn.ai/sol/token/${mint}`;
 
       if (!url) {
         window.open(`https://pump.fun/coin/${mint}`, '_blank');
@@ -1727,8 +1828,6 @@
     }
 
     function renderGridView(container, coins) {
-      const anyMetricVisible = colConfig.mcap || colConfig.vol || colConfig.gain || colConfig.created;
-
       container.innerHTML = `
         <div class="grid" id="coinsGrid">
           ${coins.map(c => {
@@ -1738,30 +1837,25 @@
             const gainSign = gainPct > 0 ? '+' : '';
             const avatar = getCoinLogoUrl(c);
             const avatarFallback = getCoinLogoFallback(c);
-            const thumb = (c.thumbnail && !c.thumbnail.includes('default.png')) ? c.thumbnail : avatar;
             const vol = getVolumeForTf(c, currentTf);
-
-            let durationText = '';
-            if (isLive) {
-              const liveSecSoFar = Math.max(0, Math.floor((Date.now() - (c.first_seen_live_at || Date.now())) / 1000));
-              durationText = `Streaming for ${formatDuration(liveSecSoFar)}`;
-            } else {
-              durationText = `Ran for ${formatDuration(c.total_stream_duration_sec)} • Ended ${timeAgo(c.stream_ended_at)}`;
-            }
+            const hasRealThumb = c.thumbnail && !c.thumbnail.includes('default.png');
+            const liveSecSoFar = isLive ? Math.max(0, Math.floor((Date.now() - (c.first_seen_live_at || Date.now())) / 1000)) : 0;
+            const durationText = isLive ? `Streaming for ${formatDuration(liveSecSoFar)}` : `Ran for ${formatDuration(c.total_stream_duration_sec)} • Ended ${timeAgo(c.stream_ended_at)}`;
 
             return `
               <div class="coin-card">
                 <div class="card-stream-preview">
-                  <img class="stream-thumb" src="${thumb}" alt="${c.name}" onerror="this.src='${avatar}'">
+                  ${hasRealThumb 
+                    ? `<img class="stream-thumb" src="${c.thumbnail}" alt="${escapeHtml(c.name)}" onerror="this.onerror=null;this.src='/icons/pump.png';this.className='stream-placeholder-capsule';">`
+                    : `<img class="stream-placeholder-capsule" src="/icons/pump.png" alt="Pump Capsule">`
+                  }
                   ${colConfig.status ? `
-                    <div class="stream-status-overlay">
-                      ${isLive 
-                        ? `<span class="badge badge-live"><div class="pulse-dot" style="background:#fff"></div> LIVE</span>
-                           <span class="badge badge-viewers">👥 ${c.num_participants || 0}</span>`
-                        : `<span class="badge badge-ended">⏹️ STREAM ENDED</span>`
-                      }
-                    </div>
+                    ${isLive 
+                      ? `<div class="gmgn-badge-live"><div class="pulse-dot" style="background:#fff; width:6px; height:6px;"></div> LIVE</div>`
+                      : `<div class="gmgn-badge-ended">ENDED</div>`
+                    }
                   ` : ''}
+                  ${isLive ? `<div class="gmgn-viewers-tag">👥 ${c.num_participants || 0}</div>` : ''}
                   ${isLive ? `
                     <div class="stream-play-hint" onclick="playStream('${c.playlist_url || ''}', '${escapeHtml(c.livestream_title || c.name)}', '${c.mint}')" title="Watch Stream">
                       ▶
@@ -1770,80 +1864,59 @@
                 </div>
 
                 <div class="card-body">
-                  <div class="coin-header">
-                    <img class="coin-avatar" src="${avatar}" alt="${c.symbol}" onerror="if(this.src!=='${avatarFallback}'){this.src='${avatarFallback}';}else{this.src='/icons/pump.png';}">
-                    <div class="coin-titles">
-                      <div class="coin-name-row">
-                        <span class="coin-name" title="${escapeHtml(c.name)}">${escapeHtml(c.name)}</span>
-                        <span class="coin-ticker">$${escapeHtml(c.symbol)}</span>
+                  <div class="card-gmgn-row1">
+                    <div class="card-gmgn-token">
+                      <img class="coin-avatar-mini" src="${avatar}" alt="${c.symbol}" onerror="if(this.src!=='${avatarFallback}'){this.src='${avatarFallback}';}else{this.src='/icons/pump.png';}">
+                      <span class="coin-name-gmgn" title="${escapeHtml(c.name)}">${escapeHtml(c.name)}</span>
+                      <span class="coin-ticker-gmgn">$${escapeHtml(c.symbol)}</span>
+                    </div>
+                    ${colConfig.mcap ? `
+                      <div class="card-gmgn-mc" title="Market Cap">
+                        <span class="mc-lbl">MC</span>
+                        <span class="mc-val">${formatUsd(c.market_cap_usd)}</span>
                       </div>
-                      <div class="mint-row">
-                        <span>${c.mint.slice(0, 6)}...${c.mint.slice(-6)}</span>
-                        <button class="copy-mint-btn" onclick="copyMint('${c.mint}', this)" title="Copy Mint Address">📋 Copy</button>
-                      </div>
+                    ` : ''}
+                  </div>
+
+                  ${colConfig.stream && c.livestream_title ? `
+                    <div class="card-stream-title" title="${escapeHtml(c.livestream_title)}">
+                      ${escapeHtml(c.livestream_title)}
+                    </div>
+                  ` : ''}
+
+                  <div class="card-gmgn-row2">
+                    <div class="card-gmgn-stats">
+                      <span title="Comments count">💬 0</span>
+                      <span title="Active Viewers">👤 ${c.num_participants || 0}</span>
+                      <span title="${durationText}">⏱️ ${timeAgo(c.created_timestamp)}</span>
+                    </div>
+                    <div class="card-gmgn-badges">
+                      ${colConfig.vol ? `<span class="card-vol-badge ${getVolColorClass(vol)}" title="${currentTf.toUpperCase()} Volume">${formatUsd(vol)}</span>` : ''}
+                      ${colConfig.gain ? `<span class="gain-badge ${gainClass === 'gain-positive' ? 'gain-badge-positive' : (gainClass === 'gain-negative' ? 'gain-badge-negative' : 'gain-badge-neutral')}" title="Since Start Gain">${gainSign}${gainPct}%</span>` : ''}
                     </div>
                   </div>
 
-                  ${colConfig.stream ? `
-                    <div class="stream-title-box ${isLive ? '' : 'ended-stream'}">
-                      <strong>Stream:</strong> ${escapeHtml(c.livestream_title || 'Untitled Stream')}
-                    </div>
-                  ` : ''}
-
-                  ${anyMetricVisible ? `
-                    <div class="metrics-grid">
-                      ${colConfig.mcap ? `
-                        <div class="metric-cell">
-                          <span class="metric-title">Market Cap</span>
-                          <span class="metric-val">${formatUsd(c.market_cap_usd)}</span>
-                        </div>
-                      ` : ''}
-                      ${colConfig.vol ? `
-                        <div class="metric-cell">
-                          <span class="metric-title">${currentTf.toUpperCase()} Volume</span>
-                          <span class="metric-val ${getVolColorClass(vol)}">${formatUsd(vol)}</span>
-                        </div>
-                      ` : ''}
-                      ${colConfig.gain ? `
-                        <div class="metric-cell">
-                          <span class="metric-title">Since Start</span>
-                          <span style="margin-top:2px;"><span class="gain-badge ${gainClass === 'gain-positive' ? 'gain-badge-positive' : (gainClass === 'gain-negative' ? 'gain-badge-negative' : 'gain-badge-neutral')}">${gainSign}${gainPct}%</span></span>
-                        </div>
-                      ` : ''}
-                      ${colConfig.created ? `
-                        <div class="metric-cell">
-                          <span class="metric-title">Age / Created</span>
-                          <span class="metric-val" style="font-size:12.5px">${timeAgo(c.created_timestamp)}</span>
-                        </div>
-                      ` : ''}
-                    </div>
-                  ` : ''}
-
-                  ${colConfig.duration ? `
-                    <div class="stream-timeline">
-                      ⏱️ <span>${durationText}</span>
-                    </div>
-                  ` : ''}
-
                   ${colConfig.actions ? `
-                    <div class="card-footer">
-                      <div class="links-group">
-                        <a href="https://pump.fun/coin/${c.mint}" target="_blank" class="action-link btn-pump" title="View on Pump.fun">
-                          <img src="/icons/pump.png" class="btn-icon" alt="Pump"> Pump.fun ↗
+                    <div class="card-gmgn-row3">
+                      <div class="card-gmgn-actions">
+                        <a href="https://pump.fun/coin/${c.mint}" target="_blank" class="gmgn-action-btn" title="View on Pump.fun">
+                          <img src="/icons/pump.png" alt="Pump">
                         </a>
-                        <a href="https://dexscreener.com/solana/${c.mint}" target="_blank" class="action-link btn-dex" title="View on DexScreener">
-                          <img src="/icons/dex.png" class="btn-icon" alt="Dex"> Dex ↗
+                        <a href="https://dexscreener.com/solana/${c.mint}" target="_blank" class="gmgn-action-btn" title="View on DexScreener">
+                          <img src="/icons/dex.png" alt="Dex">
                         </a>
-                        <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="action-link btn-gmgn" title="Trade on GMGN">
-                          <img src="/icons/gmgn.png" class="btn-icon" alt="GMGN"> GMGN ↗
+                        <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="gmgn-action-btn" title="View on GMGN">
+                          <img src="/icons/gmgn.png" alt="GMGN">
                         </a>
+                        <button class="gmgn-action-btn copy-btn" onclick="copyMint('${c.mint}', this)" title="Copy Mint Address">
+                          📋
+                        </button>
+                        ${c.social_website ? `<a href="${c.social_website}" target="_blank" class="gmgn-action-btn" title="Website">🌐</a>` : ''}
+                        ${c.social_twitter ? `<a href="${c.social_twitter}" target="_blank" class="gmgn-action-btn" title="Twitter / X">𝕏</a>` : ''}
                       </div>
-
-                      <div class="social-links">
-                        ${c.social_twitter ? `<a href="${c.social_twitter}" target="_blank" class="social-icon" title="Twitter">𝕏</a>` : ''}
-                        ${c.social_telegram ? `<a href="${c.social_telegram}" target="_blank" class="social-icon" title="Telegram">✈️</a>` : ''}
-                        ${c.social_website ? `<a href="${c.social_website}" target="_blank" class="social-icon" title="Website">🌐</a>` : ''}
-                      </div>
+                      <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="gmgn-buy-btn" title="Instant Buy on GMGN">
+                        ⚡ Buy
+                      </a>
                     </div>
                   ` : ''}
                 </div>
@@ -1930,6 +2003,9 @@
                 </a>
                 <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="tbl-action-btn btn-tbl-gmgn" title="Trade on GMGN.ai">
                   <img src="/icons/gmgn.png" class="table-btn-icon" alt="GMGN">
+                </a>
+                <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="tbl-buy-btn" title="Instant Buy on GMGN">
+                  ⚡ Buy
                 </a>
               </div>
             </td>
