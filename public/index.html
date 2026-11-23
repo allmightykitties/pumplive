@@ -548,6 +548,14 @@
     .btn-dex:hover {
       background: rgba(59, 130, 246, 0.25);
     }
+    .btn-gmgn {
+      background: rgba(245, 158, 11, 0.12);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.25);
+    }
+    .btn-gmgn:hover {
+      background: rgba(245, 158, 11, 0.25);
+    }
     .social-links {
       display: flex;
       gap: 6px;
@@ -795,9 +803,12 @@
       <div class="modal-video-box">
         <video id="streamPlayer" controls autoplay playsinline></video>
       </div>
-      <div style="padding: 12px 20px; font-size: 13px; color: var(--text-muted); display: flex; justify-content: space-between;">
+      <div style="padding: 12px 20px; font-size: 13px; color: var(--text-muted); display: flex; justify-content: space-between; align-items: center;">
         <span id="modalMint"></span>
-        <a id="modalPumpLink" href="#" target="_blank" style="color: #38bdf8;">Open on Pump.fun ↗</a>
+        <div style="display:flex; gap:12px;">
+          <a id="modalPumpLink" href="#" target="_blank" style="color: #38bdf8;">Open on Pump.fun ↗</a>
+          <a id="modalGmgnLink" href="#" target="_blank" style="color: #fbbf24;">Open on GMGN ↗</a>
+        </div>
       </div>
     </div>
   </div>
@@ -903,6 +914,7 @@
       document.getElementById('modalTitle').textContent = title || 'Live Stream';
       document.getElementById('modalMint').textContent = 'Mint: ' + mint.slice(0, 8) + '...' + mint.slice(-6);
       document.getElementById('modalPumpLink').href = `https://pump.fun/coin/${mint}`;
+      document.getElementById('modalGmgnLink').href = `https://gmgn.ai/sol/token/${mint}`;
 
       if (!url) {
         window.open(`https://pump.fun/coin/${mint}`, '_blank');
@@ -1080,6 +1092,9 @@
                       <a href="https://dexscreener.com/solana/${c.mint}" target="_blank" class="action-link btn-dex">
                         DexScreener ↗
                       </a>
+                      <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="action-link btn-gmgn">
+                        GMGN ↗
+                      </a>
                     </div>
 
                     <div class="social-links">
@@ -1177,6 +1192,9 @@
                         </a>
                         <a href="https://dexscreener.com/solana/${c.mint}" target="_blank" class="action-link btn-dex" title="DexScreener">
                           📈
+                        </a>
+                        <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="action-link btn-gmgn" title="GMGN.ai">
+                          🦁
                         </a>
                       </div>
                     </td>
