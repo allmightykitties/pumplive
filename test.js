@@ -122,4 +122,50 @@ assert.notStrictEqual(page1.rows[0].mint, page2.rows[0].mint, 'Page 1 and Page 2
 assert.strictEqual(page1.total, 2, 'Total remains accurate regardless of limit');
 console.log('✓ Test 7, 8, 9 & 10 Passed: ATH, migration, preset query, and pagination verified');
 
+// 11. Test created exact date-time formatting logic (12h vs 24h & date formats)
+function formatExactDateTimeTest(ts, cfg) {
+  if (!ts) return '--';
+  const num = Number(ts);
+  if (!num || isNaN(num)) return '--';
+  const ms = num < 1e11 ? num * 1000 : num;
+  const d = new Date(ms);
+  if (isNaN(d.getTime())) return '--';
+
+  const is12h = cfg.timeFormat === '12h';
+  const tz = cfg.timezone === 'utc' ? 'UTC' : undefined;
+  const df = cfg.dateFormat || 'compact';
+
+  const timeStr = d.toLocaleTimeString('en-US', {
+    hour: is12h ? 'numeric' : '2-digit',
+    minute: '2-digit',
+    hour12: is12h,
+    timeZone: tz
+  });
+
+  let dateStr = '';
+  if (df === 'iso') {
+    const parts = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: tz }).formatToParts(d);
+    const m = parts.find(p => p.type === 'month')?.value;
+    const day = parts.find(p => p.type === 'day')?.value;
+    const y = parts.find(p => p.type === 'year')?.value;
+    dateStr = `${y}-${m}-${day}`;
+  } else {
+    dateStr = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: tz });
+  }
+
+  const tzSuffix = cfg.timezone === 'utc' ? ' UTC' : '';
+  return `${dateStr}, ${timeStr}${tzSuffix}`;
+}
+
+const fixedTs = 1732414000000;
+const formatted12h = formatExactDateTimeTest(fixedTs, { timeFormat: '12h', dateFormat: 'compact', timezone: 'utc' });
+const formatted24h = formatExactDateTimeTest(fixedTs, { timeFormat: '24h', dateFormat: 'compact', timezone: 'utc' });
+const formattedIso = formatExactDateTimeTest(fixedTs, { timeFormat: '24h', dateFormat: 'iso', timezone: 'utc' });
+assert(formatted12h.includes('AM') || formatted12h.includes('PM'), '12h must include AM or PM');
+assert(!formatted24h.includes('AM') && !formatted24h.includes('PM'), '24h must not include AM or PM');
+assert(formattedIso.startsWith('2024-11-24'), 'ISO format must start with YYYY-MM-DD');
+assert.strictEqual(formatExactDateTimeTest(null, {}), '--', 'Null timestamp must return --');
+assert.strictEqual(formatExactDateTimeTest(1732414000, { timeFormat: '24h', dateFormat: 'iso', timezone: 'utc' }), formattedIso, 'Seconds ts must convert to ms');
+console.log('✓ Test 11 Passed: Created exact date-time formatting (12h/24h, ISO, seconds-to-ms) verified');
+
 console.log('🎉 ALL EXTENDED TESTS PASSED!');

@@ -1230,6 +1230,17 @@
       font-variant-numeric: tabular-nums;
       margin-top: 2px;
     }
+    .exact-date-sub {
+      font-size: 10.5px;
+      color: #94a3b8;
+      margin-top: 2px;
+      font-weight: 400;
+      white-space: nowrap;
+    }
+    .data-table.text-wrap .exact-date-sub {
+      white-space: normal;
+      word-break: break-word;
+    }
     .card-footer-row {
       display: flex;
       align-items: center;
@@ -2455,6 +2466,7 @@
               <button class="mini-btn" onclick="resetColumnOrder()">Reset Order</button>
               <button class="mini-btn" onclick="resetColumnWidths()">Reset Widths</button>
               <button class="mini-btn" id="wrapToggleBtnDrawer" onclick="toggleTextWrap()">↩ Text Wrap: <span id="wrapStateLabel">OFF</span></button>
+              <button class="mini-btn" id="drawerTimeQuickBtn" onclick="toggleTimeFormat()" title="Toggle 12-hour / 24-hour time">🕒 Clock: <span id="drawerTimeQuickLabel">12H</span></button>
             </div>
           </div>
           <div class="col-checkbox-group" id="colCheckboxGroup">
@@ -2566,6 +2578,52 @@
                 <option value="migrated">🎓 Migrated to Raydium</option>
                 <option value="bonding">💊 Pump Bonding Curve</option>
               </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Date & Time Format Settings -->
+        <div class="filter-section" style="border-top: 1px solid rgba(255, 255, 255, 0.06); padding-top: 10px;">
+          <div class="filter-section-header">
+            <span class="filter-section-title">🕒 Date &amp; Time Format (Created Column):</span>
+            <div style="display:flex; gap:6px;">
+              <button class="mini-btn" id="timeFormatToggleBtn" onclick="toggleTimeFormat()" title="Quick toggle 12-hour or 24-hour clock">🕒 <span id="timeFormatQuickLabel">12H</span></button>
+              <button class="mini-btn" onclick="resetDateTimeSettings()">Reset Time Format</button>
+            </div>
+          </div>
+          <div class="metric-filter-grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));">
+            <div class="filter-field">
+              <label>Clock System:</label>
+              <select id="settingTimeFormat" onchange="updateDateTimeSetting('timeFormat', this.value)">
+                <option value="12h">12-Hour (e.g. 2:14 PM)</option>
+                <option value="24h">24-Hour (e.g. 14:14)</option>
+              </select>
+            </div>
+
+            <div class="filter-field">
+              <label>Date Format:</label>
+              <select id="settingDateFormat" onchange="updateDateTimeSetting('dateFormat', this.value)">
+                <option value="compact">Compact (e.g. Nov 24)</option>
+                <option value="short">With Year (e.g. Nov 24, 2026)</option>
+                <option value="iso">ISO (YYYY-MM-DD)</option>
+                <option value="eu">Day First (DD/MM/YYYY)</option>
+                <option value="us">Month First (MM/DD/YYYY)</option>
+              </select>
+            </div>
+
+            <div class="filter-field">
+              <label>Timezone:</label>
+              <select id="settingTimezone" onchange="updateDateTimeSetting('timezone', this.value)">
+                <option value="local">Local Time (Browser)</option>
+                <option value="utc">UTC</option>
+              </select>
+            </div>
+
+            <div class="filter-field">
+              <label>Format Preview:</label>
+              <div id="dateTimePreview" style="font-size:12px; font-weight:600; color:var(--accent-green, #00FFA3); padding:8px 10px; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.08); border-radius:6px; font-variant-numeric:tabular-nums; display:flex; align-items:center; height:36px; box-sizing:border-box;">
+                --
+              </div>
             </div>
           </div>
         </div>
@@ -3134,7 +3192,7 @@
       mcap: 120,
       ath: 120,
       gain: 115,
-      created: 110,
+      created: 140,
       duration: 150
     };
     let colWidths = { ...defaultColWidths };
@@ -3142,6 +3200,9 @@
       const savedWidths = localStorage.getItem('pump_col_widths');
       if (savedWidths) {
         colWidths = { ...defaultColWidths, ...JSON.parse(savedWidths) };
+      }
+      if (colWidths.created < 130) {
+        colWidths.created = 140;
       }
     } catch (e) {}
 
@@ -3187,6 +3248,75 @@
 
       const label = document.getElementById('wrapStateLabel');
       if (label) label.textContent = isTextWrap ? 'ON' : 'OFF';
+    }
+
+    let dateTimeConfig = {
+      timeFormat: '12h',
+      dateFormat: 'compact',
+      timezone: 'local'
+    };
+    try {
+      const savedDt = localStorage.getItem('pump_datetime_config');
+      if (savedDt) {
+        dateTimeConfig = { ...dateTimeConfig, ...JSON.parse(savedDt) };
+      }
+    } catch (e) {}
+
+    function updateDateTimeSetting(key, val) {
+      dateTimeConfig[key] = val;
+      try {
+        localStorage.setItem('pump_datetime_config', JSON.stringify(dateTimeConfig));
+      } catch (e) {}
+      updateDateTimeUI();
+      renderCurrentView();
+    }
+
+    function toggleTimeFormat() {
+      const nextFormat = dateTimeConfig.timeFormat === '12h' ? '24h' : '12h';
+      updateDateTimeSetting('timeFormat', nextFormat);
+    }
+
+    function resetDateTimeSettings() {
+      dateTimeConfig = {
+        timeFormat: '12h',
+        dateFormat: 'compact',
+        timezone: 'local'
+      };
+      try {
+        localStorage.setItem('pump_datetime_config', JSON.stringify(dateTimeConfig));
+      } catch (e) {}
+      updateDateTimeUI();
+      renderCurrentView();
+    }
+
+    function updateDateTimeUI() {
+      const tfSel = document.getElementById('settingTimeFormat');
+      if (tfSel) tfSel.value = dateTimeConfig.timeFormat || '12h';
+
+      const dfSel = document.getElementById('settingDateFormat');
+      if (dfSel) dfSel.value = dateTimeConfig.dateFormat || 'compact';
+
+      const tzSel = document.getElementById('settingTimezone');
+      if (tzSel) tzSel.value = dateTimeConfig.timezone || 'local';
+
+      const quickLbl = document.getElementById('drawerTimeQuickLabel');
+      if (quickLbl) quickLbl.textContent = (dateTimeConfig.timeFormat || '12h').toUpperCase();
+
+      const timeBtn = document.getElementById('timeFormatToggleBtn');
+      if (timeBtn) {
+        const is24 = dateTimeConfig.timeFormat === '24h';
+        timeBtn.classList.toggle('active', is24);
+        const ql = document.getElementById('timeFormatQuickLabel');
+        if (ql) ql.textContent = is24 ? '24H' : '12H';
+      }
+
+      const drawerTimeBtn = document.getElementById('drawerTimeQuickBtn');
+      if (drawerTimeBtn) drawerTimeBtn.classList.toggle('active', dateTimeConfig.timeFormat === '24h');
+
+      const previewBox = document.getElementById('dateTimePreview');
+      if (previewBox) {
+        previewBox.textContent = formatExactDateTime(Date.now());
+      }
     }
 
     function moveColumn(fromCol, toCol, insertBefore = true) {
@@ -3314,6 +3444,74 @@
       const diffHr = Math.floor(diffMin / 60);
       if (diffHr < 24) return `${diffHr}h ago`;
       return `${Math.floor(diffHr / 24)}d ago`;
+    }
+
+    function formatExactDateTime(ts) {
+      if (!ts) return '--';
+      const num = Number(ts);
+      if (!num || isNaN(num)) return '--';
+      const ms = num < 1e11 ? num * 1000 : num;
+      const d = new Date(ms);
+      if (isNaN(d.getTime())) return '--';
+
+      const is12h = dateTimeConfig.timeFormat === '12h';
+      const tz = dateTimeConfig.timezone === 'utc' ? 'UTC' : undefined;
+      const df = dateTimeConfig.dateFormat || 'compact';
+
+      const timeStr = d.toLocaleTimeString('en-US', {
+        hour: is12h ? 'numeric' : '2-digit',
+        minute: '2-digit',
+        hour12: is12h,
+        timeZone: tz
+      });
+
+      let dateStr = '';
+      if (df === 'iso') {
+        const parts = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: tz }).formatToParts(d);
+        const m = parts.find(p => p.type === 'month')?.value;
+        const day = parts.find(p => p.type === 'day')?.value;
+        const y = parts.find(p => p.type === 'year')?.value;
+        dateStr = `${y}-${m}-${day}`;
+      } else if (df === 'eu') {
+        const parts = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: tz }).formatToParts(d);
+        const m = parts.find(p => p.type === 'month')?.value;
+        const day = parts.find(p => p.type === 'day')?.value;
+        const y = parts.find(p => p.type === 'year')?.value;
+        dateStr = `${day}/${m}/${y}`;
+      } else if (df === 'us') {
+        const parts = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: tz }).formatToParts(d);
+        const m = parts.find(p => p.type === 'month')?.value;
+        const day = parts.find(p => p.type === 'day')?.value;
+        const y = parts.find(p => p.type === 'year')?.value;
+        dateStr = `${m}/${day}/${y}`;
+      } else if (df === 'short') {
+        dateStr = d.toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+          timeZone: tz
+        });
+      } else {
+        // 'compact'
+        dateStr = d.toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          timeZone: tz
+        });
+      }
+
+      const tzSuffix = dateTimeConfig.timezone === 'utc' ? ' UTC' : '';
+      return `${dateStr}, ${timeStr}${tzSuffix}`;
+    }
+
+    function formatFullTimestamp(ts) {
+      if (!ts) return '';
+      const num = Number(ts);
+      if (!num || isNaN(num)) return '';
+      const ms = num < 1e11 ? num * 1000 : num;
+      const d = new Date(ms);
+      if (isNaN(d.getTime())) return '';
+      return d.toLocaleString('en-US', { dateStyle: 'full', timeStyle: 'long' });
     }
 
     function getVolumeForTf(coin, tf) {
@@ -4279,7 +4477,10 @@
                         </div>
                       ` : ''}
                     </div>
-                    <span class="card-metric-age" title="${durationText}">${timeAgo(c.created_timestamp)}</span>
+                    <div class="card-metric-age-wrap" style="text-align:right;">
+                      <span class="card-metric-age" title="${durationText}">${timeAgo(c.created_timestamp)}</span>
+                      <span class="card-metric-exact" style="display:block; font-size:9.5px; color:#64748b; font-variant-numeric:tabular-nums; margin-top:1px;" title="${formatFullTimestamp(c.created_timestamp)}">${formatExactDateTime(c.created_timestamp)}</span>
+                    </div>
                   </div>
 
                   ${colConfig.actions ? `
@@ -4649,7 +4850,12 @@
         case 'gain':
           return `<td><span class="gain-badge ${gainBadgeClass}">${gainSign}${gainPct}%</span></td>`;
         case 'created':
-          return `<td style="color:var(--text-muted); font-size:12px; font-variant-numeric:tabular-nums;">${timeAgo(c.created_timestamp)}</td>`;
+          return `
+            <td style="font-size:12px; font-variant-numeric:tabular-nums; line-height:1.35; padding-top:6px; padding-bottom:6px;">
+              <div style="font-weight:600; color:var(--text-primary, #f1f5f9);">${timeAgo(c.created_timestamp)}</div>
+              <div class="exact-date-sub" title="${formatFullTimestamp(c.created_timestamp)}">${formatExactDateTime(c.created_timestamp)}</div>
+            </td>
+          `;
         case 'duration':
           return `<td style="font-size:12px; font-variant-numeric:tabular-nums;">${durationHtml}</td>`;
         default:
@@ -4951,6 +5157,7 @@
     renderSavedFilterPresets();
     updateFilterBadge();
     updateTextWrapUI();
+    updateDateTimeUI();
     updateWalletUI();
     tryAutoConnectWallet();
     updateSavedBadges();
