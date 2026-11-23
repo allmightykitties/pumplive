@@ -140,7 +140,13 @@ const server = createServer((req, res) => {
     const ext = extname(filePath);
     const contentType = MIME_TYPES[ext] || 'text/html';
     const content = readFileSync(filePath);
-    res.writeHead(200, { 'Content-Type': contentType });
+    const headers = { 'Content-Type': contentType };
+    if (ext === '.html' || ext === '') {
+      headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
+      headers['Pragma'] = 'no-cache';
+      headers['Expires'] = '0';
+    }
+    res.writeHead(200, headers);
     res.end(content);
   } catch (err) {
     res.writeHead(500, { 'Content-Type': 'text/plain' });

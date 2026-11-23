@@ -154,18 +154,22 @@ function formatExactDateTimeTest(ts, cfg) {
   }
 
   const tzSuffix = cfg.timezone === 'utc' ? ' UTC' : '';
-  return `${dateStr}, ${timeStr}${tzSuffix}`;
+  if (df === 'time_only') return `${timeStr}${tzSuffix}`;
+  if (df === 'iso') return `${dateStr} ${timeStr}${tzSuffix}`;
+  return `${timeStr} • ${dateStr}${tzSuffix}`;
 }
 
 const fixedTs = 1732414000000;
 const formatted12h = formatExactDateTimeTest(fixedTs, { timeFormat: '12h', dateFormat: 'compact', timezone: 'utc' });
 const formatted24h = formatExactDateTimeTest(fixedTs, { timeFormat: '24h', dateFormat: 'compact', timezone: 'utc' });
+const formattedTimeOnly = formatExactDateTimeTest(fixedTs, { timeFormat: '24h', dateFormat: 'time_only', timezone: 'utc' });
 const formattedIso = formatExactDateTimeTest(fixedTs, { timeFormat: '24h', dateFormat: 'iso', timezone: 'utc' });
 assert(formatted12h.includes('AM') || formatted12h.includes('PM'), '12h must include AM or PM');
 assert(!formatted24h.includes('AM') && !formatted24h.includes('PM'), '24h must not include AM or PM');
 assert(formattedIso.startsWith('2024-11-24'), 'ISO format must start with YYYY-MM-DD');
+assert(!formattedTimeOnly.includes('Nov'), 'time_only must only contain time without date');
 assert.strictEqual(formatExactDateTimeTest(null, {}), '--', 'Null timestamp must return --');
 assert.strictEqual(formatExactDateTimeTest(1732414000, { timeFormat: '24h', dateFormat: 'iso', timezone: 'utc' }), formattedIso, 'Seconds ts must convert to ms');
-console.log('✓ Test 11 Passed: Created exact date-time formatting (12h/24h, ISO, seconds-to-ms) verified');
+console.log('✓ Test 11 Passed: Created exact date-time formatting (12h/24h, ISO, seconds-to-ms, time_only) verified');
 
 console.log('🎉 ALL EXTENDED TESTS PASSED!');
