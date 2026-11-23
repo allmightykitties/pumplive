@@ -796,6 +796,61 @@
       border-radius: 9999px;
       letter-spacing: 0.03em;
     }
+    .badge-migrated {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(0, 255, 163, 0.12);
+      border: 1px solid rgba(0, 255, 163, 0.35);
+      color: #00FFA3;
+      white-space: nowrap;
+    }
+    .badge-bonding {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(148, 163, 184, 0.1);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      color: #94a3b8;
+      white-space: nowrap;
+    }
+    .stitch-badge-migrated {
+      background: rgba(0, 255, 163, 0.15);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(0, 255, 163, 0.4);
+      color: #00FFA3;
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 2.5px 7px;
+      border-radius: 9999px;
+      letter-spacing: 0.04em;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+    }
+    .stitch-badge-bonding {
+      background: rgba(11, 15, 22, 0.88);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #94a3b8;
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 2.5px 7px;
+      border-radius: 9999px;
+      letter-spacing: 0.03em;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
     .stitch-viewers-pill {
       background: rgba(11, 15, 22, 0.88);
       backdrop-filter: blur(6px);
@@ -1974,6 +2029,7 @@
             <option value="ended">⏹️ Recently Ended Stream</option>
             <option value="mcap">💰 Highest Market Cap</option>
             <option value="mcap_asc">📉 Lowest Market Cap</option>
+            <option value="ath">🏆 Highest ATH Market Cap</option>
             <option value="vol">📊 Highest Volume (Selected TF)</option>
             <option value="vol_asc">📉 Lowest Volume (Selected TF)</option>
             <option value="viewers">👥 Most Viewers</option>
@@ -2090,6 +2146,28 @@
                 <option value="21600">&lt; 6 hours old</option>
                 <option value="86400">&lt; 24 hours old</option>
                 <option value="604800">&lt; 7 days old</option>
+              </select>
+            </div>
+
+            <div class="filter-field">
+              <label>Min ATH Market Cap:</label>
+              <select id="filterMinAth" onchange="applyMetricFilters()">
+                <option value="0">All ATHs</option>
+                <option value="5000">&gt; $5,000</option>
+                <option value="10000">&gt; $10,000</option>
+                <option value="25000">&gt; $25,000</option>
+                <option value="50000">&gt; $50,000</option>
+                <option value="69000">&gt; $69,000 (Curve Target)</option>
+                <option value="100000">&gt; $100,000</option>
+              </select>
+            </div>
+
+            <div class="filter-field">
+              <label>Migration Status:</label>
+              <select id="filterMigration" onchange="applyMetricFilters()">
+                <option value="all">All Tokens</option>
+                <option value="migrated">🎓 Migrated to Raydium</option>
+                <option value="bonding">💊 Pump Bonding Curve</option>
               </select>
             </div>
           </div>
@@ -2603,6 +2681,8 @@
       token: true,
       stream: true,
       mcap: true,
+      ath: true,
+      migrated: true,
       vol: true,
       gain: true,
       created: true,
@@ -2618,7 +2698,7 @@
       }
     } catch (e) {}
 
-    const defaultColOrder = ['status', 'token', 'stream', 'mcap', 'vol', 'gain', 'created', 'duration'];
+    const defaultColOrder = ['status', 'token', 'stream', 'mcap', 'ath', 'migrated', 'vol', 'gain', 'created', 'duration'];
     let colOrder = [...defaultColOrder];
     try {
       const savedOrder = localStorage.getItem('pump_tracker_col_order');
@@ -2638,6 +2718,8 @@
       token: 'Token',
       stream: 'Stream',
       mcap: 'Market Cap',
+      ath: 'ATH Mcap',
+      migrated: 'Migration',
       vol: 'Volume',
       gain: 'Since Start',
       created: 'Created',
@@ -2896,12 +2978,16 @@
       const elView = document.getElementById('filterMinViewers');
       const elDur = document.getElementById('filterDuration');
       const elAge = document.getElementById('filterAge');
+      const elAth = document.getElementById('filterMinAth');
+      const elMig = document.getElementById('filterMigration');
       if (elVol) elVol.value = '0';
       if (elMcap) elMcap.value = '0';
       if (elGain) elGain.value = 'all';
       if (elView) elView.value = '0';
       if (elDur) elDur.value = '0';
       if (elAge) elAge.value = '0';
+      if (elAth) elAth.value = '0';
+      if (elMig) elMig.value = 'all';
       updateFilterBadge();
       renderCurrentView();
     }
@@ -2916,6 +3002,8 @@
       const minViewers = parseInt(document.getElementById('filterMinViewers')?.value || 0, 10);
       const minDuration = parseInt(document.getElementById('filterDuration')?.value || 0, 10);
       const maxAgeSec = parseInt(document.getElementById('filterAge')?.value || 0, 10);
+      const minAth = parseFloat(document.getElementById('filterMinAth')?.value || 0);
+      const migFilter = document.getElementById('filterMigration')?.value || 'all';
 
       let count = 0;
       if (activeVol !== '0') count++;
@@ -2924,6 +3012,8 @@
       if (minViewers > 0) count++;
       if (minDuration > 0) count++;
       if (maxAgeSec > 0) count++;
+      if (minAth > 0) count++;
+      if (migFilter !== 'all') count++;
 
       const hiddenCols = Object.values(colConfig).filter(v => !v).length;
       if (hiddenCols > 0) count += 1;
@@ -2949,6 +3039,8 @@
       const minViewers = parseInt(document.getElementById('filterMinViewers')?.value || 0, 10);
       const minDuration = parseInt(document.getElementById('filterDuration')?.value || 0, 10);
       const maxAgeSec = parseInt(document.getElementById('filterAge')?.value || 0, 10);
+      const minAth = parseFloat(document.getElementById('filterMinAth')?.value || 0);
+      const migrationFilter = document.getElementById('filterMigration')?.value || 'all';
 
       return cachedCoins.filter(c => {
         if (currentStatus === 'saved') {
@@ -2975,6 +3067,17 @@
           if (vol < parseFloat(activeVol)) return false;
         }
         if (minMcap > 0 && (c.market_cap_usd || 0) < minMcap) return false;
+
+        if (minAth > 0) {
+          const ath = Math.max(c.ath_market_cap || 0, c.market_cap_usd || 0);
+          if (ath < minAth) return false;
+        }
+
+        if (migrationFilter !== 'all') {
+          const isMig = c.is_migrated === 1 || (c.market_cap_usd >= 69000) || (c.ath_market_cap >= 69000);
+          if (migrationFilter === 'migrated' && !isMig) return false;
+          if (migrationFilter === 'bonding' && isMig) return false;
+        }
 
         const gain = c.gain_since_start_pct || 0;
         if (gainFilter === 'gainers' && gain <= 0) return false;
@@ -3013,6 +3116,8 @@
 
       if (col === 'mcap') {
         newSort = (select.value === 'mcap') ? 'mcap_asc' : 'mcap';
+      } else if (col === 'ath') {
+        newSort = (select.value === 'ath') ? 'ath_asc' : 'ath';
       } else if (col === 'vol') {
         newSort = (select.value === 'vol') ? 'vol_asc' : (select.value === 'vol_asc' ? 'newest' : 'vol');
       } else if (col === 'gain') {
@@ -3038,6 +3143,10 @@
       if (col === 'mcap') {
         if (current === 'mcap') return ' ▼';
         if (current === 'mcap_asc') return ' ▲';
+      }
+      if (col === 'ath') {
+        if (current === 'ath') return ' ▼';
+        if (current === 'ath_asc') return ' ▲';
       }
       if (col === 'vol') {
         if (current === 'vol') return ' ▼';
@@ -3103,6 +3212,20 @@
 
     function setGainFilter(val) {
       const el = document.getElementById('filterGain');
+      if (el) el.value = val;
+      closeAllColFilters();
+      applyMetricFilters();
+    }
+
+    function setAthFilter(val) {
+      const el = document.getElementById('filterMinAth');
+      if (el) el.value = val;
+      closeAllColFilters();
+      applyMetricFilters();
+    }
+
+    function setMigrationFilter(val) {
+      const el = document.getElementById('filterMigration');
       if (el) el.value = val;
       closeAllColFilters();
       applyMetricFilters();
@@ -3295,6 +3418,8 @@
           ${coins.map(c => {
             const isLive = c.is_currently_live === 1;
             const isSaved = isCoinSaved(c.mint);
+            const isMigrated = c.is_migrated === 1 || (c.market_cap_usd >= 69000) || (c.ath_market_cap >= 69000);
+            const athVal = Math.max(c.ath_market_cap || 0, c.market_cap_usd || 0);
             const gainPct = c.gain_since_start_pct || 0;
             const gainClass = gainPct > 0 ? 'gain-positive' : (gainPct < 0 ? 'gain-negative' : 'gain-neutral');
             const gainSign = gainPct > 0 ? '+' : '';
@@ -3321,6 +3446,10 @@
                         : `<span class="stitch-badge-ended">ENDED</span>`
                       ) : ''}
                       ${(colConfig.status && isLive) ? `<span class="stitch-viewers-pill">👁 ${c.num_participants || 0}</span>` : ''}
+                      ${colConfig.migrated ? (isMigrated
+                        ? `<span class="stitch-badge-migrated" title="Migrated to Raydium">🎓 Migrated</span>`
+                        : `<span class="stitch-badge-bonding" title="On Pump Bonding Curve">💊 Bonding</span>`
+                      ) : ''}
                     </div>
                     <button class="card-star-btn ${isSaved ? 'saved' : ''}" onclick="event.stopPropagation(); toggleSaveCoin('${c.mint}')" title="${isSaved ? 'Remove from Saved' : 'Add to Saved'}">${isSaved ? '★' : '☆'}</button>
                   </div>
@@ -3341,9 +3470,10 @@
                       </div>
                     </div>
                     ${colConfig.mcap ? `
-                      <div class="card-mc-box" title="Market Cap">
+                      <div class="card-mc-box" title="Market Cap (ATH: ${formatUsd(athVal)})">
                         <span class="card-mc-lbl">MC</span>
                         <span class="card-mc-val">${formatUsd(c.market_cap_usd)}</span>
+                        ${colConfig.ath ? `<span style="font-size:9.5px; color:#38bdf8; font-weight:700;">ATH ${formatUsd(athVal)}</span>` : ''}
                       </div>
                     ` : ''}
                   </div>
@@ -3406,7 +3536,7 @@
       `;
     }
 
-    function renderColHeader(colKey, activeVol, activeMcap, activeGain) {
+    function renderColHeader(colKey, activeVol, activeMcap, activeGain, activeAth = 0, activeMigration = 'all') {
       switch (colKey) {
         case 'status':
           return `
@@ -3463,6 +3593,65 @@
                     <div class="col-popover-section-label">Quick Sort</div>
                     <button class="col-popover-item" onclick="setSort('mcap')">▼ Highest MCAP</button>
                     <button class="col-popover-item" onclick="setSort('mcap_asc')">▲ Lowest MCAP</button>
+                  </div>
+                </div>
+              </div>
+            </th>
+          `;
+        case 'ath':
+          return `
+            <th class="th-col-header col-draggable" draggable="true" data-col="ath" style="position: relative;" title="Drag to reorder column">
+              <div class="col-header-flex">
+                <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
+                <span class="col-title-btn" onclick="toggleSort('ath')" title="Click to sort by ATH Market Cap (High / Low)">
+                  ATH MCAP<span class="sort-indicator">${getSortIndicator('ath')}</span>
+                </span>
+                <button class="col-filter-btn ${activeAth > 0 ? 'active' : ''}" onclick="toggleColPopover(this, event)" title="Filter ATH Market Cap">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
+                  ${activeAth > 0 ? `<span class="col-filter-dot"></span>` : ''}
+                </button>
+                <div class="col-popover" style="display: none;" onclick="event.stopPropagation()">
+                  <div class="col-popover-header">
+                    <span>Filter ATH Mcap</span>
+                    <button class="col-popover-close" onclick="closeAllColFilters()">&times;</button>
+                  </div>
+                  <div class="col-popover-list">
+                    <button class="col-popover-item ${activeAth === 0 ? 'selected' : ''}" onclick="setAthFilter(0)">All ATHs</button>
+                    <button class="col-popover-item ${activeAth === 5000 ? 'selected' : ''}" onclick="setAthFilter(5000)">&gt; $5,000</button>
+                    <button class="col-popover-item ${activeAth === 10000 ? 'selected' : ''}" onclick="setAthFilter(10000)">&gt; $10,000</button>
+                    <button class="col-popover-item ${activeAth === 25000 ? 'selected' : ''}" onclick="setAthFilter(25000)">&gt; $25,000</button>
+                    <button class="col-popover-item ${activeAth === 50000 ? 'selected' : ''}" onclick="setAthFilter(50000)">&gt; $50,000</button>
+                    <button class="col-popover-item ${activeAth === 69000 ? 'selected' : ''}" onclick="setAthFilter(69000)">&gt; $69,000 (Curve Target)</button>
+                    <div class="col-popover-divider"></div>
+                    <div class="col-popover-section-label">Quick Sort</div>
+                    <button class="col-popover-item" onclick="setSort('ath')">▼ Highest ATH</button>
+                    <button class="col-popover-item" onclick="setSort('ath_asc')">▲ Lowest ATH</button>
+                  </div>
+                </div>
+              </div>
+            </th>
+          `;
+        case 'migrated':
+          return `
+            <th class="th-col-header col-draggable" draggable="true" data-col="migrated" style="position: relative;" title="Drag to reorder column">
+              <div class="col-header-flex">
+                <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
+                <span class="col-title-btn" title="Migration Status">
+                  MIGRATION
+                </span>
+                <button class="col-filter-btn ${activeMigration !== 'all' ? 'active' : ''}" onclick="toggleColPopover(this, event)" title="Filter Migration">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
+                  ${activeMigration !== 'all' ? `<span class="col-filter-dot"></span>` : ''}
+                </button>
+                <div class="col-popover" style="display: none;" onclick="event.stopPropagation()">
+                  <div class="col-popover-header">
+                    <span>Migration Status</span>
+                    <button class="col-popover-close" onclick="closeAllColFilters()">&times;</button>
+                  </div>
+                  <div class="col-popover-list">
+                    <button class="col-popover-item ${activeMigration === 'all' ? 'selected' : ''}" onclick="setMigrationFilter('all')">All Tokens</button>
+                    <button class="col-popover-item ${activeMigration === 'migrated' ? 'selected' : ''}" onclick="setMigrationFilter('migrated')">🎓 Migrated (Raydium)</button>
+                    <button class="col-popover-item ${activeMigration === 'bonding' ? 'selected' : ''}" onclick="setMigrationFilter('bonding')">💊 Bonding Curve</button>
                   </div>
                 </div>
               </div>
@@ -3649,6 +3838,19 @@
           `;
         case 'mcap':
           return `<td style="font-weight:700; color:#fff; font-size:13px; font-variant-numeric:tabular-nums;">${formatUsd(c.market_cap_usd)}</td>`;
+        case 'ath':
+          const rowAth = Math.max(c.ath_market_cap || 0, c.market_cap_usd || 0);
+          return `<td style="font-weight:700; color:#38bdf8; font-size:13px; font-variant-numeric:tabular-nums;" title="All-Time High Market Cap">${formatUsd(rowAth)}</td>`;
+        case 'migrated':
+          const rowIsMig = c.is_migrated === 1 || (c.market_cap_usd >= 69000) || (c.ath_market_cap >= 69000);
+          return `
+            <td>
+              ${rowIsMig
+                ? `<span class="badge-migrated" title="Graduated & migrated to Raydium">🎓 Migrated</span>`
+                : `<span class="badge-bonding" title="Still on Pump.fun bonding curve">💊 Bonding</span>`
+              }
+            </td>
+          `;
         case 'vol':
           return `<td class="${getVolColorClass(vol)}" style="font-weight:700; font-size:13px; font-variant-numeric:tabular-nums;">${formatUsd(vol)}</td>`;
         case 'gain':
@@ -3694,13 +3896,15 @@
       const activeVol = getActiveVolFilter();
       const activeMcap = parseFloat(document.getElementById('filterMinMcap')?.value || 0);
       const activeGain = document.getElementById('filterGain')?.value || 'all';
+      const activeAth = parseFloat(document.getElementById('filterMinAth')?.value || 0);
+      const activeMigration = document.getElementById('filterMigration')?.value || 'all';
       const visibleCols = colOrder.filter(k => colConfig[k] !== false);
 
       return `
         <table class="data-table">
           <thead>
             <tr>
-              ${visibleCols.map(colKey => renderColHeader(colKey, activeVol, activeMcap, activeGain)).join('')}
+              ${visibleCols.map(colKey => renderColHeader(colKey, activeVol, activeMcap, activeGain, activeAth, activeMigration)).join('')}
             </tr>
           </thead>
           <tbody>

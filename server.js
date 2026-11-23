@@ -101,10 +101,11 @@ const server = createServer((req, res) => {
     const min_mcap = parsedUrl.searchParams.get('min_mcap') ? parseFloat(parsedUrl.searchParams.get('min_mcap')) : null;
     const rawMinVol = parsedUrl.searchParams.get('min_vol');
     const min_vol = rawMinVol === 'nonzero' ? 'nonzero' : (rawMinVol ? parseFloat(rawMinVol) : null);
+    const migrated = parsedUrl.searchParams.get('migrated') || 'all';
     const limit = parseInt(parsedUrl.searchParams.get('limit') || '50', 10);
     const offset = parseInt(parsedUrl.searchParams.get('offset') || '0', 10);
 
-    const result = queryCoins({ status, sort, timeframe, search, min_mcap, min_vol, limit, offset });
+    const result = queryCoins({ status, sort, timeframe, search, min_mcap, min_vol, migrated, limit, offset });
     return sendJson(res, 200, result);
   }
 

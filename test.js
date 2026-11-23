@@ -100,4 +100,14 @@ assert.strictEqual(volAsc.rows[0].symbol, 'ALPHA', 'ALPHA should be first in vol
 assert.strictEqual(volAsc.rows[1].symbol, 'BETA');
 console.log('✓ Test 5 & 6 Passed: min_mcap, nonzero vol filter, and vol_asc verified');
 
+// 7. Test ATH sorting and tracking
+const athSorted = queryCoins({ sort: 'ath' });
+assert.strictEqual(athSorted.rows[0].symbol, 'BETA', 'BETA should have highest ATH (30000 vs 18000)');
+assert(athSorted.rows[0].ath_market_cap >= 30000, 'BETA ath_market_cap should be >= 30000');
+
+// 8. Test migration detection
+const bondingCoins = queryCoins({ migrated: 'bonding' });
+assert.strictEqual(bondingCoins.rows.length, 2, 'Both tokens are still on bonding curve (< 69k)');
+console.log('✓ Test 7 & 8 Passed: ATH market cap sorting and migration filtering verified');
+
 console.log('🎉 ALL EXTENDED TESTS PASSED!');

@@ -59,6 +59,7 @@ db.exec(`
     social_twitter TEXT,
     social_telegram TEXT,
     social_website TEXT,
+    is_migrated INTEGER DEFAULT 0,
     updated_at INTEGER
   );
 
@@ -85,7 +86,8 @@ const newCols = [
   ['volume_12h_usd', 'REAL DEFAULT 0'],
   ['volume_2d_usd', 'REAL DEFAULT 0'],
   ['volume_5d_usd', 'REAL DEFAULT 0'],
-  ['volume_7d_usd', 'REAL DEFAULT 0']
+  ['volume_7d_usd', 'REAL DEFAULT 0'],
+  ['is_migrated', 'INTEGER DEFAULT 0']
 ];
 for (const [col, type] of newCols) {
   if (!existingCols.has(col)) {
@@ -115,7 +117,7 @@ const insertNewCoinStmt = db.prepare(`
     volume_6h_usd, volume_12h_usd, volume_2d_usd, volume_5d_usd, volume_7d_usd,
     price_usd, ath_market_cap, first_seen_live_at, last_seen_live_at,
     initial_mcap_usd, stream_count, social_twitter, social_telegram,
-    social_website, updated_at
+    social_website, is_migrated, updated_at
   ) VALUES (
     ?, ?, ?, ?, ?, ?, ?,
     1, ?, ?, ?,
@@ -123,7 +125,7 @@ const insertNewCoinStmt = db.prepare(`
     ?, ?, ?, ?, ?,
     ?, ?, ?, ?,
     ?, 1, ?, ?,
-    ?, ?
+    ?, ?, ?
   )
 `);
 
@@ -144,6 +146,7 @@ const updateExistingLiveCoinStmt = db.prepare(`
     volume_1h_usd = ?,
     price_usd = ?,
     ath_market_cap = MAX(ath_market_cap, ?),
+    is_migrated = MAX(COALESCE(is_migrated, 0), ?),
     last_seen_live_at = ?,
     stream_ended_at = NULL,
     stream_count = ?,
@@ -180,6 +183,8 @@ const updateDexDataStmt = db.prepare(`
     volume_5m_usd = COALESCE(?, volume_5m_usd),
     price_usd = COALESCE(?, price_usd),
     price_change_24h = COALESCE(?, price_change_24h),
+    ath_market_cap = MAX(ath_market_cap, COALESCE(?, 0)),
+    is_migrated = MAX(COALESCE(is_migrated, 0), ?),
     updated_at = ?
   WHERE mint = ?
 `);
@@ -206,6 +211,7 @@ export function processLiveCoinsBatch(liveCoins) {
     const athMcap = Number(item.ath_market_cap || mcapUsd);
     const viewers = Number(item.num_participants || 0);
     const createdTs = Number(item.created_timestamp || now);
+    const isMigrated = (item.complete || item.raydium_pool || mcapUsd >= 69000 || athMcap >= 69000) ? 1 : 0;
 
     let imageUri = item.image_uri || `https://images.pump.fun/coin-image/${mint}`;
     if (imageUri.includes('ipfs.io/ipfs/')) {
@@ -247,6 +253,7 @@ export function processLiveCoinsBatch(liveCoins) {
         item.twitter || null,
         item.telegram || null,
         item.website || null,
+        isMigrated,
         now
       );
     } else {
@@ -267,6 +274,7 @@ export function processLiveCoinsBatch(liveCoins) {
         vol1h,
         priceUsd,
         athMcap,
+        isMigrated,
         now,
         newStreamCount,
         item.twitter || null,
@@ -303,6 +311,7 @@ export function updateDexDataForCoins(pairs) {
     if (!mint) continue;
 
     const mcap = pair.marketCap || pair.fdv || null;
+    const isMigrated = ((pair.dexId && pair.dexId.toLowerCase() !== 'pumpfun') || (mcap !== null && mcap >= 69000)) ? 1 : 0;
     const vol24h = pair.volume?.h24 ?? null;
     const vol1h = pair.volume?.h1 ?? null;
     const vol6h = pair.volume?.h6 ?? null;
@@ -330,7 +339,7 @@ export function updateDexDataForCoins(pairs) {
 
     updateDexDataStmt.run(
       mcap, vol24h, vol1h, vol6h, vol12h, vol2d, vol5d, vol7d, vol5m,
-      price, priceChange24h, now, mint
+      price, priceChange24h, mcap, isMigrated, now, mint
     );
     updated++;
   }
@@ -353,6 +362,7 @@ export function queryCoins({
   search = '',
   min_mcap = null,
   min_vol = null,
+  migrated = 'all',
   limit = 50,
   offset = 0
 } = {}) {
@@ -363,6 +373,12 @@ export function queryCoins({
     whereClauses.push('is_currently_live = 1');
   } else if (status === 'ended') {
     whereClauses.push('is_currently_live = 0 AND stream_ended_at IS NOT NULL');
+  }
+
+  if (migrated === 'migrated' || migrated === '1') {
+    whereClauses.push('(is_migrated = 1 OR market_cap_usd >= 69000 OR ath_market_cap >= 69000)');
+  } else if (migrated === 'bonding' || migrated === '0') {
+    whereClauses.push('(is_migrated = 0 AND market_cap_usd < 69000 AND ath_market_cap < 69000)');
   }
 
   if (search && search.trim()) {
@@ -425,6 +441,13 @@ export function queryCoins({
     case 'mcap_asc':
       orderStr = 'market_cap_usd ASC';
       break;
+    case 'ath':
+    case 'ath_desc':
+      orderStr = 'MAX(COALESCE(ath_market_cap, 0), COALESCE(market_cap_usd, 0)) DESC';
+      break;
+    case 'ath_asc':
+      orderStr = 'MAX(COALESCE(ath_market_cap, 0), COALESCE(market_cap_usd, 0)) ASC';
+      break;
     case 'vol':
     case 'vol_desc':
       if (timeframe === '1h') orderStr = 'volume_1h_usd DESC';
@@ -472,7 +495,12 @@ export function queryCoins({
       CASE
         WHEN initial_mcap_usd > 0 THEN ROUND(((market_cap_usd - initial_mcap_usd) / initial_mcap_usd) * 100, 2)
         ELSE 0
-      END as gain_since_start_pct
+      END as gain_since_start_pct,
+      CASE
+        WHEN is_migrated = 1 OR market_cap_usd >= 69000 OR ath_market_cap >= 69000 THEN 1
+        ELSE 0
+      END as is_migrated,
+      MAX(COALESCE(ath_market_cap, 0), COALESCE(market_cap_usd, 0)) as ath_market_cap
     FROM coins
     ${whereStr}
     ORDER BY ${orderStr}
