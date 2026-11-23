@@ -1158,6 +1158,77 @@
       border-bottom: 1px solid var(--card-border);
       white-space: nowrap;
     }
+    /* Draggable & Reorderable Table Headers */
+    .data-table th.col-draggable {
+      cursor: grab;
+      user-select: none;
+      position: relative;
+      transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+    .data-table th.col-draggable:active {
+      cursor: grabbing;
+    }
+    .col-drag-handle {
+      display: inline-block;
+      opacity: 0.35;
+      font-size: 11px;
+      margin-right: 5px;
+      cursor: grab;
+      transition: opacity 0.15s, color 0.15s;
+      letter-spacing: -1px;
+      user-select: none;
+    }
+    .data-table th.col-draggable:hover .col-drag-handle {
+      opacity: 0.85;
+      color: #38bdf8;
+    }
+    .data-table th.col-dragging {
+      opacity: 0.45;
+      background: rgba(59, 130, 246, 0.2) !important;
+      outline: 1px dashed #38bdf8;
+    }
+    .data-table th.col-drag-over-left {
+      border-left: 3px solid #38bdf8 !important;
+      background: rgba(56, 189, 248, 0.12) !important;
+    }
+    .data-table th.col-drag-over-right {
+      border-right: 3px solid #38bdf8 !important;
+      background: rgba(56, 189, 248, 0.12) !important;
+    }
+    .col-order-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #111722;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      padding: 3px 7px;
+      font-size: 12px;
+      color: #cbd5e1;
+      transition: border-color 0.15s ease;
+    }
+    .col-order-pill:hover {
+      border-color: rgba(59, 130, 246, 0.4);
+    }
+    .col-move-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 4px;
+      color: #94a3b8;
+      cursor: pointer;
+      padding: 1px 5px;
+      font-size: 10px;
+      line-height: 14px;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .col-move-btn:hover:not(:disabled) {
+      background: #3b82f6;
+      color: #fff;
+      border-color: #3b82f6;
+    }
     .data-table td {
       padding: 8px 14px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.04);
@@ -1502,21 +1573,15 @@
         <!-- Show / Hide Columns -->
         <div class="filter-section">
           <div class="filter-section-header">
-            <span class="filter-section-title">Show / Hide Columns:</span>
+            <span class="filter-section-title">Column Order &amp; Visibility:</span>
             <div style="display:flex; gap:6px;">
               <button class="mini-btn" onclick="setAllColumns(true)">Select All</button>
-              <button class="mini-btn" onclick="resetDefaultColumns()">Reset Columns</button>
+              <button class="mini-btn" onclick="resetDefaultColumns()">Reset Visibility</button>
+              <button class="mini-btn" onclick="resetColumnOrder()">Reset Order</button>
             </div>
           </div>
-          <div class="col-checkbox-group">
-            <label class="col-check"><input type="checkbox" id="col-status" onchange="toggleCol('status', this.checked)"> Status</label>
-            <label class="col-check"><input type="checkbox" id="col-stream" onchange="toggleCol('stream', this.checked)"> Stream</label>
-            <label class="col-check"><input type="checkbox" id="col-mcap" onchange="toggleCol('mcap', this.checked)"> Market Cap</label>
-            <label class="col-check"><input type="checkbox" id="col-vol" onchange="toggleCol('vol', this.checked)"> Volume</label>
-            <label class="col-check"><input type="checkbox" id="col-gain" onchange="toggleCol('gain', this.checked)"> Since Start</label>
-            <label class="col-check"><input type="checkbox" id="col-created" onchange="toggleCol('created', this.checked)"> Created</label>
-            <label class="col-check"><input type="checkbox" id="col-duration" onchange="toggleCol('duration', this.checked)"> Duration</label>
-            <label class="col-check"><input type="checkbox" id="col-actions" onchange="toggleCol('actions', this.checked)"> Action Buttons</label>
+          <div class="col-checkbox-group" id="colCheckboxGroup">
+            <!-- Dynamically populated by renderDrawerColumns() -->
           </div>
         </div>
 
@@ -1662,6 +1727,7 @@
     // Column visibility preferences
     const defaultCols = {
       status: true,
+      token: true,
       stream: true,
       mcap: true,
       vol: true,
@@ -1678,6 +1744,99 @@
         colConfig = { ...defaultCols, ...JSON.parse(savedCols) };
       }
     } catch (e) {}
+
+    const defaultColOrder = ['status', 'token', 'stream', 'mcap', 'vol', 'gain', 'created', 'duration'];
+    let colOrder = [...defaultColOrder];
+    try {
+      const savedOrder = localStorage.getItem('pump_tracker_col_order');
+      if (savedOrder) {
+        const parsed = JSON.parse(savedOrder);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          colOrder = parsed.filter(k => defaultColOrder.includes(k));
+          defaultColOrder.forEach(k => {
+            if (!colOrder.includes(k)) colOrder.push(k);
+          });
+        }
+      }
+    } catch (e) {}
+
+    const colLabels = {
+      status: 'Status',
+      token: 'Token',
+      stream: 'Stream',
+      mcap: 'Market Cap',
+      vol: 'Volume',
+      gain: 'Since Start',
+      created: 'Created',
+      duration: 'Duration'
+    };
+
+    function moveColumn(fromCol, toCol, insertBefore = true) {
+      const fromIdx = colOrder.indexOf(fromCol);
+      if (fromIdx === -1) return;
+      colOrder.splice(fromIdx, 1);
+
+      let toIdx = colOrder.indexOf(toCol);
+      if (toIdx === -1) {
+        colOrder.push(fromCol);
+      } else {
+        if (!insertBefore) toIdx += 1;
+        colOrder.splice(toIdx, 0, fromCol);
+      }
+
+      localStorage.setItem('pump_tracker_col_order', JSON.stringify(colOrder));
+      renderCurrentView();
+      renderDrawerColumns();
+    }
+
+    function moveColStep(colKey, direction) {
+      const idx = colOrder.indexOf(colKey);
+      if (idx === -1) return;
+      const targetIdx = idx + direction;
+      if (targetIdx < 0 || targetIdx >= colOrder.length) return;
+
+      colOrder.splice(idx, 1);
+      colOrder.splice(targetIdx, 0, colKey);
+      localStorage.setItem('pump_tracker_col_order', JSON.stringify(colOrder));
+      renderCurrentView();
+      renderDrawerColumns();
+    }
+
+    function resetColumnOrder() {
+      colOrder.length = 0;
+      colOrder.push(...defaultColOrder);
+      localStorage.setItem('pump_tracker_col_order', JSON.stringify(colOrder));
+      renderCurrentView();
+      renderDrawerColumns();
+    }
+
+    function renderDrawerColumns() {
+      const container = document.getElementById('colCheckboxGroup');
+      if (!container) return;
+
+      container.innerHTML = `
+        ${colOrder.map((colKey, idx) => {
+          const isVisible = colConfig[colKey] !== false;
+          const label = colLabels[colKey] || colKey;
+          return `
+            <div class="col-order-pill" data-col="${colKey}">
+              <button class="col-move-btn" onclick="moveColStep('${colKey}', -1)" title="Move left" ${idx === 0 ? 'disabled style="opacity:0.3; cursor:not-allowed;"' : ''}>◀</button>
+              <label class="col-check" style="margin:0;">
+                <input type="checkbox" id="col-${colKey}" onchange="toggleCol('${colKey}', this.checked)" ${isVisible ? 'checked' : ''}>
+                <span>${label}</span>
+              </label>
+              <button class="col-move-btn" onclick="moveColStep('${colKey}', 1)" title="Move right" ${idx === colOrder.length - 1 ? 'disabled style="opacity:0.3; cursor:not-allowed;"' : ''}>▶</button>
+            </div>
+          `;
+        }).join('')}
+        <div class="col-order-pill" data-col="actions" style="margin-left: 6px;">
+          <label class="col-check" style="margin:0;">
+            <input type="checkbox" id="col-actions" onchange="toggleCol('actions', this.checked)" ${colConfig.actions ? 'checked' : ''}>
+            <span>Action Buttons</span>
+          </label>
+        </div>
+      `;
+    }
 
     function formatUsd(num) {
       if (!num || isNaN(num)) return '$0';
@@ -1797,28 +1956,25 @@
       localStorage.setItem('pump_tracker_cols', JSON.stringify(colConfig));
       updateFilterBadge();
       renderCurrentView();
+      renderDrawerColumns();
     }
 
     function setAllColumns(val) {
       Object.keys(colConfig).forEach(k => {
         colConfig[k] = val;
-        const chk = document.getElementById(`col-${k}`);
-        if (chk) chk.checked = val;
       });
       localStorage.setItem('pump_tracker_cols', JSON.stringify(colConfig));
       updateFilterBadge();
       renderCurrentView();
+      renderDrawerColumns();
     }
 
     function resetDefaultColumns() {
       colConfig = { ...defaultCols };
-      Object.keys(colConfig).forEach(k => {
-        const chk = document.getElementById(`col-${k}`);
-        if (chk) chk.checked = true;
-      });
       localStorage.setItem('pump_tracker_cols', JSON.stringify(colConfig));
       updateFilterBadge();
       renderCurrentView();
+      renderDrawerColumns();
     }
 
     function onQuickVolFilterChange(val) {
@@ -1954,7 +2110,11 @@
       });
     }
 
+    let draggedCol = null;
+    let isDraggingCol = false;
+
     function toggleSort(col) {
+      if (isDraggingCol) return;
       const select = document.getElementById('sortSelect');
       let newSort = 'newest';
 
@@ -1978,6 +2138,10 @@
 
     function getSortIndicator(col) {
       const current = document.getElementById('sortSelect')?.value;
+      if (col === 'status') {
+        if (current === 'recent_live') return ' ▼';
+        if (current === 'ended') return ' ▲';
+      }
       if (col === 'mcap') {
         if (current === 'mcap') return ' ▼';
         if (current === 'mcap_asc') return ' ▲';
@@ -2316,6 +2480,257 @@
       `;
     }
 
+    function renderColHeader(colKey, activeVol, activeMcap, activeGain) {
+      switch (colKey) {
+        case 'status':
+          return `
+            <th class="sortable-th col-draggable" draggable="true" data-col="status" onclick="toggleSort('status')" title="Drag to reorder • Click to sort by Status">
+              <div class="col-header-flex">
+                <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
+                <span>STATUS${getSortIndicator('status')}</span>
+              </div>
+            </th>
+          `;
+        case 'token':
+          return `
+            <th class="col-draggable" draggable="true" data-col="token" title="Drag to reorder column">
+              <div class="col-header-flex">
+                <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
+                <span>TOKEN</span>
+              </div>
+            </th>
+          `;
+        case 'stream':
+          return `
+            <th class="col-draggable" draggable="true" data-col="stream" title="Drag to reorder column">
+              <div class="col-header-flex">
+                <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
+                <span>STREAM</span>
+              </div>
+            </th>
+          `;
+        case 'mcap':
+          return `
+            <th class="th-col-header col-draggable" draggable="true" data-col="mcap" style="position: relative;" title="Drag to reorder column">
+              <div class="col-header-flex">
+                <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
+                <span class="col-title-btn" onclick="toggleSort('mcap')" title="Click to sort by Market Cap (High / Low)">
+                  MARKET CAP<span class="sort-indicator">${getSortIndicator('mcap')}</span>
+                </span>
+                <button class="col-filter-btn ${activeMcap > 0 ? 'active' : ''}" onclick="toggleColPopover(this, event)" title="Filter Market Cap">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
+                  ${activeMcap > 0 ? `<span class="col-filter-dot"></span>` : ''}
+                </button>
+                <div class="col-popover" style="display: none;" onclick="event.stopPropagation()">
+                  <div class="col-popover-header">
+                    <span>Filter Market Cap</span>
+                    <button class="col-popover-close" onclick="closeAllColFilters()">&times;</button>
+                  </div>
+                  <div class="col-popover-list">
+                    <button class="col-popover-item ${activeMcap === 0 ? 'selected' : ''}" onclick="setMcapFilter(0)">All MCAPs</button>
+                    <button class="col-popover-item ${activeMcap === 2000 ? 'selected' : ''}" onclick="setMcapFilter(2000)">&gt; $2,000</button>
+                    <button class="col-popover-item ${activeMcap === 5000 ? 'selected' : ''}" onclick="setMcapFilter(5000)">&gt; $5,000</button>
+                    <button class="col-popover-item ${activeMcap === 10000 ? 'selected' : ''}" onclick="setMcapFilter(10000)">&gt; $10,000</button>
+                    <button class="col-popover-item ${activeMcap === 25000 ? 'selected' : ''}" onclick="setMcapFilter(25000)">&gt; $25,000</button>
+                    <button class="col-popover-item ${activeMcap === 50000 ? 'selected' : ''}" onclick="setMcapFilter(50000)">&gt; $50,000</button>
+                    <div class="col-popover-divider"></div>
+                    <div class="col-popover-section-label">Quick Sort</div>
+                    <button class="col-popover-item" onclick="setSort('mcap')">▼ Highest MCAP</button>
+                    <button class="col-popover-item" onclick="setSort('mcap_asc')">▲ Lowest MCAP</button>
+                  </div>
+                </div>
+              </div>
+            </th>
+          `;
+        case 'vol':
+          return `
+            <th class="th-col-header col-draggable" draggable="true" data-col="vol" style="position: relative;" title="Drag to reorder column">
+              <div class="col-header-flex">
+                <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
+                <span class="col-title-btn" onclick="toggleSort('vol')" title="Click to sort by volume (High / Low / Reset)">
+                  ${currentTf.toUpperCase()} VOL<span class="sort-indicator">${getSortIndicator('vol')}</span>
+                </span>
+                <button class="col-filter-btn ${activeVol !== '0' ? 'active' : ''}" onclick="toggleColPopover(this, event)" title="Filter Volume (${currentTf.toUpperCase()})">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
+                  ${activeVol !== '0' ? `<span class="col-filter-dot"></span>` : ''}
+                </button>
+                <div class="col-popover" style="display: none;" onclick="event.stopPropagation()">
+                  <div class="col-popover-header">
+                    <span>Filter Volume (${currentTf.toUpperCase()})</span>
+                    <button class="col-popover-close" onclick="closeAllColFilters()">&times;</button>
+                  </div>
+                  <div class="col-popover-list">
+                    <button class="col-popover-item ${activeVol === '0' ? 'selected' : ''}" onclick="setVolumeFilter('0')">
+                      <span>All Volumes</span>
+                      ${activeVol === '0' ? '✓' : ''}
+                    </button>
+                    <button class="col-popover-item highlight-nonzero ${activeVol === 'nonzero' ? 'selected' : ''}" onclick="setVolumeFilter('nonzero')">
+                      <span>⚡ Hide $0 (Active Vol Only)</span>
+                      ${activeVol === 'nonzero' ? '✓' : ''}
+                    </button>
+                    <div class="col-popover-divider"></div>
+                    <div class="col-popover-section-label">Color Tiers</div>
+                    <button class="col-popover-item ${activeVol === 'green' ? 'selected' : ''}" onclick="setVolumeFilter('green')">
+                      <span>🟢 High Vol (&gt; $5K)</span>
+                      ${activeVol === 'green' ? '✓' : ''}
+                    </button>
+                    <button class="col-popover-item ${activeVol === 'yellow' ? 'selected' : ''}" onclick="setVolumeFilter('yellow')">
+                      <span>🟡 Mid Vol ($1K - $5K)</span>
+                      ${activeVol === 'yellow' ? '✓' : ''}
+                    </button>
+                    <button class="col-popover-item ${activeVol === 'yellow_plus' ? 'selected' : ''}" onclick="setVolumeFilter('yellow_plus')">
+                      <span>🟡 Mid+High (≥ $1K)</span>
+                      ${activeVol === 'yellow_plus' ? '✓' : ''}
+                    </button>
+                    <button class="col-popover-item ${activeVol === 'red' ? 'selected' : ''}" onclick="setVolumeFilter('red')">
+                      <span>🔴 Low Vol (&lt; $1K)</span>
+                      ${activeVol === 'red' ? '✓' : ''}
+                    </button>
+                    <div class="col-popover-divider"></div>
+                    <div class="col-popover-section-label">Minimum Cutoff</div>
+                    <button class="col-popover-item ${activeVol === '100' ? 'selected' : ''}" onclick="setVolumeFilter('100')">&gt; $100</button>
+                    <button class="col-popover-item ${activeVol === '500' ? 'selected' : ''}" onclick="setVolumeFilter('500')">&gt; $500</button>
+                    <button class="col-popover-item ${activeVol === '1000' ? 'selected' : ''}" onclick="setVolumeFilter('1000')">&gt; $1,000</button>
+                    <button class="col-popover-item ${activeVol === '5000' ? 'selected' : ''}" onclick="setVolumeFilter('5000')">&gt; $5,000</button>
+                    <button class="col-popover-item ${activeVol === '10000' ? 'selected' : ''}" onclick="setVolumeFilter('10000')">&gt; $10,000</button>
+                    <button class="col-popover-item ${activeVol === '25000' ? 'selected' : ''}" onclick="setVolumeFilter('25000')">&gt; $25,000</button>
+                    <div class="col-popover-divider"></div>
+                    <div class="col-popover-section-label">Quick Sort</div>
+                    <button class="col-popover-item" onclick="setSort('vol')">▼ Highest Volume First</button>
+                    <button class="col-popover-item" onclick="setSort('vol_asc')">▲ Lowest Volume First</button>
+                  </div>
+                </div>
+              </div>
+            </th>
+          `;
+        case 'gain':
+          return `
+            <th class="th-col-header col-draggable" draggable="true" data-col="gain" style="position: relative;" title="Drag to reorder column">
+              <div class="col-header-flex">
+                <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
+                <span class="col-title-btn" onclick="toggleSort('gain')" title="Sort by Gain / Performance">
+                  SINCE START<span class="sort-indicator">${getSortIndicator('gain')}</span>
+                </span>
+                <button class="col-filter-btn ${activeGain !== 'all' ? 'active' : ''}" onclick="toggleColPopover(this, event)" title="Filter Performance">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
+                  ${activeGain !== 'all' ? `<span class="col-filter-dot"></span>` : ''}
+                </button>
+                <div class="col-popover" style="display: none;" onclick="event.stopPropagation()">
+                  <div class="col-popover-header">
+                    <span>Filter Performance</span>
+                    <button class="col-popover-close" onclick="closeAllColFilters()">&times;</button>
+                  </div>
+                  <div class="col-popover-list">
+                    <button class="col-popover-item ${activeGain === 'all' ? 'selected' : ''}" onclick="setGainFilter('all')">All Tokens</button>
+                    <button class="col-popover-item ${activeGain === 'gainers' ? 'selected' : ''}" onclick="setGainFilter('gainers')">🚀 Gainers (&gt; 0%)</button>
+                    <button class="col-popover-item ${activeGain === 'losers' ? 'selected' : ''}" onclick="setGainFilter('losers')">📉 Losers (&lt; 0%)</button>
+                    <button class="col-popover-item ${activeGain === 'moon' ? 'selected' : ''}" onclick="setGainFilter('moon')">🔥 &gt; +25% Pump</button>
+                    <button class="col-popover-item ${activeGain === 'rocket' ? 'selected' : ''}" onclick="setGainFilter('rocket')">⚡ &gt; +100% Rocket</button>
+                    <div class="col-popover-divider"></div>
+                    <div class="col-popover-section-label">Quick Sort</div>
+                    <button class="col-popover-item" onclick="setSort('gain')">▼ Highest Gain First</button>
+                  </div>
+                </div>
+              </div>
+            </th>
+          `;
+        case 'created':
+          return `
+            <th class="sortable-th col-draggable" draggable="true" data-col="created" onclick="toggleSort('created')" title="Drag to reorder • Click to sort by Age / Created">
+              <div class="col-header-flex">
+                <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
+                <span>CREATED${getSortIndicator('created')}</span>
+              </div>
+            </th>
+          `;
+        case 'duration':
+          return `
+            <th class="sortable-th col-draggable" draggable="true" data-col="duration" onclick="toggleSort('duration')" title="Drag to reorder • Click to sort by Duration">
+              <div class="col-header-flex">
+                <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
+                <span>DURATION${getSortIndicator('duration')}</span>
+              </div>
+            </th>
+          `;
+        default:
+          return '';
+      }
+    }
+
+    function renderColCell(colKey, c, isLive, gainPct, gainBadgeClass, gainSign, avatar, avatarFallback, vol, durationHtml) {
+      switch (colKey) {
+        case 'status':
+          return `
+            <td>
+              ${isLive
+                ? `<span class="badge badge-live" onclick="playStream('${c.playlist_url || ''}', '${escapeHtml(c.livestream_title || c.name)}', '${c.mint}')" style="font-size:10.5px; padding:3px 9px; border-radius:20px; cursor:pointer;" title="Click to watch live stream">
+                     <span class="pulse-dot" style="background:#ef4444; width:6px; height:6px;"></span> LIVE (${c.num_participants || 0}) ▶
+                   </span>`
+                : `<span class="badge badge-ended" style="font-size:10.5px; padding:3px 9px; border-radius:20px;">
+                     <span style="width:6px; height:6px; border-radius:50%; background:#64748b; display:inline-block;"></span> ENDED
+                   </span>`
+              }
+            </td>
+          `;
+        case 'token':
+          return `
+            <td>
+              <div class="table-token-cell">
+                <img class="table-avatar" src="${avatar}" alt="${c.symbol}" onerror="if(this.src!=='${avatarFallback}'){this.src='${avatarFallback}';}else{this.src='/icons/pump.png';}">
+                <div class="table-token-info">
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    <span style="font-weight:700; color:#fff; font-size:13px;">${escapeHtml(c.name)}</span>
+                    <span class="coin-ticker">$${escapeHtml(c.symbol)}</span>
+                  </div>
+                  <div class="token-sub-row">
+                    <div class="mint-row">
+                      <span>${c.mint.slice(0, 4)}...${c.mint.slice(-4)}</span>
+                      <button class="copy-mint-btn" onclick="copyMint('${c.mint}', this)" title="Copy Mint">📋</button>
+                    </div>
+                    ${colConfig.actions ? `
+                      <div class="token-action-icons">
+                        <a href="https://pump.fun/coin/${c.mint}" target="_blank" class="tbl-action-btn btn-tbl-pump" title="View & Stream on Pump.fun">
+                          <img src="/icons/pump.png" class="table-btn-icon" alt="Pump">
+                        </a>
+                        <a href="https://dexscreener.com/solana/${c.mint}" target="_blank" class="tbl-action-btn btn-tbl-dex" title="View on DexScreener">
+                          <img src="/icons/dex.png" class="table-btn-icon" alt="Dex">
+                        </a>
+                        <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="tbl-action-btn btn-tbl-gmgn" title="Trade on GMGN.ai">
+                          <img src="/icons/gmgn.png" class="table-btn-icon" alt="GMGN">
+                        </a>
+                        <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="tbl-buy-btn" title="Instant Buy on GMGN">
+                          ⚡ Buy
+                        </a>
+                      </div>
+                    ` : ''}
+                  </div>
+                </div>
+              </div>
+            </td>
+          `;
+        case 'stream':
+          return `
+            <td>
+              <div class="table-stream-title ${isLive ? 'clickable' : ''}" ${isLive ? `onclick="playStream('${c.playlist_url || ''}', '${escapeHtml(c.livestream_title || c.name)}', '${c.mint}')"` : ''} style="${isLive ? 'cursor:pointer;' : ''}" title="${isLive ? 'Click to watch stream: ' : ''}${escapeHtml(c.livestream_title || '')}">
+                ${escapeHtml(c.livestream_title || 'Untitled Stream')}
+              </div>
+            </td>
+          `;
+        case 'mcap':
+          return `<td style="font-weight:700; color:#fff; font-size:13px; font-variant-numeric:tabular-nums;">${formatUsd(c.market_cap_usd)}</td>`;
+        case 'vol':
+          return `<td class="${getVolColorClass(vol)}" style="font-weight:700; font-size:13px; font-variant-numeric:tabular-nums;">${formatUsd(vol)}</td>`;
+        case 'gain':
+          return `<td><span class="gain-badge ${gainBadgeClass}">${gainSign}${gainPct}%</span></td>`;
+        case 'created':
+          return `<td style="color:var(--text-muted); font-size:12px; font-variant-numeric:tabular-nums;">${timeAgo(c.created_timestamp)}</td>`;
+        case 'duration':
+          return `<td style="font-size:12px; font-variant-numeric:tabular-nums;">${durationHtml}</td>`;
+        default:
+          return '';
+      }
+    }
+
     function renderTableRow(c) {
       const isLive = c.is_currently_live === 1;
       const gainPct = c.gain_since_start_pct || 0;
@@ -2333,65 +2748,10 @@
         durationHtml = `<span style="color:#cbd5e1; font-weight:600;">${formatDuration(c.total_stream_duration_sec)}</span> <span style="color:#64748b; font-size:11px;">(ended ${timeAgo(c.stream_ended_at)})</span>`;
       }
 
+      const visibleCols = colOrder.filter(k => colConfig[k] !== false);
       return `
         <tr>
-          ${colConfig.status ? `
-            <td>
-              ${isLive
-                ? `<span class="badge badge-live" onclick="playStream('${c.playlist_url || ''}', '${escapeHtml(c.livestream_title || c.name)}', '${c.mint}')" style="font-size:10.5px; padding:3px 9px; border-radius:20px; cursor:pointer;" title="Click to watch live stream">
-                     <span class="pulse-dot" style="background:#ef4444; width:6px; height:6px;"></span> LIVE (${c.num_participants || 0}) ▶
-                   </span>`
-                : `<span class="badge badge-ended" style="font-size:10.5px; padding:3px 9px; border-radius:20px;">
-                     <span style="width:6px; height:6px; border-radius:50%; background:#64748b; display:inline-block;"></span> ENDED
-                   </span>`
-              }
-            </td>
-          ` : ''}
-          <td>
-            <div class="table-token-cell">
-              <img class="table-avatar" src="${avatar}" alt="${c.symbol}" onerror="if(this.src!=='${avatarFallback}'){this.src='${avatarFallback}';}else{this.src='/icons/pump.png';}">
-              <div class="table-token-info">
-                <div style="display:flex; align-items:center; gap:6px;">
-                  <span style="font-weight:700; color:#fff; font-size:13px;">${escapeHtml(c.name)}</span>
-                  <span class="coin-ticker">$${escapeHtml(c.symbol)}</span>
-                </div>
-                <div class="token-sub-row">
-                  <div class="mint-row">
-                    <span>${c.mint.slice(0, 4)}...${c.mint.slice(-4)}</span>
-                    <button class="copy-mint-btn" onclick="copyMint('${c.mint}', this)" title="Copy Mint">📋</button>
-                  </div>
-                  ${colConfig.actions ? `
-                    <div class="token-action-icons">
-                      <a href="https://pump.fun/coin/${c.mint}" target="_blank" class="tbl-action-btn btn-tbl-pump" title="View & Stream on Pump.fun">
-                        <img src="/icons/pump.png" class="table-btn-icon" alt="Pump">
-                      </a>
-                      <a href="https://dexscreener.com/solana/${c.mint}" target="_blank" class="tbl-action-btn btn-tbl-dex" title="View on DexScreener">
-                        <img src="/icons/dex.png" class="table-btn-icon" alt="Dex">
-                      </a>
-                      <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="tbl-action-btn btn-tbl-gmgn" title="Trade on GMGN.ai">
-                        <img src="/icons/gmgn.png" class="table-btn-icon" alt="GMGN">
-                      </a>
-                      <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="tbl-buy-btn" title="Instant Buy on GMGN">
-                        ⚡ Buy
-                      </a>
-                    </div>
-                  ` : ''}
-                </div>
-              </div>
-            </div>
-          </td>
-          ${colConfig.stream ? `
-            <td>
-              <div class="table-stream-title ${isLive ? 'clickable' : ''}" ${isLive ? `onclick="playStream('${c.playlist_url || ''}', '${escapeHtml(c.livestream_title || c.name)}', '${c.mint}')"` : ''} style="${isLive ? 'cursor:pointer;' : ''}" title="${isLive ? 'Click to watch stream: ' : ''}${escapeHtml(c.livestream_title || '')}">
-                ${escapeHtml(c.livestream_title || 'Untitled Stream')}
-              </div>
-            </td>
-          ` : ''}
-          ${colConfig.mcap ? `<td style="font-weight:700; color:#fff; font-size:13px; font-variant-numeric:tabular-nums;">${formatUsd(c.market_cap_usd)}</td>` : ''}
-          ${colConfig.vol ? `<td class="${getVolColorClass(vol)}" style="font-weight:700; font-size:13px; font-variant-numeric:tabular-nums;">${formatUsd(vol)}</td>` : ''}
-          ${colConfig.gain ? `<td><span class="gain-badge ${gainBadgeClass}">${gainSign}${gainPct}%</span></td>` : ''}
-          ${colConfig.created ? `<td style="color:var(--text-muted); font-size:12px; font-variant-numeric:tabular-nums;">${timeAgo(c.created_timestamp)}</td>` : ''}
-          ${colConfig.duration ? `<td style="font-size:12px; font-variant-numeric:tabular-nums;">${durationHtml}</td>` : ''}
+          ${visibleCols.map(colKey => renderColCell(colKey, c, isLive, gainPct, gainBadgeClass, gainSign, avatar, avatarFallback, vol, durationHtml)).join('')}
         </tr>
       `;
     }
@@ -2403,135 +2763,13 @@
       const activeVol = getActiveVolFilter();
       const activeMcap = parseFloat(document.getElementById('filterMinMcap')?.value || 0);
       const activeGain = document.getElementById('filterGain')?.value || 'all';
+      const visibleCols = colOrder.filter(k => colConfig[k] !== false);
 
       return `
         <table class="data-table">
           <thead>
             <tr>
-              ${colConfig.status ? `<th class="sortable-th" onclick="toggleSort('status')" title="Sort by Status">Status</th>` : ''}
-              <th>Token</th>
-              ${colConfig.stream ? `<th>Stream</th>` : ''}
-              ${colConfig.mcap ? `
-                <th class="th-col-header" style="position: relative;">
-                  <div class="col-header-flex">
-                    <span class="col-title-btn" onclick="toggleSort('mcap')" title="Click to sort by Market Cap (High / Low)">
-                      MARKET CAP<span class="sort-indicator">${getSortIndicator('mcap')}</span>
-                    </span>
-                    <button class="col-filter-btn ${activeMcap > 0 ? 'active' : ''}" onclick="toggleColPopover(this, event)" title="Filter Market Cap">
-                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
-                      ${activeMcap > 0 ? `<span class="col-filter-dot"></span>` : ''}
-                    </button>
-                    <div class="col-popover" style="display: none;" onclick="event.stopPropagation()">
-                      <div class="col-popover-header">
-                        <span>Filter Market Cap</span>
-                        <button class="col-popover-close" onclick="closeAllColFilters()">&times;</button>
-                      </div>
-                      <div class="col-popover-list">
-                        <button class="col-popover-item ${activeMcap === 0 ? 'selected' : ''}" onclick="setMcapFilter(0)">All MCAPs</button>
-                        <button class="col-popover-item ${activeMcap === 2000 ? 'selected' : ''}" onclick="setMcapFilter(2000)">&gt; $2,000</button>
-                        <button class="col-popover-item ${activeMcap === 5000 ? 'selected' : ''}" onclick="setMcapFilter(5000)">&gt; $5,000</button>
-                        <button class="col-popover-item ${activeMcap === 10000 ? 'selected' : ''}" onclick="setMcapFilter(10000)">&gt; $10,000</button>
-                        <button class="col-popover-item ${activeMcap === 25000 ? 'selected' : ''}" onclick="setMcapFilter(25000)">&gt; $25,000</button>
-                        <button class="col-popover-item ${activeMcap === 50000 ? 'selected' : ''}" onclick="setMcapFilter(50000)">&gt; $50,000</button>
-                        <div class="col-popover-divider"></div>
-                        <div class="col-popover-section-label">Quick Sort</div>
-                        <button class="col-popover-item" onclick="setSort('mcap')">▼ Highest MCAP</button>
-                        <button class="col-popover-item" onclick="setSort('mcap_asc')">▲ Lowest MCAP</button>
-                      </div>
-                    </div>
-                  </div>
-                </th>
-              ` : ''}
-              ${colConfig.vol ? `
-                <th class="th-col-header" style="position: relative;">
-                  <div class="col-header-flex">
-                    <span class="col-title-btn" onclick="toggleSort('vol')" title="Click to sort by volume (High / Low / Reset)">
-                      ${currentTf.toUpperCase()} VOL<span class="sort-indicator">${getSortIndicator('vol')}</span>
-                    </span>
-                    <button class="col-filter-btn ${activeVol !== '0' ? 'active' : ''}" onclick="toggleColPopover(this, event)" title="Filter Volume (${currentTf.toUpperCase()})">
-                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
-                      ${activeVol !== '0' ? `<span class="col-filter-dot"></span>` : ''}
-                    </button>
-                    <div class="col-popover" style="display: none;" onclick="event.stopPropagation()">
-                      <div class="col-popover-header">
-                        <span>Filter Volume (${currentTf.toUpperCase()})</span>
-                        <button class="col-popover-close" onclick="closeAllColFilters()">&times;</button>
-                      </div>
-                      <div class="col-popover-list">
-                        <button class="col-popover-item ${activeVol === '0' ? 'selected' : ''}" onclick="setVolumeFilter('0')">
-                          <span>All Volumes</span>
-                          ${activeVol === '0' ? '✓' : ''}
-                        </button>
-                        <button class="col-popover-item highlight-nonzero ${activeVol === 'nonzero' ? 'selected' : ''}" onclick="setVolumeFilter('nonzero')">
-                          <span>⚡ Hide $0 (Active Vol Only)</span>
-                          ${activeVol === 'nonzero' ? '✓' : ''}
-                        </button>
-                        <div class="col-popover-divider"></div>
-                        <div class="col-popover-section-label">Color Tiers</div>
-                        <button class="col-popover-item ${activeVol === 'green' ? 'selected' : ''}" onclick="setVolumeFilter('green')">
-                          <span>🟢 High Vol (&gt; $5K)</span>
-                          ${activeVol === 'green' ? '✓' : ''}
-                        </button>
-                        <button class="col-popover-item ${activeVol === 'yellow' ? 'selected' : ''}" onclick="setVolumeFilter('yellow')">
-                          <span>🟡 Mid Vol ($1K - $5K)</span>
-                          ${activeVol === 'yellow' ? '✓' : ''}
-                        </button>
-                        <button class="col-popover-item ${activeVol === 'yellow_plus' ? 'selected' : ''}" onclick="setVolumeFilter('yellow_plus')">
-                          <span>🟡 Mid+High (≥ $1K)</span>
-                          ${activeVol === 'yellow_plus' ? '✓' : ''}
-                        </button>
-                        <button class="col-popover-item ${activeVol === 'red' ? 'selected' : ''}" onclick="setVolumeFilter('red')">
-                          <span>🔴 Low Vol (&lt; $1K)</span>
-                          ${activeVol === 'red' ? '✓' : ''}
-                        </button>
-                        <div class="col-popover-divider"></div>
-                        <div class="col-popover-section-label">Minimum Cutoff</div>
-                        <button class="col-popover-item ${activeVol === '100' ? 'selected' : ''}" onclick="setVolumeFilter('100')">&gt; $100</button>
-                        <button class="col-popover-item ${activeVol === '500' ? 'selected' : ''}" onclick="setVolumeFilter('500')">&gt; $500</button>
-                        <button class="col-popover-item ${activeVol === '1000' ? 'selected' : ''}" onclick="setVolumeFilter('1000')">&gt; $1,000</button>
-                        <button class="col-popover-item ${activeVol === '5000' ? 'selected' : ''}" onclick="setVolumeFilter('5000')">&gt; $5,000</button>
-                        <button class="col-popover-item ${activeVol === '10000' ? 'selected' : ''}" onclick="setVolumeFilter('10000')">&gt; $10,000</button>
-                        <button class="col-popover-item ${activeVol === '25000' ? 'selected' : ''}" onclick="setVolumeFilter('25000')">&gt; $25,000</button>
-                        <div class="col-popover-divider"></div>
-                        <div class="col-popover-section-label">Quick Sort</div>
-                        <button class="col-popover-item" onclick="setSort('vol')">▼ Highest Volume First</button>
-                        <button class="col-popover-item" onclick="setSort('vol_asc')">▲ Lowest Volume First</button>
-                      </div>
-                    </div>
-                  </div>
-                </th>
-              ` : ''}
-              ${colConfig.gain ? `
-                <th class="th-col-header" style="position: relative;">
-                  <div class="col-header-flex">
-                    <span class="col-title-btn" onclick="toggleSort('gain')" title="Sort by Gain / Performance">
-                      SINCE START<span class="sort-indicator">${getSortIndicator('gain')}</span>
-                    </span>
-                    <button class="col-filter-btn ${activeGain !== 'all' ? 'active' : ''}" onclick="toggleColPopover(this, event)" title="Filter Performance">
-                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
-                      ${activeGain !== 'all' ? `<span class="col-filter-dot"></span>` : ''}
-                    </button>
-                    <div class="col-popover" style="display: none;" onclick="event.stopPropagation()">
-                      <div class="col-popover-header">
-                        <span>Filter Performance</span>
-                        <button class="col-popover-close" onclick="closeAllColFilters()">&times;</button>
-                      </div>
-                      <div class="col-popover-list">
-                        <button class="col-popover-item ${activeGain === 'all' ? 'selected' : ''}" onclick="setGainFilter('all')">All Tokens</button>
-                        <button class="col-popover-item ${activeGain === 'gainers' ? 'selected' : ''}" onclick="setGainFilter('gainers')">🚀 Gainers (&gt; 0%)</button>
-                        <button class="col-popover-item ${activeGain === 'losers' ? 'selected' : ''}" onclick="setGainFilter('losers')">📉 Losers (&lt; 0%)</button>
-                        <button class="col-popover-item ${activeGain === 'moon' ? 'selected' : ''}" onclick="setGainFilter('moon')">🔥 &gt; +25% Pump</button>
-                        <button class="col-popover-item ${activeGain === 'rocket' ? 'selected' : ''}" onclick="setGainFilter('rocket')">⚡ &gt; +100% Rocket</button>
-                        <div class="col-popover-divider"></div>
-                        <div class="col-popover-section-label">Quick Sort</div>
-                        <button class="col-popover-item" onclick="setSort('gain')">▼ Highest Gain First</button>
-                      </div>
-                    </div>
-                  </div>
-                </th>
-              ` : ''}
-              ${colConfig.created ? `<th class="sortable-th" onclick="toggleSort('created')" title="Sort by Age / Created">Created${getSortIndicator('created')}</th>` : ''}
-              ${colConfig.duration ? `<th class="sortable-th" onclick="toggleSort('duration')" title="Sort by Duration">Duration${getSortIndicator('duration')}</th>` : ''}
+              ${visibleCols.map(colKey => renderColHeader(colKey, activeVol, activeMcap, activeGain)).join('')}
             </tr>
           </thead>
           <tbody>
@@ -2541,12 +2779,76 @@
       `;
     }
 
+    function setupTableDragAndDrop() {
+      const tables = document.querySelectorAll('.data-table');
+      if (!tables.length) return;
+
+      tables.forEach(table => {
+        const ths = table.querySelectorAll('th.col-draggable');
+        ths.forEach(th => {
+          th.setAttribute('draggable', 'true');
+
+          th.addEventListener('dragstart', (e) => {
+            isDraggingCol = true;
+            draggedCol = th.getAttribute('data-col');
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', draggedCol);
+            th.classList.add('col-dragging');
+          });
+
+          th.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            const targetCol = th.getAttribute('data-col');
+            if (draggedCol && targetCol && draggedCol !== targetCol) {
+              const rect = th.getBoundingClientRect();
+              const midX = rect.left + rect.width / 2;
+              if (e.clientX < midX) {
+                th.classList.add('col-drag-over-left');
+                th.classList.remove('col-drag-over-right');
+              } else {
+                th.classList.add('col-drag-over-right');
+                th.classList.remove('col-drag-over-left');
+              }
+            }
+          });
+
+          th.addEventListener('dragleave', () => {
+            th.classList.remove('col-drag-over-left', 'col-drag-over-right');
+          });
+
+          th.addEventListener('drop', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const targetCol = th.getAttribute('data-col');
+            th.classList.remove('col-drag-over-left', 'col-drag-over-right');
+
+            if (!draggedCol || !targetCol || draggedCol === targetCol) return;
+
+            const rect = th.getBoundingClientRect();
+            const insertBefore = e.clientX < (rect.left + rect.width / 2);
+
+            moveColumn(draggedCol, targetCol, insertBefore);
+          });
+
+          th.addEventListener('dragend', () => {
+            draggedCol = null;
+            setTimeout(() => { isDraggingCol = false; }, 100);
+            document.querySelectorAll('.data-table th').forEach(t => {
+              t.classList.remove('col-dragging', 'col-drag-over-left', 'col-drag-over-right');
+            });
+          });
+        });
+      });
+    }
+
     function renderListView(container, coins) {
       container.innerHTML = `
         <div class="table-container">
           ${getTableHtml(coins)}
         </div>
       `;
+      setupTableDragAndDrop();
     }
 
     function renderSplitView(container, coins) {
@@ -2590,6 +2892,7 @@
           </div>
         </div>
       `;
+      setupTableDragAndDrop();
     }
 
     function escapeHtml(str) {
@@ -2607,11 +2910,7 @@
     document.getElementById('btnViewList').classList.toggle('active', currentView === 'list');
     document.getElementById('btnViewSplit').classList.toggle('active', currentView === 'split');
 
-    // Initialize column checkboxes
-    Object.keys(colConfig).forEach(k => {
-      const el = document.getElementById(`col-${k}`);
-      if (el) el.checked = !!colConfig[k];
-    });
+    renderDrawerColumns();
     updateFilterBadge();
 
     // Auto-refresh every 12 seconds
