@@ -63,7 +63,8 @@ const server = createServer((req, res) => {
     const timeframe = parsedUrl.searchParams.get('timeframe') || '24h';
     const search = parsedUrl.searchParams.get('search') || '';
     const min_mcap = parsedUrl.searchParams.get('min_mcap') ? parseFloat(parsedUrl.searchParams.get('min_mcap')) : null;
-    const min_vol = parsedUrl.searchParams.get('min_vol') ? parseFloat(parsedUrl.searchParams.get('min_vol')) : null;
+    const rawMinVol = parsedUrl.searchParams.get('min_vol');
+    const min_vol = rawMinVol === 'nonzero' ? 'nonzero' : (rawMinVol ? parseFloat(rawMinVol) : null);
     const limit = parseInt(parsedUrl.searchParams.get('limit') || '50', 10);
     const offset = parseInt(parsedUrl.searchParams.get('offset') || '0', 10);
 

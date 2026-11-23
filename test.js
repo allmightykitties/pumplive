@@ -90,6 +90,14 @@ assert.strictEqual(mcapFiltered.rows[0].symbol, 'BETA');
 const volFiltered = queryCoins({ min_vol: 20000, timeframe: '24h' });
 assert.strictEqual(volFiltered.rows.length, 1, 'Only BETA should have 24h vol >= 20000');
 assert.strictEqual(volFiltered.rows[0].symbol, 'BETA');
-console.log('✓ Test 5 Passed: min_mcap and min_vol query filters verified');
+
+const nonzeroVol = queryCoins({ min_vol: 'nonzero', timeframe: '24h' });
+assert.strictEqual(nonzeroVol.rows.length, 2, 'Both tokens have non-zero volume');
+
+// 6. Test ascending volume sorting (vol_asc)
+const volAsc = queryCoins({ sort: 'vol_asc', timeframe: '24h' });
+assert.strictEqual(volAsc.rows[0].symbol, 'ALPHA', 'ALPHA should be first in vol_asc (15000 vs 25000)');
+assert.strictEqual(volAsc.rows[1].symbol, 'BETA');
+console.log('✓ Test 5 & 6 Passed: min_mcap, nonzero vol filter, and vol_asc verified');
 
 console.log('🎉 ALL EXTENDED TESTS PASSED!');

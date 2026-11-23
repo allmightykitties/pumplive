@@ -463,6 +463,160 @@
       color: #fff !important;
     }
 
+    /* Table Column Header & Popover Filters */
+    .col-header-flex {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      position: relative;
+    }
+    .col-title-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+      color: inherit;
+      user-select: none;
+      transition: color 0.15s;
+    }
+    .col-title-btn:hover {
+      color: #fff !important;
+    }
+    .col-filter-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 4px;
+      color: #8191a6;
+      cursor: pointer;
+      padding: 3px 5px;
+      font-size: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      transition: all 0.15s ease;
+      position: relative;
+    }
+    .col-filter-btn:hover {
+      background: rgba(59, 130, 246, 0.2);
+      border-color: var(--accent-blue);
+      color: #fff;
+    }
+    .col-filter-btn.active {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: var(--accent-green);
+      color: var(--accent-green);
+      box-shadow: 0 0 6px rgba(16, 185, 129, 0.4);
+    }
+    .col-filter-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent-green);
+      position: absolute;
+      top: -2px;
+      right: -2px;
+      box-shadow: 0 0 4px var(--accent-green);
+    }
+
+    .col-popover {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      background: #0d121c;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 8px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.75), 0 0 1px rgba(255, 255, 255, 0.2);
+      z-index: 1000;
+      min-width: 210px;
+      padding: 6px;
+      font-size: 11.5px;
+      font-weight: 500;
+      text-transform: none;
+      letter-spacing: normal;
+      color: #e2e8f0;
+      animation: popoverFadeIn 0.12s ease-out;
+    }
+    @keyframes popoverFadeIn {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .col-popover-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 6px 6px 6px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .col-popover-close {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 14px;
+      line-height: 1;
+      padding: 0 2px;
+    }
+    .col-popover-close:hover {
+      color: #fff;
+    }
+    .col-popover-list {
+      max-height: 270px;
+      overflow-y: auto;
+      padding: 4px 0;
+    }
+    .col-popover-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      background: none;
+      border: none;
+      color: #cbd5e1;
+      padding: 6px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      text-align: left;
+      font-size: 11.5px;
+      transition: background 0.12s, color 0.12s;
+    }
+    .col-popover-item:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+    }
+    .col-popover-item.selected {
+      background: rgba(59, 130, 246, 0.2);
+      color: #60a5fa;
+      font-weight: 600;
+    }
+    .col-popover-item.highlight-nonzero {
+      background: rgba(16, 185, 129, 0.12);
+      color: #34d399;
+      font-weight: 600;
+    }
+    .col-popover-item.highlight-nonzero:hover {
+      background: rgba(16, 185, 129, 0.22);
+      color: #6ee7b7;
+    }
+    .col-popover-divider {
+      height: 1px;
+      background: rgba(255, 255, 255, 0.08);
+      margin: 4px 0;
+    }
+    .col-popover-section-label {
+      font-size: 9.5px;
+      text-transform: uppercase;
+      color: #64748b;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 5px 8px 2px 8px;
+    }
+
     /* GMGN-Style Grid & Cards */
     .grid {
       display: grid;
@@ -1175,10 +1329,12 @@
             <span class="vol-filter-icon">⚡</span>
             <select id="quickVolFilter" class="vol-filter-select" onchange="onQuickVolFilterChange(this.value)">
               <option value="0">All Vol</option>
+              <option value="nonzero">⚡ Active Vol (&gt;$0)</option>
               <option value="green">🟢 High Vol (&gt;$5K)</option>
               <option value="yellow">🟡 Mid Vol ($1K-$5K)</option>
               <option value="yellow_plus">🟡 Mid+High (≥$1K)</option>
               <option value="red">🔴 Low Vol (&lt;$1K)</option>
+              <option value="100">&gt; $100</option>
               <option value="500">&gt; $500</option>
               <option value="1000">&gt; $1,000</option>
               <option value="5000">&gt; $5,000</option>
@@ -1203,6 +1359,7 @@
             <option value="mcap">💰 Highest Market Cap</option>
             <option value="mcap_asc">📉 Lowest Market Cap</option>
             <option value="vol">📊 Highest Volume (Selected TF)</option>
+            <option value="vol_asc">📉 Lowest Volume (Selected TF)</option>
             <option value="viewers">👥 Most Viewers</option>
             <option value="gain">🚀 Highest Gain Since Start</option>
             <option value="duration">⌛ Longest Stream Duration</option>
@@ -1253,10 +1410,12 @@
               <label>Min Volume (<span id="filterVolLabel">24H</span>):</label>
               <select id="filterMinVol" onchange="onDrawerVolFilterChange(this.value)">
                 <option value="0">All Volumes</option>
+                <option value="nonzero">⚡ Active Vol (&gt; $0)</option>
                 <option value="green">🟢 High Vol (&gt; $5K)</option>
                 <option value="yellow">🟡 Mid Vol ($1K - $5K)</option>
                 <option value="yellow_plus">🟡 Mid+High (≥ $1K)</option>
                 <option value="red">🔴 Low Vol (&lt; $1K)</option>
+                <option value="100">&gt; $100</option>
                 <option value="500">&gt; $500</option>
                 <option value="1000">&gt; $1,000</option>
                 <option value="5000">&gt; $5,000</option>
@@ -1632,7 +1791,9 @@
         const vol = getVolumeForTf(c, currentTf);
 
         // Volume Filter matching user requests & color thresholds
-        if (activeVol === 'green') {
+        if (activeVol === 'nonzero') {
+          if (vol <= 0) return false;
+        } else if (activeVol === 'green') {
           if (vol <= 5000) return false;
         } else if (activeVol === 'yellow') {
           if (vol < 1000 || vol > 5000) return false;
@@ -1679,7 +1840,7 @@
       if (col === 'mcap') {
         newSort = (select.value === 'mcap') ? 'mcap_asc' : 'mcap';
       } else if (col === 'vol') {
-        newSort = (select.value === 'vol') ? 'newest' : 'vol';
+        newSort = (select.value === 'vol') ? 'vol_asc' : (select.value === 'vol_asc' ? 'newest' : 'vol');
       } else if (col === 'gain') {
         newSort = (select.value === 'gain') ? 'newest' : 'gain';
       } else if (col === 'created') {
@@ -1700,7 +1861,10 @@
         if (current === 'mcap') return ' ▼';
         if (current === 'mcap_asc') return ' ▲';
       }
-      if (col === 'vol' && current === 'vol') return ' ▼';
+      if (col === 'vol') {
+        if (current === 'vol') return ' ▼';
+        if (current === 'vol_asc') return ' ▲';
+      }
       if (col === 'gain' && current === 'gain') return ' ▼';
       if (col === 'created') {
         if (current === 'newest') return ' ▼';
@@ -1709,6 +1873,77 @@
       if (col === 'duration' && current === 'duration') return ' ▼';
       return '';
     }
+
+    function isVolFilterActive() {
+      const active = getActiveVolFilter();
+      return active !== '0';
+    }
+
+    function getActiveVolFilter() {
+      const quickVol = document.getElementById('quickVolFilter')?.value || '0';
+      const drawerVol = document.getElementById('filterMinVol')?.value || '0';
+      return quickVol !== '0' ? quickVol : drawerVol;
+    }
+
+    function toggleColPopover(btn, event) {
+      if (event) {
+        event.stopPropagation();
+        event.preventDefault();
+      }
+      const popover = btn.closest('.col-header-flex')?.querySelector('.col-popover');
+      if (!popover) return;
+      const isVisible = popover.style.display === 'block';
+      closeAllColFilters();
+      if (!isVisible) {
+        popover.style.display = 'block';
+      }
+    }
+
+    function closeAllColFilters() {
+      document.querySelectorAll('.col-popover').forEach(p => {
+        p.style.display = 'none';
+      });
+    }
+
+    function setVolumeFilter(val) {
+      const quickVol = document.getElementById('quickVolFilter');
+      if (quickVol) quickVol.value = val;
+      const drawerVol = document.getElementById('filterMinVol');
+      if (drawerVol) drawerVol.value = val;
+      const box = document.getElementById('quickVolFilterBox');
+      if (box) box.classList.toggle('active', val !== '0');
+      closeAllColFilters();
+      applyMetricFilters();
+    }
+
+    function setMcapFilter(val) {
+      const el = document.getElementById('filterMinMcap');
+      if (el) el.value = val;
+      closeAllColFilters();
+      applyMetricFilters();
+    }
+
+    function setGainFilter(val) {
+      const el = document.getElementById('filterGain');
+      if (el) el.value = val;
+      closeAllColFilters();
+      applyMetricFilters();
+    }
+
+    function setSort(val) {
+      const select = document.getElementById('sortSelect');
+      if (select) {
+        select.value = val;
+        closeAllColFilters();
+        fetchData();
+      }
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.col-header-flex') && !e.target.closest('.col-popover')) {
+        closeAllColFilters();
+      }
+    });
 
     async function copyMint(mint, btn) {
       try {
@@ -2020,6 +2255,10 @@
       if (!coins || coins.length === 0) {
         return `<div style="padding: 24px; text-align: center; color: var(--text-muted); font-size: 13px;">No coins in this list</div>`;
       }
+      const activeVol = getActiveVolFilter();
+      const activeMcap = parseFloat(document.getElementById('filterMinMcap')?.value || 0);
+      const activeGain = document.getElementById('filterGain')?.value || 'all';
+
       return `
         <table class="data-table">
           <thead>
@@ -2027,9 +2266,125 @@
               ${colConfig.status ? `<th class="sortable-th" onclick="toggleSort('status')" title="Sort by Status">Status</th>` : ''}
               <th>Token</th>
               ${colConfig.stream ? `<th>Stream</th>` : ''}
-              ${colConfig.mcap ? `<th class="sortable-th" onclick="toggleSort('mcap')" title="Sort by Market Cap">Market Cap${getSortIndicator('mcap')}</th>` : ''}
-              ${colConfig.vol ? `<th class="sortable-th" onclick="toggleSort('vol')" title="Sort by Volume">${currentTf.toUpperCase()} Vol${getSortIndicator('vol')}</th>` : ''}
-              ${colConfig.gain ? `<th class="sortable-th" onclick="toggleSort('gain')" title="Sort by Performance">Since Start${getSortIndicator('gain')}</th>` : ''}
+              ${colConfig.mcap ? `
+                <th class="th-col-header" style="position: relative;">
+                  <div class="col-header-flex">
+                    <span class="col-title-btn" onclick="toggleSort('mcap')" title="Click to sort by Market Cap (High / Low)">
+                      MARKET CAP<span class="sort-indicator">${getSortIndicator('mcap')}</span>
+                    </span>
+                    <button class="col-filter-btn ${activeMcap > 0 ? 'active' : ''}" onclick="toggleColPopover(this, event)" title="Filter Market Cap">
+                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
+                      ${activeMcap > 0 ? `<span class="col-filter-dot"></span>` : ''}
+                    </button>
+                    <div class="col-popover" style="display: none;" onclick="event.stopPropagation()">
+                      <div class="col-popover-header">
+                        <span>Filter Market Cap</span>
+                        <button class="col-popover-close" onclick="closeAllColFilters()">&times;</button>
+                      </div>
+                      <div class="col-popover-list">
+                        <button class="col-popover-item ${activeMcap === 0 ? 'selected' : ''}" onclick="setMcapFilter(0)">All MCAPs</button>
+                        <button class="col-popover-item ${activeMcap === 2000 ? 'selected' : ''}" onclick="setMcapFilter(2000)">&gt; $2,000</button>
+                        <button class="col-popover-item ${activeMcap === 5000 ? 'selected' : ''}" onclick="setMcapFilter(5000)">&gt; $5,000</button>
+                        <button class="col-popover-item ${activeMcap === 10000 ? 'selected' : ''}" onclick="setMcapFilter(10000)">&gt; $10,000</button>
+                        <button class="col-popover-item ${activeMcap === 25000 ? 'selected' : ''}" onclick="setMcapFilter(25000)">&gt; $25,000</button>
+                        <button class="col-popover-item ${activeMcap === 50000 ? 'selected' : ''}" onclick="setMcapFilter(50000)">&gt; $50,000</button>
+                        <div class="col-popover-divider"></div>
+                        <div class="col-popover-section-label">Quick Sort</div>
+                        <button class="col-popover-item" onclick="setSort('mcap')">▼ Highest MCAP</button>
+                        <button class="col-popover-item" onclick="setSort('mcap_asc')">▲ Lowest MCAP</button>
+                      </div>
+                    </div>
+                  </div>
+                </th>
+              ` : ''}
+              ${colConfig.vol ? `
+                <th class="th-col-header" style="position: relative;">
+                  <div class="col-header-flex">
+                    <span class="col-title-btn" onclick="toggleSort('vol')" title="Click to sort by volume (High / Low / Reset)">
+                      ${currentTf.toUpperCase()} VOL<span class="sort-indicator">${getSortIndicator('vol')}</span>
+                    </span>
+                    <button class="col-filter-btn ${activeVol !== '0' ? 'active' : ''}" onclick="toggleColPopover(this, event)" title="Filter Volume (${currentTf.toUpperCase()})">
+                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
+                      ${activeVol !== '0' ? `<span class="col-filter-dot"></span>` : ''}
+                    </button>
+                    <div class="col-popover" style="display: none;" onclick="event.stopPropagation()">
+                      <div class="col-popover-header">
+                        <span>Filter Volume (${currentTf.toUpperCase()})</span>
+                        <button class="col-popover-close" onclick="closeAllColFilters()">&times;</button>
+                      </div>
+                      <div class="col-popover-list">
+                        <button class="col-popover-item ${activeVol === '0' ? 'selected' : ''}" onclick="setVolumeFilter('0')">
+                          <span>All Volumes</span>
+                          ${activeVol === '0' ? '✓' : ''}
+                        </button>
+                        <button class="col-popover-item highlight-nonzero ${activeVol === 'nonzero' ? 'selected' : ''}" onclick="setVolumeFilter('nonzero')">
+                          <span>⚡ Hide $0 (Active Vol Only)</span>
+                          ${activeVol === 'nonzero' ? '✓' : ''}
+                        </button>
+                        <div class="col-popover-divider"></div>
+                        <div class="col-popover-section-label">Color Tiers</div>
+                        <button class="col-popover-item ${activeVol === 'green' ? 'selected' : ''}" onclick="setVolumeFilter('green')">
+                          <span>🟢 High Vol (&gt; $5K)</span>
+                          ${activeVol === 'green' ? '✓' : ''}
+                        </button>
+                        <button class="col-popover-item ${activeVol === 'yellow' ? 'selected' : ''}" onclick="setVolumeFilter('yellow')">
+                          <span>🟡 Mid Vol ($1K - $5K)</span>
+                          ${activeVol === 'yellow' ? '✓' : ''}
+                        </button>
+                        <button class="col-popover-item ${activeVol === 'yellow_plus' ? 'selected' : ''}" onclick="setVolumeFilter('yellow_plus')">
+                          <span>🟡 Mid+High (≥ $1K)</span>
+                          ${activeVol === 'yellow_plus' ? '✓' : ''}
+                        </button>
+                        <button class="col-popover-item ${activeVol === 'red' ? 'selected' : ''}" onclick="setVolumeFilter('red')">
+                          <span>🔴 Low Vol (&lt; $1K)</span>
+                          ${activeVol === 'red' ? '✓' : ''}
+                        </button>
+                        <div class="col-popover-divider"></div>
+                        <div class="col-popover-section-label">Minimum Cutoff</div>
+                        <button class="col-popover-item ${activeVol === '100' ? 'selected' : ''}" onclick="setVolumeFilter('100')">&gt; $100</button>
+                        <button class="col-popover-item ${activeVol === '500' ? 'selected' : ''}" onclick="setVolumeFilter('500')">&gt; $500</button>
+                        <button class="col-popover-item ${activeVol === '1000' ? 'selected' : ''}" onclick="setVolumeFilter('1000')">&gt; $1,000</button>
+                        <button class="col-popover-item ${activeVol === '5000' ? 'selected' : ''}" onclick="setVolumeFilter('5000')">&gt; $5,000</button>
+                        <button class="col-popover-item ${activeVol === '10000' ? 'selected' : ''}" onclick="setVolumeFilter('10000')">&gt; $10,000</button>
+                        <button class="col-popover-item ${activeVol === '25000' ? 'selected' : ''}" onclick="setVolumeFilter('25000')">&gt; $25,000</button>
+                        <div class="col-popover-divider"></div>
+                        <div class="col-popover-section-label">Quick Sort</div>
+                        <button class="col-popover-item" onclick="setSort('vol')">▼ Highest Volume First</button>
+                        <button class="col-popover-item" onclick="setSort('vol_asc')">▲ Lowest Volume First</button>
+                      </div>
+                    </div>
+                  </div>
+                </th>
+              ` : ''}
+              ${colConfig.gain ? `
+                <th class="th-col-header" style="position: relative;">
+                  <div class="col-header-flex">
+                    <span class="col-title-btn" onclick="toggleSort('gain')" title="Sort by Gain / Performance">
+                      SINCE START<span class="sort-indicator">${getSortIndicator('gain')}</span>
+                    </span>
+                    <button class="col-filter-btn ${activeGain !== 'all' ? 'active' : ''}" onclick="toggleColPopover(this, event)" title="Filter Performance">
+                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
+                      ${activeGain !== 'all' ? `<span class="col-filter-dot"></span>` : ''}
+                    </button>
+                    <div class="col-popover" style="display: none;" onclick="event.stopPropagation()">
+                      <div class="col-popover-header">
+                        <span>Filter Performance</span>
+                        <button class="col-popover-close" onclick="closeAllColFilters()">&times;</button>
+                      </div>
+                      <div class="col-popover-list">
+                        <button class="col-popover-item ${activeGain === 'all' ? 'selected' : ''}" onclick="setGainFilter('all')">All Tokens</button>
+                        <button class="col-popover-item ${activeGain === 'gainers' ? 'selected' : ''}" onclick="setGainFilter('gainers')">🚀 Gainers (&gt; 0%)</button>
+                        <button class="col-popover-item ${activeGain === 'losers' ? 'selected' : ''}" onclick="setGainFilter('losers')">📉 Losers (&lt; 0%)</button>
+                        <button class="col-popover-item ${activeGain === 'moon' ? 'selected' : ''}" onclick="setGainFilter('moon')">🔥 &gt; +25% Pump</button>
+                        <button class="col-popover-item ${activeGain === 'rocket' ? 'selected' : ''}" onclick="setGainFilter('rocket')">⚡ &gt; +100% Rocket</button>
+                        <div class="col-popover-divider"></div>
+                        <div class="col-popover-section-label">Quick Sort</div>
+                        <button class="col-popover-item" onclick="setSort('gain')">▼ Highest Gain First</button>
+                      </div>
+                    </div>
+                  </div>
+                </th>
+              ` : ''}
               ${colConfig.created ? `<th class="sortable-th" onclick="toggleSort('created')" title="Sort by Age / Created">Created${getSortIndicator('created')}</th>` : ''}
               ${colConfig.duration ? `<th class="sortable-th" onclick="toggleSort('duration')" title="Sort by Duration">Duration${getSortIndicator('duration')}</th>` : ''}
               ${colConfig.actions ? `<th>Trade / View</th>` : ''}

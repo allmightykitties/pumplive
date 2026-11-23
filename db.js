@@ -376,7 +376,15 @@ export function queryCoins({
     params.push(Number(min_mcap));
   }
 
-  if (min_vol !== null && !isNaN(min_vol) && Number(min_vol) > 0) {
+  if (min_vol === 'nonzero') {
+    const volCol = (timeframe === '1h') ? 'volume_1h_usd' :
+                   (timeframe === '6h') ? 'volume_6h_usd' :
+                   (timeframe === '12h') ? 'volume_12h_usd' :
+                   (timeframe === '2d') ? 'volume_2d_usd' :
+                   (timeframe === '5d') ? 'volume_5d_usd' :
+                   (timeframe === '7d' || timeframe === '1w') ? 'volume_7d_usd' : 'volume_24h_usd';
+    whereClauses.push(`${volCol} > 0`);
+  } else if (min_vol !== null && !isNaN(min_vol) && Number(min_vol) > 0) {
     const volCol = (timeframe === '1h') ? 'volume_1h_usd' :
                    (timeframe === '6h') ? 'volume_6h_usd' :
                    (timeframe === '12h') ? 'volume_12h_usd' :
@@ -426,6 +434,15 @@ export function queryCoins({
       else if (timeframe === '5d') orderStr = 'volume_5d_usd DESC';
       else if (timeframe === '7d' || timeframe === '1w') orderStr = 'volume_7d_usd DESC';
       else orderStr = 'volume_24h_usd DESC';
+      break;
+    case 'vol_asc':
+      if (timeframe === '1h') orderStr = 'volume_1h_usd ASC';
+      else if (timeframe === '6h') orderStr = 'volume_6h_usd ASC';
+      else if (timeframe === '12h') orderStr = 'volume_12h_usd ASC';
+      else if (timeframe === '2d') orderStr = 'volume_2d_usd ASC';
+      else if (timeframe === '5d') orderStr = 'volume_5d_usd ASC';
+      else if (timeframe === '7d' || timeframe === '1w') orderStr = 'volume_7d_usd ASC';
+      else orderStr = 'volume_24h_usd ASC';
       break;
     case 'vol_1h': orderStr = 'volume_1h_usd DESC'; break;
     case 'vol_6h': orderStr = 'volume_6h_usd DESC'; break;
