@@ -334,6 +334,8 @@ export function queryCoins({
   sort = 'newest',
   timeframe = '24h',
   search = '',
+  min_mcap = null,
+  min_vol = null,
   limit = 50,
   offset = 0
 } = {}) {
@@ -350,6 +352,22 @@ export function queryCoins({
     whereClauses.push('(name LIKE ? OR symbol LIKE ? OR mint LIKE ?)');
     const term = `%${search.trim()}%`;
     params.push(term, term, term);
+  }
+
+  if (min_mcap !== null && !isNaN(min_mcap) && Number(min_mcap) > 0) {
+    whereClauses.push('market_cap_usd >= ?');
+    params.push(Number(min_mcap));
+  }
+
+  if (min_vol !== null && !isNaN(min_vol) && Number(min_vol) > 0) {
+    const volCol = (timeframe === '1h') ? 'volume_1h_usd' :
+                   (timeframe === '6h') ? 'volume_6h_usd' :
+                   (timeframe === '12h') ? 'volume_12h_usd' :
+                   (timeframe === '2d') ? 'volume_2d_usd' :
+                   (timeframe === '5d') ? 'volume_5d_usd' :
+                   (timeframe === '7d' || timeframe === '1w') ? 'volume_7d_usd' : 'volume_24h_usd';
+    whereClauses.push(`${volCol} >= ?`);
+    params.push(Number(min_vol));
   }
 
   const whereStr = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';

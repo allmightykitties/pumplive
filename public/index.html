@@ -298,6 +298,132 @@
     }
     .refresh-btn:hover { background: #222d42; }
 
+    .filter-btn {
+      background: #151c2a;
+      border: 1px solid var(--card-border);
+      color: #fff;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      transition: all 0.15s;
+    }
+    .filter-btn:hover { background: #1f293d; border-color: #2e3d5b; }
+    .filter-btn.active { background: #1e293b; border-color: var(--accent-blue); color: #60a5fa; }
+    .active-filter-badge {
+      background: var(--accent-blue);
+      color: #fff;
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 10px;
+      font-weight: 700;
+    }
+
+    .filter-drawer {
+      background: #0d121c;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      animation: fadeIn 0.15s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .filter-section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .filter-section-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+    .mini-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--card-border);
+      color: var(--text-muted);
+      padding: 3px 8px;
+      border-radius: 5px;
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .mini-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+    }
+    .col-checkbox-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+    }
+    .col-check {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: #cbd5e1;
+      cursor: pointer;
+      user-select: none;
+    }
+    .col-check input[type="checkbox"] {
+      accent-color: var(--accent-blue);
+      cursor: pointer;
+      width: 14px;
+      height: 14px;
+    }
+    .metric-filter-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+    }
+    .filter-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .filter-field label {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .filter-field select {
+      background: #07090d;
+      border: 1px solid var(--card-border);
+      color: #fff;
+      padding: 6px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      outline: none;
+      cursor: pointer;
+    }
+    .filter-field select:focus {
+      border-color: var(--accent-blue);
+    }
+    .sortable-th {
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.15s, color 0.15s;
+    }
+    .sortable-th:hover {
+      background: #172030 !important;
+      color: #fff !important;
+    }
+
     /* Grid View */
     .grid {
       display: grid;
@@ -841,9 +967,117 @@
             <option value="duration">⌛ Longest Stream Duration</option>
           </select>
 
+          <button class="filter-btn" id="filterToggleBtn" onclick="toggleFilterDrawer()" title="Filter by metrics or toggle visible columns">
+            <span>⚙️ Columns & Filters</span>
+            <span class="active-filter-badge" id="activeFilterBadge" style="display:none">0</span>
+          </button>
+
           <button class="refresh-btn" onclick="fetchData()">
             <span id="refresh-spin">🔄</span> Refresh
           </button>
+        </div>
+      </div>
+
+      <!-- Expandable Filter & Columns Drawer -->
+      <div class="filter-drawer" id="filterDrawer" style="display:none;">
+        <!-- Show / Hide Columns -->
+        <div class="filter-section">
+          <div class="filter-section-header">
+            <span class="filter-section-title">Show / Hide Columns:</span>
+            <div style="display:flex; gap:6px;">
+              <button class="mini-btn" onclick="setAllColumns(true)">Select All</button>
+              <button class="mini-btn" onclick="resetDefaultColumns()">Reset Columns</button>
+            </div>
+          </div>
+          <div class="col-checkbox-group">
+            <label class="col-check"><input type="checkbox" id="col-status" onchange="toggleCol('status', this.checked)"> Status</label>
+            <label class="col-check"><input type="checkbox" id="col-stream" onchange="toggleCol('stream', this.checked)"> Stream</label>
+            <label class="col-check"><input type="checkbox" id="col-mcap" onchange="toggleCol('mcap', this.checked)"> Market Cap</label>
+            <label class="col-check"><input type="checkbox" id="col-vol" onchange="toggleCol('vol', this.checked)"> Volume</label>
+            <label class="col-check"><input type="checkbox" id="col-gain" onchange="toggleCol('gain', this.checked)"> Since Start</label>
+            <label class="col-check"><input type="checkbox" id="col-created" onchange="toggleCol('created', this.checked)"> Created</label>
+            <label class="col-check"><input type="checkbox" id="col-duration" onchange="toggleCol('duration', this.checked)"> Duration</label>
+            <label class="col-check"><input type="checkbox" id="col-actions" onchange="toggleCol('actions', this.checked)"> Trade / View</label>
+          </div>
+        </div>
+
+        <!-- Filter Tokens by Metrics -->
+        <div class="filter-section" style="border-top: 1px solid rgba(255, 255, 255, 0.06); padding-top: 10px;">
+          <div class="filter-section-header">
+            <span class="filter-section-title">Filter Tokens by Metrics:</span>
+            <button class="mini-btn" onclick="resetMetricFilters()">Reset Filters</button>
+          </div>
+          <div class="metric-filter-grid">
+            <div class="filter-field">
+              <label>Min Volume (<span id="filterVolLabel">24H</span>):</label>
+              <select id="filterMinVol" onchange="applyMetricFilters()">
+                <option value="0">All Volumes</option>
+                <option value="500">&gt; $500</option>
+                <option value="1000">&gt; $1,000</option>
+                <option value="5000">&gt; $5,000</option>
+                <option value="10000">&gt; $10,000</option>
+                <option value="50000">&gt; $50,000</option>
+              </select>
+            </div>
+
+            <div class="filter-field">
+              <label>Min Market Cap:</label>
+              <select id="filterMinMcap" onchange="applyMetricFilters()">
+                <option value="0">All MCAPs</option>
+                <option value="2000">&gt; $2,000</option>
+                <option value="5000">&gt; $5,000</option>
+                <option value="10000">&gt; $10,000</option>
+                <option value="25000">&gt; $25,000</option>
+                <option value="50000">&gt; $50,000</option>
+                <option value="100000">&gt; $100,000</option>
+              </select>
+            </div>
+
+            <div class="filter-field">
+              <label>Since Start Performance:</label>
+              <select id="filterGain" onchange="applyMetricFilters()">
+                <option value="all">All Tokens</option>
+                <option value="gainers">🚀 Gainers (&gt; 0%)</option>
+                <option value="losers">📉 Losers (&lt; 0%)</option>
+                <option value="moon">&gt; +25% Pump</option>
+                <option value="rocket">&gt; +100% Rocket</option>
+              </select>
+            </div>
+
+            <div class="filter-field">
+              <label>Min Viewers:</label>
+              <select id="filterMinViewers" onchange="applyMetricFilters()">
+                <option value="0">All</option>
+                <option value="2">&gt;= 2 Viewers</option>
+                <option value="5">&gt;= 5 Viewers</option>
+                <option value="10">&gt;= 10 Viewers</option>
+                <option value="25">&gt;= 25 Viewers</option>
+              </select>
+            </div>
+
+            <div class="filter-field">
+              <label>Stream Duration:</label>
+              <select id="filterDuration" onchange="applyMetricFilters()">
+                <option value="0">Any Duration</option>
+                <option value="120">&gt; 2 mins</option>
+                <option value="300">&gt; 5 mins</option>
+                <option value="900">&gt; 15 mins</option>
+                <option value="1800">&gt; 30 mins</option>
+                <option value="3600">&gt; 1 hour</option>
+              </select>
+            </div>
+
+            <div class="filter-field">
+              <label>Created / Age:</label>
+              <select id="filterAge" onchange="applyMetricFilters()">
+                <option value="0">Any Age</option>
+                <option value="3600">&lt; 1 hour old</option>
+                <option value="21600">&lt; 6 hours old</option>
+                <option value="86400">&lt; 24 hours old</option>
+                <option value="604800">&lt; 7 days old</option>
+              </select>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -895,6 +1129,26 @@
     let searchTimeout = null;
     let hlsInstance = null;
     let cachedCoins = [];
+
+    // Column visibility preferences
+    const defaultCols = {
+      status: true,
+      stream: true,
+      mcap: true,
+      vol: true,
+      gain: true,
+      created: true,
+      duration: true,
+      actions: true
+    };
+
+    let colConfig = { ...defaultCols };
+    try {
+      const savedCols = localStorage.getItem('pump_tracker_cols');
+      if (savedCols) {
+        colConfig = { ...defaultCols, ...JSON.parse(savedCols) };
+      }
+    } catch (e) {}
 
     function formatUsd(num) {
       if (!num || isNaN(num)) return '$0';
@@ -954,6 +1208,8 @@
       document.querySelectorAll('.tf-btn').forEach(b => {
         b.classList.toggle('active', b.dataset.tf === tf);
       });
+      const lbl = document.getElementById('filterVolLabel');
+      if (lbl) lbl.textContent = tf.toUpperCase();
       renderCurrentView();
     }
 
@@ -969,6 +1225,173 @@
     function onSearch() {
       clearTimeout(searchTimeout);
       searchTimeout = setTimeout(fetchData, 250);
+    }
+
+    function toggleFilterDrawer() {
+      const drawer = document.getElementById('filterDrawer');
+      const btn = document.getElementById('filterToggleBtn');
+      const isOpen = drawer.style.display !== 'none';
+      drawer.style.display = isOpen ? 'none' : 'flex';
+      btn.classList.toggle('active', !isOpen);
+    }
+
+    function toggleCol(colKey, checked) {
+      colConfig[colKey] = checked;
+      localStorage.setItem('pump_tracker_cols', JSON.stringify(colConfig));
+      updateFilterBadge();
+      renderCurrentView();
+    }
+
+    function setAllColumns(val) {
+      Object.keys(colConfig).forEach(k => {
+        colConfig[k] = val;
+        const chk = document.getElementById(`col-${k}`);
+        if (chk) chk.checked = val;
+      });
+      localStorage.setItem('pump_tracker_cols', JSON.stringify(colConfig));
+      updateFilterBadge();
+      renderCurrentView();
+    }
+
+    function resetDefaultColumns() {
+      colConfig = { ...defaultCols };
+      Object.keys(colConfig).forEach(k => {
+        const chk = document.getElementById(`col-${k}`);
+        if (chk) chk.checked = true;
+      });
+      localStorage.setItem('pump_tracker_cols', JSON.stringify(colConfig));
+      updateFilterBadge();
+      renderCurrentView();
+    }
+
+    function applyMetricFilters() {
+      updateFilterBadge();
+      renderCurrentView();
+    }
+
+    function resetMetricFilters() {
+      const elVol = document.getElementById('filterMinVol');
+      const elMcap = document.getElementById('filterMinMcap');
+      const elGain = document.getElementById('filterGain');
+      const elView = document.getElementById('filterMinViewers');
+      const elDur = document.getElementById('filterDuration');
+      const elAge = document.getElementById('filterAge');
+      if (elVol) elVol.value = '0';
+      if (elMcap) elMcap.value = '0';
+      if (elGain) elGain.value = 'all';
+      if (elView) elView.value = '0';
+      if (elDur) elDur.value = '0';
+      if (elAge) elAge.value = '0';
+      updateFilterBadge();
+      renderCurrentView();
+    }
+
+    function updateFilterBadge() {
+      const minVol = parseFloat(document.getElementById('filterMinVol')?.value || 0);
+      const minMcap = parseFloat(document.getElementById('filterMinMcap')?.value || 0);
+      const gainFilter = document.getElementById('filterGain')?.value || 'all';
+      const minViewers = parseInt(document.getElementById('filterMinViewers')?.value || 0, 10);
+      const minDuration = parseInt(document.getElementById('filterDuration')?.value || 0, 10);
+      const maxAgeSec = parseInt(document.getElementById('filterAge')?.value || 0, 10);
+
+      let count = 0;
+      if (minVol > 0) count++;
+      if (minMcap > 0) count++;
+      if (gainFilter !== 'all') count++;
+      if (minViewers > 0) count++;
+      if (minDuration > 0) count++;
+      if (maxAgeSec > 0) count++;
+
+      const hiddenCols = Object.values(colConfig).filter(v => !v).length;
+      if (hiddenCols > 0) count += 1;
+
+      const badge = document.getElementById('activeFilterBadge');
+      if (badge) {
+        if (count > 0) {
+          badge.textContent = count;
+          badge.style.display = 'inline-block';
+        } else {
+          badge.style.display = 'none';
+        }
+      }
+    }
+
+    function getFilteredCoins() {
+      const minVol = parseFloat(document.getElementById('filterMinVol')?.value || 0);
+      const minMcap = parseFloat(document.getElementById('filterMinMcap')?.value || 0);
+      const gainFilter = document.getElementById('filterGain')?.value || 'all';
+      const minViewers = parseInt(document.getElementById('filterMinViewers')?.value || 0, 10);
+      const minDuration = parseInt(document.getElementById('filterDuration')?.value || 0, 10);
+      const maxAgeSec = parseInt(document.getElementById('filterAge')?.value || 0, 10);
+
+      return cachedCoins.filter(c => {
+        const vol = getVolumeForTf(c, currentTf);
+        if (minVol > 0 && vol < minVol) return false;
+        if (minMcap > 0 && (c.market_cap_usd || 0) < minMcap) return false;
+
+        const gain = c.gain_since_start_pct || 0;
+        if (gainFilter === 'gainers' && gain <= 0) return false;
+        if (gainFilter === 'losers' && gain >= 0) return false;
+        if (gainFilter === 'moon' && gain < 25) return false;
+        if (gainFilter === 'rocket' && gain < 100) return false;
+
+        if (minViewers > 0 && (c.num_participants || 0) < minViewers) return false;
+
+        if (minDuration > 0) {
+          let durSec = 0;
+          if (c.is_currently_live === 1) {
+            durSec = Math.max(0, Math.floor((Date.now() - (c.first_seen_live_at || Date.now())) / 1000));
+          } else {
+            durSec = c.total_stream_duration_sec || 0;
+          }
+          if (durSec < minDuration) return false;
+        }
+
+        if (maxAgeSec > 0 && c.created_timestamp) {
+          const ageSec = Math.floor((Date.now() - c.created_timestamp) / 1000);
+          if (ageSec > maxAgeSec) return false;
+        }
+
+        return true;
+      });
+    }
+
+    function toggleSort(col) {
+      const select = document.getElementById('sortSelect');
+      let newSort = 'newest';
+
+      if (col === 'mcap') {
+        newSort = (select.value === 'mcap') ? 'mcap_asc' : 'mcap';
+      } else if (col === 'vol') {
+        newSort = (select.value === 'vol') ? 'newest' : 'vol';
+      } else if (col === 'gain') {
+        newSort = (select.value === 'gain') ? 'newest' : 'gain';
+      } else if (col === 'created') {
+        newSort = (select.value === 'newest') ? 'oldest' : 'newest';
+      } else if (col === 'duration') {
+        newSort = (select.value === 'duration') ? 'newest' : 'duration';
+      } else if (col === 'status') {
+        newSort = (select.value === 'recent_live') ? 'ended' : 'recent_live';
+      }
+
+      select.value = newSort;
+      fetchData();
+    }
+
+    function getSortIndicator(col) {
+      const current = document.getElementById('sortSelect')?.value;
+      if (col === 'mcap') {
+        if (current === 'mcap') return ' ▼';
+        if (current === 'mcap_asc') return ' ▲';
+      }
+      if (col === 'vol' && current === 'vol') return ' ▼';
+      if (col === 'gain' && current === 'gain') return ' ▼';
+      if (col === 'created') {
+        if (current === 'newest') return ' ▼';
+        if (current === 'oldest') return ' ▲';
+      }
+      if (col === 'duration' && current === 'duration') return ' ▼';
+      return '';
     }
 
     async function copyMint(mint, btn) {
@@ -1066,26 +1489,31 @@
 
     function renderCurrentView() {
       const container = document.getElementById('contentContainer');
-      if (!cachedCoins || cachedCoins.length === 0) {
+      const filtered = getFilteredCoins();
+
+      if (!filtered || filtered.length === 0) {
         container.innerHTML = `
           <div class="empty-state">
             <h3>No coins found</h3>
             <p>No coins match the current filter or search criteria.</p>
+            <button class="mini-btn" style="margin-top:12px; padding:6px 14px; font-size:12px;" onclick="resetMetricFilters()">Clear Filters</button>
           </div>
         `;
         return;
       }
 
       if (currentView === 'split') {
-        renderSplitView(container, cachedCoins);
+        renderSplitView(container, filtered);
       } else if (currentView === 'list') {
-        renderListView(container, cachedCoins);
+        renderListView(container, filtered);
       } else {
-        renderGridView(container, cachedCoins);
+        renderGridView(container, filtered);
       }
     }
 
     function renderGridView(container, coins) {
+      const anyMetricVisible = colConfig.mcap || colConfig.vol || colConfig.gain || colConfig.created;
+
       container.innerHTML = `
         <div class="grid" id="coinsGrid">
           ${coins.map(c => {
@@ -1109,13 +1537,15 @@
               <div class="coin-card">
                 <div class="card-stream-preview">
                   <img class="stream-thumb" src="${thumb}" alt="${c.name}" onerror="this.src='${avatar}'">
-                  <div class="stream-status-overlay">
-                    ${isLive 
-                      ? `<span class="badge badge-live"><div class="pulse-dot" style="background:#fff"></div> LIVE</span>
-                         <span class="badge badge-viewers">👥 ${c.num_participants || 0}</span>`
-                      : `<span class="badge badge-ended">⏹️ STREAM ENDED</span>`
-                    }
-                  </div>
+                  ${colConfig.status ? `
+                    <div class="stream-status-overlay">
+                      ${isLive 
+                        ? `<span class="badge badge-live"><div class="pulse-dot" style="background:#fff"></div> LIVE</span>
+                           <span class="badge badge-viewers">👥 ${c.num_participants || 0}</span>`
+                        : `<span class="badge badge-ended">⏹️ STREAM ENDED</span>`
+                      }
+                    </div>
+                  ` : ''}
                   ${isLive ? `
                     <div class="stream-play-hint" onclick="playStream('${c.playlist_url || ''}', '${escapeHtml(c.livestream_title || c.name)}', '${c.mint}')" title="Watch Stream">
                       ▶
@@ -1138,52 +1568,68 @@
                     </div>
                   </div>
 
-                  <div class="stream-title-box ${isLive ? '' : 'ended-stream'}">
-                    <strong>Stream:</strong> ${escapeHtml(c.livestream_title || 'Untitled Stream')}
-                  </div>
+                  ${colConfig.stream ? `
+                    <div class="stream-title-box ${isLive ? '' : 'ended-stream'}">
+                      <strong>Stream:</strong> ${escapeHtml(c.livestream_title || 'Untitled Stream')}
+                    </div>
+                  ` : ''}
 
-                  <div class="metrics-grid">
-                    <div class="metric-cell">
-                      <span class="metric-title">Market Cap</span>
-                      <span class="metric-val">${formatUsd(c.market_cap_usd)}</span>
+                  ${anyMetricVisible ? `
+                    <div class="metrics-grid">
+                      ${colConfig.mcap ? `
+                        <div class="metric-cell">
+                          <span class="metric-title">Market Cap</span>
+                          <span class="metric-val">${formatUsd(c.market_cap_usd)}</span>
+                        </div>
+                      ` : ''}
+                      ${colConfig.vol ? `
+                        <div class="metric-cell">
+                          <span class="metric-title">${currentTf.toUpperCase()} Volume</span>
+                          <span class="metric-val ${getVolColorClass(vol)}">${formatUsd(vol)}</span>
+                        </div>
+                      ` : ''}
+                      ${colConfig.gain ? `
+                        <div class="metric-cell">
+                          <span class="metric-title">Since Start</span>
+                          <span class="metric-val ${gainClass}">${gainSign}${gainPct}%</span>
+                        </div>
+                      ` : ''}
+                      ${colConfig.created ? `
+                        <div class="metric-cell">
+                          <span class="metric-title">Age / Created</span>
+                          <span class="metric-val" style="font-size:12.5px">${timeAgo(c.created_timestamp)}</span>
+                        </div>
+                      ` : ''}
                     </div>
-                    <div class="metric-cell">
-                      <span class="metric-title">${currentTf.toUpperCase()} Volume</span>
-                      <span class="metric-val ${getVolColorClass(vol)}">${formatUsd(vol)}</span>
-                    </div>
-                    <div class="metric-cell">
-                      <span class="metric-title">Since Start</span>
-                      <span class="metric-val ${gainClass}">${gainSign}${gainPct}%</span>
-                    </div>
-                    <div class="metric-cell">
-                      <span class="metric-title">Age / Created</span>
-                      <span class="metric-val" style="font-size:12.5px">${timeAgo(c.created_timestamp)}</span>
-                    </div>
-                  </div>
+                  ` : ''}
 
-                  <div class="stream-timeline">
-                    ⏱️ <span>${durationText}</span>
-                  </div>
-
-                  <div class="card-footer">
-                    <div class="links-group">
-                      <a href="https://pump.fun/coin/${c.mint}" target="_blank" class="action-link btn-pump" title="View on Pump.fun">
-                        <img src="/icons/pump.png" class="btn-icon" alt="Pump"> Pump.fun ↗
-                      </a>
-                      <a href="https://dexscreener.com/solana/${c.mint}" target="_blank" class="action-link btn-dex" title="View on DexScreener">
-                        <img src="/icons/dex.png" class="btn-icon" alt="Dex"> Dex ↗
-                      </a>
-                      <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="action-link btn-gmgn" title="Trade on GMGN">
-                        <img src="/icons/gmgn.png" class="btn-icon" alt="GMGN"> GMGN ↗
-                      </a>
+                  ${colConfig.duration ? `
+                    <div class="stream-timeline">
+                      ⏱️ <span>${durationText}</span>
                     </div>
+                  ` : ''}
 
-                    <div class="social-links">
-                      ${c.social_twitter ? `<a href="${c.social_twitter}" target="_blank" class="social-icon" title="Twitter">𝕏</a>` : ''}
-                      ${c.social_telegram ? `<a href="${c.social_telegram}" target="_blank" class="social-icon" title="Telegram">✈️</a>` : ''}
-                      ${c.social_website ? `<a href="${c.social_website}" target="_blank" class="social-icon" title="Website">🌐</a>` : ''}
+                  ${colConfig.actions ? `
+                    <div class="card-footer">
+                      <div class="links-group">
+                        <a href="https://pump.fun/coin/${c.mint}" target="_blank" class="action-link btn-pump" title="View on Pump.fun">
+                          <img src="/icons/pump.png" class="btn-icon" alt="Pump"> Pump.fun ↗
+                        </a>
+                        <a href="https://dexscreener.com/solana/${c.mint}" target="_blank" class="action-link btn-dex" title="View on DexScreener">
+                          <img src="/icons/dex.png" class="btn-icon" alt="Dex"> Dex ↗
+                        </a>
+                        <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="action-link btn-gmgn" title="Trade on GMGN">
+                          <img src="/icons/gmgn.png" class="btn-icon" alt="GMGN"> GMGN ↗
+                        </a>
+                      </div>
+
+                      <div class="social-links">
+                        ${c.social_twitter ? `<a href="${c.social_twitter}" target="_blank" class="social-icon" title="Twitter">𝕏</a>` : ''}
+                        ${c.social_telegram ? `<a href="${c.social_telegram}" target="_blank" class="social-icon" title="Telegram">✈️</a>` : ''}
+                        ${c.social_website ? `<a href="${c.social_website}" target="_blank" class="social-icon" title="Website">🌐</a>` : ''}
+                      </div>
                     </div>
-                  </div>
+                  ` : ''}
                 </div>
               </div>
             `;
@@ -1210,113 +1656,16 @@
 
       return `
         <tr>
-          <td>
-            ${isLive
-              ? `<span class="badge badge-live" style="font-size:10px; padding:3px 6px;">
-                   <div class="pulse-dot" style="background:#fff; width:5px; height:5px;"></div> LIVE (${c.num_participants || 0})
-                 </span>`
-              : `<span class="badge badge-ended" style="font-size:10px; padding:3px 6px;">⏹️ ENDED</span>`
-            }
-          </td>
-          <td>
-            <div class="table-token-cell">
-              <img class="table-avatar" src="${avatar}" alt="${c.symbol}" onerror="this.src='https://thumbnails.pump.fun/default.png'">
-              <div>
-                <div style="display:flex; align-items:center; gap:5px;">
-                  <span style="font-weight:700; color:#fff;">${escapeHtml(c.name)}</span>
-                  <span class="coin-ticker">$${escapeHtml(c.symbol)}</span>
-                </div>
-                <div class="mint-row" style="margin-top:2px;">
-                  <span>${c.mint.slice(0, 4)}...${c.mint.slice(-4)}</span>
-                  <button class="copy-mint-btn" onclick="copyMint('${c.mint}', this)" title="Copy Mint">📋</button>
-                </div>
-              </div>
-            </div>
-          </td>
-          <td>
-            <div class="table-stream-title" title="${escapeHtml(c.livestream_title || '')}">
-              ${escapeHtml(c.livestream_title || 'Untitled Stream')}
-            </div>
-          </td>
-          <td style="font-weight:700; color:#fff;">${formatUsd(c.market_cap_usd)}</td>
-          <td class="${getVolColorClass(vol)}" style="font-weight:700;">${formatUsd(vol)}</td>
-          <td class="${gainClass}" style="font-weight:700;">${gainSign}${gainPct}%</td>
-          <td style="color:var(--text-muted); font-size:11.5px;">${timeAgo(c.created_timestamp)}</td>
-          <td style="color:var(--text-muted); font-size:11.5px;">${durationText}</td>
-          <td>
-            <div style="display:flex; align-items:center; gap:4px;">
-              ${isLive ? `
-                <button onclick="playStream('${c.playlist_url || ''}', '${escapeHtml(c.livestream_title || c.name)}', '${c.mint}')" class="action-link" style="background:#ef4444; color:#fff; border:none; cursor:pointer;" title="Watch Stream">
-                  ▶
-                </button>
-              ` : ''}
-              <a href="https://pump.fun/coin/${c.mint}" target="_blank" class="action-link btn-pump btn-icon-only" title="Pump.fun">
-                <img src="/icons/pump.png" class="table-btn-icon" alt="Pump">
-              </a>
-              <a href="https://dexscreener.com/solana/${c.mint}" target="_blank" class="action-link btn-dex btn-icon-only" title="DexScreener">
-                <img src="/icons/dex.png" class="table-btn-icon" alt="Dex">
-              </a>
-              <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="action-link btn-gmgn btn-icon-only" title="GMGN.ai">
-                <img src="/icons/gmgn.png" class="table-btn-icon" alt="GMGN">
-              </a>
-            </div>
-          </td>
-        </tr>
-      `;
-    }
-
-    function getTableHtml(coins) {
-      if (!coins || coins.length === 0) {
-        return `<div style="padding: 24px; text-align: center; color: var(--text-muted); font-size: 13px;">No coins in this list</div>`;
-      }
-      return `
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Status</th>
-              <th>Token</th>
-              <th>Stream</th>
-              <th>Market Cap</th>
-              <th>${currentTf.toUpperCase()} Vol</th>
-              <th>Since Start</th>
-              <th>Created</th>
-              <th>Duration</th>
-              <th>Trade / View</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${coins.map(c => renderTableRow(c)).join('')}
-          </tbody>
-        </table>
-      `;
-    }
-
-    function renderTableRow(c) {
-      const isLive = c.is_currently_live === 1;
-      const gainPct = c.gain_since_start_pct || 0;
-      const gainClass = gainPct > 0 ? 'gain-positive' : (gainPct < 0 ? 'gain-negative' : 'gain-neutral');
-      const gainSign = gainPct > 0 ? '+' : '';
-      const avatar = c.image_uri || 'https://thumbnails.pump.fun/default.png';
-      const vol = getVolumeForTf(c, currentTf);
-
-      let durationText = '';
-      if (isLive) {
-        const liveSecSoFar = Math.max(0, Math.floor((Date.now() - (c.first_seen_live_at || Date.now())) / 1000));
-        durationText = `${formatDuration(liveSecSoFar)} (ongoing)`;
-      } else {
-        durationText = `${formatDuration(c.total_stream_duration_sec)} (ended ${timeAgo(c.stream_ended_at)})`;
-      }
-
-      return `
-        <tr>
-          <td>
-            ${isLive
-              ? `<span class="badge badge-live" style="font-size:10px; padding:3px 6px;">
-                   <div class="pulse-dot" style="background:#fff; width:5px; height:5px;"></div> LIVE (${c.num_participants || 0})
-                 </span>`
-              : `<span class="badge badge-ended" style="font-size:10px; padding:3px 6px;">⏹️ ENDED</span>`
-            }
-          </td>
+          ${colConfig.status ? `
+            <td>
+              ${isLive
+                ? `<span class="badge badge-live" style="font-size:10px; padding:3px 6px;">
+                     <div class="pulse-dot" style="background:#fff; width:5px; height:5px;"></div> LIVE (${c.num_participants || 0})
+                   </span>`
+                : `<span class="badge badge-ended" style="font-size:10px; padding:3px 6px;">⏹️ ENDED</span>`
+              }
+            </td>
+          ` : ''}
           <td>
             <div class="table-token-cell">
               <img class="table-avatar" src="${avatar}" alt="${c.symbol}" onerror="this.src='https://thumbnails.pump.fun/default.png'">
@@ -1332,34 +1681,38 @@
               </div>
             </div>
           </td>
-          <td>
-            <div class="table-stream-title" title="${escapeHtml(c.livestream_title || '')}">
-              ${escapeHtml(c.livestream_title || 'Untitled Stream')}
-            </div>
-          </td>
-          <td style="font-weight:700; color:#fff;">${formatUsd(c.market_cap_usd)}</td>
-          <td class="${getVolColorClass(vol)}" style="font-weight:700;">${formatUsd(vol)}</td>
-          <td class="${gainClass}" style="font-weight:700;">${gainSign}${gainPct}%</td>
-          <td style="color:var(--text-muted); font-size:11.5px;">${timeAgo(c.created_timestamp)}</td>
-          <td style="color:var(--text-muted); font-size:11.5px;">${durationText}</td>
-          <td>
-            <div style="display:flex; align-items:center; gap:4px;">
-              ${isLive ? `
-                <button onclick="playStream('${c.playlist_url || ''}', '${escapeHtml(c.livestream_title || c.name)}', '${c.mint}')" class="action-link" style="background:#ef4444; color:#fff; border:none; cursor:pointer;" title="Watch Stream">
-                  ▶
-                </button>
-              ` : ''}
-              <a href="https://pump.fun/coin/${c.mint}" target="_blank" class="action-link btn-pump btn-icon-only" title="Pump.fun">
-                <img src="/icons/pump.png" class="table-btn-icon" alt="Pump">
-              </a>
-              <a href="https://dexscreener.com/solana/${c.mint}" target="_blank" class="action-link btn-dex btn-icon-only" title="DexScreener">
-                <img src="/icons/dex.png" class="table-btn-icon" alt="Dex">
-              </a>
-              <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="action-link btn-gmgn btn-icon-only" title="GMGN.ai">
-                <img src="/icons/gmgn.png" class="table-btn-icon" alt="GMGN">
-              </a>
-            </div>
-          </td>
+          ${colConfig.stream ? `
+            <td>
+              <div class="table-stream-title" title="${escapeHtml(c.livestream_title || '')}">
+                ${escapeHtml(c.livestream_title || 'Untitled Stream')}
+              </div>
+            </td>
+          ` : ''}
+          ${colConfig.mcap ? `<td style="font-weight:700; color:#fff;">${formatUsd(c.market_cap_usd)}</td>` : ''}
+          ${colConfig.vol ? `<td class="${getVolColorClass(vol)}" style="font-weight:700;">${formatUsd(vol)}</td>` : ''}
+          ${colConfig.gain ? `<td class="${gainClass}" style="font-weight:700;">${gainSign}${gainPct}%</td>` : ''}
+          ${colConfig.created ? `<td style="color:var(--text-muted); font-size:11.5px;">${timeAgo(c.created_timestamp)}</td>` : ''}
+          ${colConfig.duration ? `<td style="color:var(--text-muted); font-size:11.5px;">${durationText}</td>` : ''}
+          ${colConfig.actions ? `
+            <td>
+              <div style="display:flex; align-items:center; gap:4px;">
+                ${isLive ? `
+                  <button onclick="playStream('${c.playlist_url || ''}', '${escapeHtml(c.livestream_title || c.name)}', '${c.mint}')" class="action-link" style="background:#ef4444; color:#fff; border:none; cursor:pointer;" title="Watch Stream">
+                    ▶
+                  </button>
+                ` : ''}
+                <a href="https://pump.fun/coin/${c.mint}" target="_blank" class="action-link btn-pump btn-icon-only" title="Pump.fun">
+                  <img src="/icons/pump.png" class="table-btn-icon" alt="Pump">
+                </a>
+                <a href="https://dexscreener.com/solana/${c.mint}" target="_blank" class="action-link btn-dex btn-icon-only" title="DexScreener">
+                  <img src="/icons/dex.png" class="table-btn-icon" alt="Dex">
+                </a>
+                <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="action-link btn-gmgn btn-icon-only" title="GMGN.ai">
+                  <img src="/icons/gmgn.png" class="table-btn-icon" alt="GMGN">
+                </a>
+              </div>
+            </td>
+          ` : ''}
         </tr>
       `;
     }
@@ -1372,15 +1725,15 @@
         <table class="data-table">
           <thead>
             <tr>
-              <th>Status</th>
+              ${colConfig.status ? `<th class="sortable-th" onclick="toggleSort('status')" title="Sort by Status">Status</th>` : ''}
               <th>Token</th>
-              <th>Stream</th>
-              <th>Market Cap</th>
-              <th>${currentTf.toUpperCase()} Vol</th>
-              <th>Since Start</th>
-              <th>Created</th>
-              <th>Duration</th>
-              <th>Trade / View</th>
+              ${colConfig.stream ? `<th>Stream</th>` : ''}
+              ${colConfig.mcap ? `<th class="sortable-th" onclick="toggleSort('mcap')" title="Sort by Market Cap">Market Cap${getSortIndicator('mcap')}</th>` : ''}
+              ${colConfig.vol ? `<th class="sortable-th" onclick="toggleSort('vol')" title="Sort by Volume">${currentTf.toUpperCase()} Vol${getSortIndicator('vol')}</th>` : ''}
+              ${colConfig.gain ? `<th class="sortable-th" onclick="toggleSort('gain')" title="Sort by Performance">Since Start${getSortIndicator('gain')}</th>` : ''}
+              ${colConfig.created ? `<th class="sortable-th" onclick="toggleSort('created')" title="Sort by Age / Created">Created${getSortIndicator('created')}</th>` : ''}
+              ${colConfig.duration ? `<th class="sortable-th" onclick="toggleSort('duration')" title="Sort by Duration">Duration${getSortIndicator('duration')}</th>` : ''}
+              ${colConfig.actions ? `<th>Trade / View</th>` : ''}
             </tr>
           </thead>
           <tbody>
@@ -1455,6 +1808,13 @@
     document.getElementById('btnViewGrid').classList.toggle('active', currentView === 'grid');
     document.getElementById('btnViewList').classList.toggle('active', currentView === 'list');
     document.getElementById('btnViewSplit').classList.toggle('active', currentView === 'split');
+
+    // Initialize column checkboxes
+    Object.keys(colConfig).forEach(k => {
+      const el = document.getElementById(`col-${k}`);
+      if (el) el.checked = !!colConfig[k];
+    });
+    updateFilterBadge();
 
     // Auto-refresh every 12 seconds
     fetchData();

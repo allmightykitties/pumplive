@@ -82,4 +82,14 @@ assert.strictEqual(endedQuery.rows.length, 1);
 assert.strictEqual(endedQuery.rows[0].symbol, 'BETA');
 console.log('✓ Test 4 Passed: Ended streams detection and listing verified');
 
+// 5. Test min_mcap and min_vol filtering
+const mcapFiltered = queryCoins({ min_mcap: 20000 });
+assert.strictEqual(mcapFiltered.rows.length, 1, 'Only BETA should have mcap >= 20000');
+assert.strictEqual(mcapFiltered.rows[0].symbol, 'BETA');
+
+const volFiltered = queryCoins({ min_vol: 20000, timeframe: '24h' });
+assert.strictEqual(volFiltered.rows.length, 1, 'Only BETA should have 24h vol >= 20000');
+assert.strictEqual(volFiltered.rows[0].symbol, 'BETA');
+console.log('✓ Test 5 Passed: min_mcap and min_vol query filters verified');
+
 console.log('🎉 ALL EXTENDED TESTS PASSED!');

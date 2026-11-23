@@ -62,10 +62,12 @@ const server = createServer((req, res) => {
     const sort = parsedUrl.searchParams.get('sort') || 'newest';
     const timeframe = parsedUrl.searchParams.get('timeframe') || '24h';
     const search = parsedUrl.searchParams.get('search') || '';
+    const min_mcap = parsedUrl.searchParams.get('min_mcap') ? parseFloat(parsedUrl.searchParams.get('min_mcap')) : null;
+    const min_vol = parsedUrl.searchParams.get('min_vol') ? parseFloat(parsedUrl.searchParams.get('min_vol')) : null;
     const limit = parseInt(parsedUrl.searchParams.get('limit') || '50', 10);
     const offset = parseInt(parsedUrl.searchParams.get('offset') || '0', 10);
 
-    const result = queryCoins({ status, sort, timeframe, search, limit, offset });
+    const result = queryCoins({ status, sort, timeframe, search, min_mcap, min_vol, limit, offset });
     return sendJson(res, 200, result);
   }
 
