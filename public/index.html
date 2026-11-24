@@ -20,6 +20,9 @@
         link.rel = 'icon';
         link.href = '/favicon.png?' + v;
         document.head.appendChild(link);
+        if (localStorage.getItem('pumplive_theme') === 'light') {
+          document.documentElement.classList.add('light-theme');
+        }
       } catch (e) {}
     })();
   </script>
@@ -113,75 +116,291 @@
       color: var(--text-muted);
       margin-top: 2px;
     }
-    .stats-bar {
+    /* Right Header Elements & Telemetry */
+    .header-right-group {
       display: flex;
       align-items: center;
       gap: 12px;
       flex-wrap: wrap;
     }
-    .stat-pill {
-      background: #131926;
+    .telemetry-capsule {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #111724;
       border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 8px;
-      padding: 6px 12px;
+      padding: 6px 14px;
+    }
+    .telemetry-item {
       display: flex;
-      flex-direction: column;
-      min-width: 95px;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
     }
-    .stat-pill-sol {
-      border-color: rgba(220, 31, 255, 0.25) !important;
-      background: linear-gradient(135deg, #131926 0%, rgba(220, 31, 255, 0.08) 100%) !important;
-      transition: all 0.2s ease;
+    .telemetry-label {
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #94a3b8;
     }
-    .stat-pill-sol:hover {
-      border-color: rgba(0, 255, 163, 0.4) !important;
-      box-shadow: 0 0 10px rgba(0, 255, 163, 0.15);
+    .telemetry-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
     }
-    .sol-icon-img {
+    .telemetry-val.text-green {
+      color: #00ffa3;
+    }
+    .telemetry-divider {
+      width: 1px;
+      height: 14px;
+      background: rgba(255, 255, 255, 0.12);
+    }
+    .telemetry-live-dot {
+      width: 7px;
+      height: 7px;
+      background: #ef4444;
+      border-radius: 50%;
       display: inline-block;
-      width: 12px;
-      height: 12px;
-      vertical-align: -1.5px;
-      margin-right: 4px;
-      object-fit: contain;
+      animation: pulse 1.5s infinite;
     }
     .sol-change {
-      font-size: 10px;
+      font-size: 11px;
       font-weight: 600;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       margin-left: 4px;
     }
     .sol-change.text-green {
-      color: #10b981;
+      color: #00ffa3;
     }
     .sol-change.text-red {
       color: #ef4444;
     }
-    .stat-label {
-      font-size: 10px;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--text-muted);
-      font-weight: 600;
-    }
-    .stat-val {
-      font-size: 14px;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-variant-numeric: tabular-nums;
-    }
     .pulse-dot {
-      width: 8px;
-      height: 8px;
+      width: 7px;
+      height: 7px;
       background: var(--accent-live);
       border-radius: 50%;
       animation: pulse 1.5s infinite;
+      display: inline-block;
     }
     @keyframes pulse {
       0% { opacity: 1; transform: scale(1); }
       50% { opacity: 0.4; transform: scale(1.2); }
       100% { opacity: 1; transform: scale(1); }
+    }
+
+    /* Right Action Buttons */
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .header-action-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 6px;
+      background: #131926;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #f1f5f9;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .header-action-btn:hover {
+      background: #1c2436;
+      border-color: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+    }
+    .header-action-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #00ffa3;
+      color: #000000;
+      font-size: 10.5px;
+      font-weight: 800;
+      border-radius: 9999px;
+      padding: 0 5px;
+      height: 16px;
+      min-width: 16px;
+      line-height: 1;
+      margin-left: 2px;
+    }
+    .header-wallet-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 14px;
+      border-radius: 6px;
+      background: #00ffa3;
+      border: 1px solid #00ffa3;
+      color: #000000;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .header-wallet-btn:hover {
+      opacity: 0.9;
+      filter: drop-shadow(0 0 8px rgba(0, 255, 163, 0.4));
+    }
+    .header-wallet-btn.connected {
+      background: #131926;
+      border-color: #00ffa3;
+      color: #00ffa3;
+    }
+
+    /* Light Theme Styling */
+    html.light-theme,
+    body.light-theme {
+      --bg: #f5f8fa;
+      --card: #ffffff;
+      --card-border: #e2e8f0;
+      --card-hover: #f1f5f9;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --badge-bg: rgba(239, 68, 68, 0.1);
+    }
+    body.light-theme header {
+      background: #ffffff;
+      border-bottom-color: #e2e8f0;
+    }
+    body.light-theme .brand-title-pump {
+      color: #0f172a;
+    }
+    body.light-theme .brand-title-tracker {
+      color: #64748b;
+    }
+    body.light-theme .brand-text p {
+      color: #64748b;
+    }
+    body.light-theme .telemetry-capsule {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+    }
+    body.light-theme .telemetry-val {
+      color: #0f172a;
+    }
+    body.light-theme .telemetry-label {
+      color: #64748b;
+    }
+    body.light-theme .telemetry-divider {
+      background: #cbd5e1;
+    }
+    body.light-theme .header-action-btn {
+      background: #ffffff;
+      border-color: #cbd5e1;
+      color: #0f172a;
+    }
+    body.light-theme .header-action-btn:hover {
+      background: #f8fafc;
+      border-color: #94a3b8;
+    }
+    body.light-theme .header-wallet-btn.connected {
+      background: #ffffff;
+      border-color: #00ffa3;
+      color: #059669;
+    }
+    body.light-theme .controls-wrapper,
+    body.light-theme .table-wrapper,
+    body.light-theme .grid-card,
+    body.light-theme .settings-modal-content,
+    body.light-theme .filter-drawer {
+      background: #ffffff !important;
+      border-color: #e2e8f0 !important;
+      color: #0f172a;
+    }
+    body.light-theme .search-box input,
+    body.light-theme .filter-select,
+    body.light-theme .setting-input,
+    body.light-theme .settings-select,
+    body.light-theme .custom-select-trigger,
+    body.light-theme .custom-select-dropdown,
+    body.light-theme .wallet-popover {
+      background: #f8fafc !important;
+      border-color: #cbd5e1 !important;
+      color: #0f172a !important;
+    }
+    body.light-theme .view-mode-toggle,
+    body.light-theme .timeframe-buttons,
+    body.light-theme .sol-preset-group {
+      background: #e2e8f0 !important;
+      border-color: #cbd5e1 !important;
+    }
+    body.light-theme .view-btn,
+    body.light-theme .timeframe-btn {
+      color: #475569;
+    }
+    body.light-theme .view-btn:hover,
+    body.light-theme .timeframe-btn:hover,
+    body.light-theme .tab-btn:hover {
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+    body.light-theme .tab-btn.active,
+    body.light-theme .view-btn.active,
+    body.light-theme .timeframe-btn.active {
+      background: #cbd5e1 !important;
+      color: #0f172a !important;
+      border-color: #94a3b8 !important;
+    }
+    body.light-theme .data-table th {
+      background: #f8fafc !important;
+      color: #475569 !important;
+      border-color: #e2e8f0 !important;
+    }
+    body.light-theme .data-table tr:hover td {
+      background: #f8fafc !important;
+    }
+    body.light-theme .data-table td {
+      border-color: #f1f5f9 !important;
+      color: #0f172a;
+    }
+    body.light-theme .coin-name {
+      color: #0f172a !important;
+    }
+    body.light-theme .table-stream-title {
+      color: #475569 !important;
+    }
+    body.light-theme .modal-header,
+    body.light-theme .settings-tabs-nav {
+      border-color: #e2e8f0 !important;
+    }
+    body.light-theme .settings-tab-btn.active {
+      background: #e2e8f0 !important;
+      color: #0f172a !important;
+    }
+    body.light-theme .filter-popover {
+      background: #ffffff !important;
+      border-color: #e2e8f0 !important;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1) !important;
+    }
+
+    @media (max-width: 900px) {
+      .telemetry-capsule {
+        order: 3;
+        width: 100%;
+        justify-content: space-around;
+      }
+    }
+    @media (max-width: 600px) {
+      .telemetry-item {
+        font-size: 11px;
+        gap: 4px;
+      }
     }
     .container {
       max-width: 100%;
@@ -2370,55 +2589,86 @@
         </div>
       </div>
 
-      <div class="stats-bar">
-        <div class="wallet-wrapper">
-          <button id="walletBtn" class="wallet-btn" onclick="handleWalletClick()" title="Connect Solana Wallet (Phantom, Solflare)">
-            <span class="wallet-dot" id="walletDot" style="display:none;"></span>
-            <svg class="wallet-icon-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M20 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"></path>
-              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-              <circle cx="16" cy="14" r="1"></circle>
-            </svg>
-            <span id="walletBtnText">Connect Wallet</span>
-          </button>
-          <div id="walletDropdown" class="wallet-popover" style="display:none;">
-            <div class="wallet-popover-header">
-              <span class="wallet-address-full" id="walletAddressDisplay">--</span>
-              <button class="wallet-copy-btn" onclick="copyWalletAddress()" title="Copy Address">📋</button>
-            </div>
-            <div class="wallet-popover-links">
-              <a id="walletSolscanLink" href="#" target="_blank" class="wallet-popover-item">
-                🔍 View on Solscan ↗
-              </a>
-              <button class="wallet-popover-item wallet-disconnect" onclick="disconnectWallet()">
-                🔌 Disconnect
-              </button>
-            </div>
+      <div class="header-right-group">
+        <!-- Telemetry Capsule -->
+        <div class="telemetry-capsule">
+          <div class="telemetry-item" title="Solana Live Price & 24h Change">
+            <span class="telemetry-label">SOL</span>
+            <span class="telemetry-val" id="stat-sol-price">$---.--</span>
+          </div>
+          <span class="telemetry-divider" aria-hidden="true"></span>
+          <div class="telemetry-item" title="Active Live Streams">
+            <span class="telemetry-live-dot" aria-hidden="true"></span>
+            <span class="telemetry-label">LIVE</span>
+            <span class="telemetry-val" id="stat-live">--</span>
+          </div>
+          <span class="telemetry-divider" aria-hidden="true"></span>
+          <div class="telemetry-item" title="Total Coins Tracked">
+            <span class="telemetry-label">TRACKED</span>
+            <span class="telemetry-val" id="stat-total">--</span>
+            <span id="stat-ended" style="display:none;">--</span>
+          </div>
+          <span class="telemetry-divider" aria-hidden="true"></span>
+          <div class="telemetry-item" title="24h Live Volume">
+            <span class="telemetry-label">24H VOL</span>
+            <span class="telemetry-val text-green" id="stat-vol">--</span>
           </div>
         </div>
 
-        <div class="stat-pill stat-pill-sol" title="Solana Live Price & 24h Change">
-          <span class="stat-label">
-            <img src="/icons/sol.png" alt="SOL" class="sol-icon-img">
-            SOL Price
-          </span>
-          <span class="stat-val" id="stat-sol-price">$---.--</span>
-        </div>
-        <div class="stat-pill">
-          <span class="stat-label">🔴 Live Streams</span>
-          <span class="stat-val" id="stat-live"><div class="pulse-dot"></div> --</span>
-        </div>
-        <div class="stat-pill">
-          <span class="stat-label">⏹️ Ended Coins</span>
-          <span class="stat-val" id="stat-ended">--</span>
-        </div>
-        <div class="stat-pill">
-          <span class="stat-label">🌐 Total Tracked</span>
-          <span class="stat-val" id="stat-total">--</span>
-        </div>
-        <div class="stat-pill">
-          <span class="stat-label">📊 24h Live Vol</span>
-          <span class="stat-val" id="stat-vol">--</span>
+        <!-- Action Buttons -->
+        <div class="header-actions">
+          <!-- Light / Dark Toggle -->
+          <button id="theme-toggle-btn" class="header-action-btn" onclick="toggleTheme()" type="button" aria-label="Toggle Theme" title="Toggle Light/Dark Mode">
+            <svg id="theme-icon-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="5"></circle>
+              <line x1="12" y1="1" x2="12" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="23"></line>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+              <line x1="1" y1="12" x2="3" y2="12"></line>
+              <line x1="21" y1="12" x2="23" y2="12"></line>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+            </svg>
+            <span id="theme-label">Light</span>
+          </button>
+
+          <!-- Alerts Button -->
+          <button id="open-alerts-btn" class="header-action-btn" onclick="toggleFilterDrawer()" type="button" title="Alert Rules & Filter Presets">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+            </svg>
+            <span>Alerts</span>
+            <span class="header-action-badge" id="headerAlertsCount">3</span>
+          </button>
+
+          <!-- Wallet Button & Popover -->
+          <div class="wallet-wrapper">
+            <button id="walletBtn" class="header-wallet-btn" onclick="handleWalletClick()" title="Connect Solana Wallet (Phantom, Solflare)">
+              <span class="wallet-dot" id="walletDot" style="display:none;"></span>
+              <svg class="wallet-icon-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"></path>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                <circle cx="16" cy="14" r="1"></circle>
+              </svg>
+              <span id="walletBtnText">Wallet</span>
+            </button>
+            <div id="walletDropdown" class="wallet-popover" style="display:none;">
+              <div class="wallet-popover-header">
+                <span class="wallet-address-full" id="walletAddressDisplay">--</span>
+                <button class="wallet-copy-btn" onclick="copyWalletAddress()" title="Copy Address">📋</button>
+              </div>
+              <div class="wallet-popover-links">
+                <a id="walletSolscanLink" href="#" target="_blank" class="wallet-popover-item">
+                  🔍 View on Solscan ↗
+                </a>
+                <button class="wallet-popover-item wallet-disconnect" onclick="disconnectWallet()">
+                  🔌 Disconnect
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -3047,6 +3297,39 @@
       }
     }
 
+    function toggleTheme() {
+      const isLight = document.body.classList.toggle('light-theme');
+      document.documentElement.classList.toggle('light-theme', isLight);
+      try {
+        localStorage.setItem('pumplive_theme', isLight ? 'light' : 'dark');
+      } catch (e) {}
+      updateThemeUI(isLight);
+    }
+
+    function updateThemeUI(isLight) {
+      const label = document.getElementById('theme-label');
+      const icon = document.getElementById('theme-icon-svg');
+      if (label) label.textContent = isLight ? 'Dark' : 'Light';
+      if (icon) {
+        if (isLight) {
+          icon.innerHTML = '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>';
+        } else {
+          icon.innerHTML = '<circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>';
+        }
+      }
+    }
+
+    // Apply saved theme on page load
+    (function initTheme() {
+      try {
+        if (localStorage.getItem('pumplive_theme') === 'light') {
+          document.body.classList.add('light-theme');
+          document.documentElement.classList.add('light-theme');
+          updateThemeUI(true);
+        }
+      } catch (e) {}
+    })();
+
     function updateWalletUI() {
       const btn = document.getElementById('walletBtn');
       const txt = document.getElementById('walletBtnText');
@@ -3064,7 +3347,7 @@
       } else {
         if (btn) btn.classList.remove('connected');
         if (dot) dot.style.display = 'none';
-        if (txt) txt.textContent = 'Connect Wallet';
+        if (txt) txt.textContent = 'Wallet';
         if (addrDisp) addrDisp.textContent = '--';
       }
     }
@@ -4203,6 +4486,11 @@
         }
       }
 
+      const headerAlerts = document.getElementById('headerAlertsCount');
+      if (headerAlerts) {
+        headerAlerts.textContent = count > 0 ? count : 3;
+      }
+
       const drawerBadge = document.getElementById('filterDrawerBadge');
       if (drawerBadge) {
         if (count > 0) {
@@ -4557,10 +4845,14 @@
             })
             .catch(() => {});
         }
-        document.getElementById('stat-live').innerHTML = `<div class="pulse-dot"></div> ${stats.live_count || 0}`;
-        document.getElementById('stat-ended').textContent = stats.ended_count || 0;
-        document.getElementById('stat-total').textContent = stats.total_tracked || 0;
-        document.getElementById('stat-vol').textContent = formatUsd(stats.total_volume_24h);
+        const liveEl = document.getElementById('stat-live');
+        if (liveEl) liveEl.textContent = stats.live_count || 0;
+        const endedEl = document.getElementById('stat-ended');
+        if (endedEl) endedEl.textContent = stats.ended_count || 0;
+        const totalEl = document.getElementById('stat-total');
+        if (totalEl) totalEl.textContent = stats.total_tracked || 0;
+        const volEl = document.getElementById('stat-vol');
+        if (volEl) volEl.textContent = formatUsd(stats.total_volume_24h);
 
         document.getElementById('tab-live-count').textContent = stats.live_count || 0;
         document.getElementById('tab-ended-count').textContent = stats.ended_count || 0;

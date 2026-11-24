@@ -226,4 +226,15 @@ const durAscSort = queryCoins({ sort: 'duration_asc' });
 assert(Array.isArray(durAscSort.rows), 'duration_asc query must return array');
 console.log('✓ Test 14 Passed: Created and duration column filter popovers & sort verified');
 
+// 15. Test Rearranged Header Telemetry Capsule & Light/Dark Theme System
+assert(indexHtml.includes('class="telemetry-capsule"'), 'index.html must include telemetry-capsule');
+assert(indexHtml.includes('id="theme-toggle-btn"'), 'index.html must include theme-toggle-btn');
+assert(indexHtml.includes('id="open-alerts-btn"'), 'index.html must include open-alerts-btn');
+assert(indexHtml.includes('id="headerAlertsCount"'), 'index.html must include headerAlertsCount');
+assert(indexHtml.includes('function toggleTheme'), 'index.html must define toggleTheme');
+assert(indexHtml.includes('function updateThemeUI'), 'index.html must define updateThemeUI');
+assert(indexHtml.includes('html.light-theme') && indexHtml.includes('body.light-theme'), 'index.html must define light-theme styles');
+assert(indexHtml.includes('/icons/logo.png'), 'Brand identity logo must remain preserved');
+console.log('✓ Test 15 Passed: Rearranged telemetry capsule, action buttons & Dark/Light mode verified');
+
 console.log('🎉 ALL EXTENDED TESTS PASSED!');
