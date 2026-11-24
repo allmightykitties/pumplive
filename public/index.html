@@ -1327,13 +1327,171 @@
       color: #00FFA3;
     }
 
+    /* Launch Timing Strategy Analyzer & Calculator */
+    .analytics-calc-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+    }
+    .analytics-calc-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1.35fr;
+      gap: 18px;
+    }
+    @media (max-width: 1024px) {
+      .analytics-calc-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .analytics-calc-form-box {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .analytics-calc-control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .analytics-calc-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .analytics-calc-select {
+      background: #0f141f;
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .analytics-calc-select:focus {
+      border-color: #00ffa3;
+    }
+    .analytics-calc-submit-btn {
+      background: linear-gradient(135deg, #00ffa3 0%, #00b87a 100%);
+      color: #000;
+      font-weight: 800;
+      font-size: 13px;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .analytics-calc-submit-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 14px rgba(0, 255, 163, 0.35);
+    }
+    .analytics-calc-result-box {
+      background: linear-gradient(145deg, rgba(0, 255, 163, 0.06) 0%, rgba(56, 189, 248, 0.03) 100%);
+      border: 1px solid rgba(0, 255, 163, 0.25);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .analytics-grade-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      font-family: ui-monospace, monospace;
+    }
+    .grade-a-plus { background: rgba(0, 255, 163, 0.2); color: #00ffa3; border: 1px solid rgba(0, 255, 163, 0.4); }
+    .grade-a { background: rgba(16, 185, 129, 0.2); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.4); }
+    .grade-b { background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4); }
+    .grade-c { background: rgba(245, 158, 11, 0.2); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.4); }
+    .grade-d { background: rgba(239, 68, 68, 0.2); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.4); }
+
+    .analytics-heatmap-matrix {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 6px;
+    }
+    @media (max-width: 640px) {
+      .analytics-heatmap-matrix {
+        grid-template-columns: repeat(6, 1fr);
+      }
+    }
+    .analytics-matrix-hour {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 2px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      cursor: pointer;
+      transition: all 0.15s;
+      text-align: center;
+    }
+    .analytics-matrix-hour:hover {
+      transform: translateY(-2px);
+      border-color: rgba(0, 255, 163, 0.4);
+      background: rgba(0, 255, 163, 0.05);
+    }
+    .analytics-matrix-hour.active {
+      border-color: #00ffa3 !important;
+      background: rgba(0, 255, 163, 0.12) !important;
+      box-shadow: 0 0 10px rgba(0, 255, 163, 0.2);
+    }
+    .analytics-matrix-hour.recommended {
+      outline: 2px solid #38bdf8;
+    }
+    .analytics-matrix-hour-lbl {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+    .analytics-matrix-score {
+      font-size: 11px;
+      font-weight: 800;
+      font-family: ui-monospace, monospace;
+      margin-top: 2px;
+    }
+    .analytics-hour-inspector {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12px;
+    }
+
     /* Light Theme Analytics Overrides */
     body.light-theme .analytics-header-bar,
     body.light-theme .analytics-kpi-card,
     body.light-theme .analytics-chart-card,
     body.light-theme .analytics-table-card,
     body.light-theme .analytics-interactive-card,
-    body.light-theme .analytics-timing-card {
+    body.light-theme .analytics-timing-card,
+    body.light-theme .analytics-calc-card {
       background: #ffffff !important;
       border-color: #e2e8f0 !important;
       box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04) !important;
@@ -1396,6 +1554,24 @@
     }
     body.light-theme .analytics-lb-row:hover {
       background: #f8fafc !important;
+    }
+    body.light-theme .analytics-calc-form-box,
+    body.light-theme .analytics-hour-inspector {
+      background: #f8fafc !important;
+      border-color: #e2e8f0 !important;
+    }
+    body.light-theme .analytics-calc-select {
+      background: #ffffff !important;
+      border-color: #cbd5e1 !important;
+      color: #0f172a !important;
+    }
+    body.light-theme .analytics-calc-result-box {
+      background: linear-gradient(145deg, rgba(0, 255, 163, 0.08) 0%, rgba(56, 189, 248, 0.04) 100%) !important;
+      border-color: rgba(0, 255, 163, 0.4) !important;
+    }
+    body.light-theme .analytics-matrix-hour {
+      background: #f8fafc !important;
+      border-color: #e2e8f0 !important;
     }
 
     @media (max-width: 1024px) {
@@ -7375,6 +7551,7 @@
         renderInteractiveTimelineChart(lastAnalyticsData);
         const peakListEl = document.getElementById('peakHoursRankingList');
         if (peakListEl) peakListEl.innerHTML = renderPeakHoursHtml(lastAnalyticsData.peak_hours_ranking, tz);
+        updateLaunchCalcUI();
       }
     }
 
@@ -7444,6 +7621,308 @@
       if (!sessions || sessions.length < 2) return 80;
       const top2 = (sessions[0]?.volume_pct || 0) + (sessions[1]?.volume_pct || 0);
       return Math.round(top2);
+    }
+
+    // Launch Timing Strategy Analyzer & Calculator State & Methods
+    let launchCalcStrategy = 'balanced'; // 'balanced' | 'volume' | 'graduation' | 'low_competition'
+    let launchCalcBudget = 'standard';   // 'micro' | 'standard' | 'whale'
+    let launchCalcGoal = 'migration';    // 'bonding' | 'migration' | 'moonshot'
+    let launchCalcSelectedHour = null;   // manually inspected hour
+
+    function calculateOptimalLaunch(data, strategy, budget, goal) {
+      if (!data || !data.launch_calculator) return null;
+      const calc = data.launch_calculator;
+      const matrix = calc.hourly_matrix || [];
+
+      let recommendedHour = calc.best_overall.hour;
+      let strategyName = 'Balanced Golden Window';
+      let reasoning = 'Optimal convergence of deep buyer liquidity, low front-page dilution, and solid Raydium graduation probability.';
+
+      if (strategy === 'volume' || (budget === 'whale' && goal === 'moonshot')) {
+        recommendedHour = calc.best_volume.hour;
+        strategyName = 'Maximum Whale Volume';
+        reasoning = 'Highest aggregated 24H volume window. Prime period for large capital inflows, buy bot pressure, and high-volume trading.';
+      } else if (strategy === 'graduation' || goal === 'migration') {
+        recommendedHour = calc.best_graduation.hour;
+        strategyName = 'Highest Raydium Graduation Rate';
+        reasoning = 'Historically yields the highest percentage of coins bonding and graduating directly to Raydium DEX liquidity pools.';
+      } else if (strategy === 'low_competition' || budget === 'micro') {
+        recommendedHour = calc.best_low_competition.hour;
+        strategyName = 'Low Dilution / Front-Page Exposure';
+        reasoning = 'Highest volume per launched coin. Minimal competing tokens flood the feed, granting your stream maximum organic visibility.';
+      }
+
+      const hourData = matrix.find(m => m.hour === recommendedHour) || calc.best_overall;
+
+      // Calculate countdown to next occurrence of recommendedHour
+      const now = new Date();
+      const currentUtcHour = now.getUTCHours();
+      const currentUtcMin = now.getUTCMinutes();
+      let diffHours = recommendedHour - currentUtcHour;
+      let diffMins = 0 - currentUtcMin;
+      if (diffMins < 0) {
+        diffMins += 60;
+        diffHours -= 1;
+      }
+      if (diffHours < 0) {
+        diffHours += 24;
+      }
+      const countdownStr = (diffHours === 0 && diffMins <= 5) ? 'ACTIVE RIGHT NOW!' : `in ${diffHours}h ${diffMins}m`;
+
+      let tacticalTip = '';
+      if (budget === 'micro') {
+        tacticalTip = '💡 Micro Budget: Start your livestream 15 minutes before this hour to lock front-page status before trading surges.';
+      } else if (budget === 'whale') {
+        tacticalTip = '💡 Whale Budget: Deploy high-velocity volume bundles within the first 3 minutes of stream start to trigger pump.fun trending bots.';
+      } else {
+        tacticalTip = '💡 Standard DeGen: Engage chat viewers with clip highlights in the first 5 minutes to hold retention and attract organic buyers.';
+      }
+
+      return {
+        strategyName,
+        reasoning,
+        hourData,
+        countdownStr,
+        recommendedHour,
+        tacticalTip
+      };
+    }
+
+    function setLaunchCalcStrategy(strat) {
+      launchCalcStrategy = strat;
+      document.querySelectorAll('.analytics-calc-strategy-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.calcStrat === strat);
+      });
+      updateLaunchCalcUI();
+    }
+
+    function setLaunchCalcBudget(b) {
+      launchCalcBudget = b;
+      updateLaunchCalcUI();
+    }
+
+    function setLaunchCalcGoal(g) {
+      launchCalcGoal = g;
+      updateLaunchCalcUI();
+    }
+
+    function runLaunchCalculator() {
+      updateLaunchCalcUI();
+    }
+
+    function selectMatrixHour(h) {
+      launchCalcSelectedHour = h;
+      updateMatrixInspectorUI();
+      document.querySelectorAll('.analytics-matrix-hour').forEach(el => {
+        el.classList.toggle('active', parseInt(el.dataset.hour, 10) === h);
+      });
+    }
+
+    function updateLaunchCalcUI() {
+      if (!lastAnalyticsData || !lastAnalyticsData.launch_calculator) return;
+      const res = calculateOptimalLaunch(lastAnalyticsData, launchCalcStrategy, launchCalcBudget, launchCalcGoal);
+      if (!res) return;
+
+      const resultBox = document.getElementById('launchCalcResultBox');
+      if (resultBox) {
+        const utcHourStr = formatTimelineHourLabel(res.hourData.hour, 'utc');
+        const localHourStr = formatTimelineHourLabel(res.hourData.hour, 'local');
+        const gradeClass = `grade-${res.hourData.grade.toLowerCase().replace('+', '-plus')}`;
+
+        resultBox.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px;">
+            <div>
+              <div style="font-size:11px; font-weight:700; color:#38bdf8; text-transform:uppercase; letter-spacing:0.5px;">Recommended Target Window</div>
+              <div style="font-size:18px; font-weight:800; color:var(--text); margin-top:2px; display:flex; align-items:center; gap:8px;">
+                <span>${utcHourStr}</span>
+                <span style="font-size:13px; color:var(--text-muted); font-weight:normal;">(${localHourStr} Local)</span>
+              </div>
+            </div>
+            <div style="text-align:right;">
+              <span class="analytics-grade-pill ${gradeClass}">${res.hourData.grade} (${res.hourData.score}/100)</span>
+              <div style="font-size:11px; color:#00ffa3; font-weight:700; margin-top:4px;">⏱️ ${res.countdownStr}</div>
+            </div>
+          </div>
+
+          <div style="font-size:12px; color:var(--text-muted); line-height:1.4;">
+            <strong>${escapeHtml(res.strategyName)}:</strong> ${escapeHtml(res.reasoning)}
+          </div>
+
+          <!-- 4 Stat Badges -->
+          <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:8px; margin-top:4px;">
+            <div style="background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); border-radius:6px; padding:6px 8px; text-align:center;">
+              <div style="font-size:10px; color:var(--text-muted);">Exp. Volume</div>
+              <div style="font-size:12.5px; font-weight:800; color:#00ffa3; font-family:ui-monospace, monospace;">${formatUsd(res.hourData.volume)}</div>
+            </div>
+            <div style="background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); border-radius:6px; padding:6px 8px; text-align:center;">
+              <div style="font-size:10px; color:var(--text-muted);">Competing Coins</div>
+              <div style="font-size:12.5px; font-weight:800; color:#38bdf8; font-family:ui-monospace, monospace;">${res.hourData.launches} launches</div>
+            </div>
+            <div style="background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); border-radius:6px; padding:6px 8px; text-align:center;">
+              <div style="font-size:10px; color:var(--text-muted);">Vol / Token</div>
+              <div style="font-size:12.5px; font-weight:800; color:#f59e0b; font-family:ui-monospace, monospace;">${formatUsd(res.hourData.vol_per_coin)}</div>
+            </div>
+            <div style="background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); border-radius:6px; padding:6px 8px; text-align:center;">
+              <div style="font-size:10px; color:var(--text-muted);">Graduation %</div>
+              <div style="font-size:12.5px; font-weight:800; color:#a855f7; font-family:ui-monospace, monospace;">${res.hourData.migration_rate}%</div>
+            </div>
+          </div>
+
+          <div style="font-size:11.5px; color:#00ffa3; background:rgba(0,255,163,0.08); border:1px solid rgba(0,255,163,0.2); border-radius:6px; padding:8px 10px; line-height:1.4;">
+            ${escapeHtml(res.tacticalTip)}
+          </div>
+        `;
+      }
+
+      const matrixContainer = document.getElementById('launchHeatmapMatrix');
+      if (matrixContainer) {
+        matrixContainer.innerHTML = renderHeatmapMatrixHtml(lastAnalyticsData.launch_calculator.hourly_matrix, res.recommendedHour, launchCalcSelectedHour, analyticsTimelineTz);
+      }
+
+      updateMatrixInspectorUI(res.recommendedHour);
+    }
+
+    function renderHeatmapMatrixHtml(matrix, recommendedHour, selectedHour, tz) {
+      if (!matrix) return '';
+      const activeInspectorHour = (selectedHour !== null) ? selectedHour : recommendedHour;
+      return matrix.map(item => {
+        const isRec = item.hour === recommendedHour;
+        const isAct = item.hour === activeInspectorHour;
+        const gradeClass = `grade-${item.grade.toLowerCase().replace('+', '-plus')}`;
+        const hourLabel = formatTimelineHourLabel(item.hour, tz).replace(':00', '').replace(' UTC', '');
+
+        return `
+          <div class="analytics-matrix-hour ${isAct ? 'active' : ''} ${isRec ? 'recommended' : ''}" data-hour="${item.hour}" onclick="selectMatrixHour(${item.hour})" title="Hour ${item.hour_label} - Grade ${item.grade} (${item.score}/100)">
+            <div class="analytics-matrix-hour-lbl">${hourLabel}</div>
+            <span class="analytics-grade-pill ${gradeClass}" style="padding:1px 4px; font-size:9.5px; margin-top:2px;">${item.grade}</span>
+            <div class="analytics-matrix-score" style="color:var(--text-muted);">${item.score}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateMatrixInspectorUI(fallbackHour) {
+      if (!lastAnalyticsData || !lastAnalyticsData.launch_calculator) return;
+      const matrix = lastAnalyticsData.launch_calculator.hourly_matrix || [];
+      const targetHour = (launchCalcSelectedHour !== null) ? launchCalcSelectedHour : (fallbackHour !== undefined ? fallbackHour : 21);
+      const hourData = matrix.find(m => m.hour === targetHour) || matrix[0];
+      const inspectorEl = document.getElementById('launchHourInspector');
+      if (inspectorEl && hourData) {
+        const utcStr = formatTimelineHourLabel(hourData.hour, 'utc');
+        const localStr = formatTimelineHourLabel(hourData.hour, 'local');
+        const gradeClass = `grade-${hourData.grade.toLowerCase().replace('+', '-plus')}`;
+        const topTokenHtml = hourData.top_token ? `<strong style="color:#00ffa3;">$${escapeHtml(hourData.top_token.symbol)}</strong> (${formatUsd(hourData.top_token.volume)})` : 'None';
+
+        inspectorEl.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div style="font-weight:700; color:var(--text); font-size:13px;">
+              <span>Hour ${utcStr}</span> &bull; <span style="color:var(--text-muted); font-size:11.5px;">${localStr} Local</span>
+            </div>
+            <span class="analytics-grade-pill ${gradeClass}">${hourData.grade} (${hourData.score}/100)</span>
+          </div>
+
+          <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:8px; font-size:11.5px;">
+            <div><span style="color:var(--text-muted);">Launches:</span> <strong>${hourData.launches}</strong></div>
+            <div><span style="color:var(--text-muted);">Volume:</span> <strong style="color:#00ffa3;">${formatUsd(hourData.volume)}</strong></div>
+            <div><span style="color:var(--text-muted);">Vol/Coin:</span> <strong style="color:#f59e0b;">${formatUsd(hourData.vol_per_coin)}</strong></div>
+            <div><span style="color:var(--text-muted);">Graduation:</span> <strong style="color:#38bdf8;">${hourData.migration_rate}% (${hourData.migrated})</strong></div>
+          </div>
+
+          <div style="font-size:11.5px; color:var(--text-muted);">
+            Avg MCAP: <strong>${formatUsd(hourData.avg_mcap)}</strong> &bull; Top Performer: ${topTokenHtml}
+          </div>
+        `;
+      }
+    }
+
+    function renderLaunchCalculatorHtml(data) {
+      if (!data || !data.launch_calculator) return '';
+      return `
+        <div class="analytics-calc-card" id="launchCalculatorCard">
+          <div class="analytics-interactive-head">
+            <div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span style="font-size:18px;">🚀</span>
+                <h3 style="font-size:16px; font-weight:800; color:var(--text); margin:0;">
+                  Launch Timing Strategy Analyzer & Calculator
+                </h3>
+                <span style="font-size:10.5px; font-weight:700; background:rgba(56,189,248,0.12); color:#38bdf8; border:1px solid rgba(56,189,248,0.3); padding:2px 7px; border-radius:9999px;">
+                  PRO ALGO
+                </span>
+              </div>
+              <p style="font-size:12px; color:var(--text-muted); margin:4px 0 0 0;">
+                Calculates the mathematically optimal hour of the day to launch your coin based on liquidity depth, competition, and graduation history
+              </p>
+            </div>
+
+            <!-- Strategy Filter Pills -->
+            <div class="analytics-btn-pill-group" title="Select optimization strategy preset">
+              <button class="analytics-pill-btn analytics-calc-strategy-btn ${launchCalcStrategy === 'balanced' ? 'active' : ''}" data-calc-strat="balanced" onclick="setLaunchCalcStrategy('balanced')">
+                ⚖️ Balanced
+              </button>
+              <button class="analytics-pill-btn analytics-calc-strategy-btn ${launchCalcStrategy === 'volume' ? 'active' : ''}" data-calc-strat="volume" onclick="setLaunchCalcStrategy('volume')">
+                🐳 Max Volume
+              </button>
+              <button class="analytics-pill-btn analytics-calc-strategy-btn ${launchCalcStrategy === 'graduation' ? 'active' : ''}" data-calc-strat="graduation" onclick="setLaunchCalcStrategy('graduation')">
+                ⚡ Graduation
+              </button>
+              <button class="analytics-pill-btn analytics-calc-strategy-btn ${launchCalcStrategy === 'low_competition' ? 'active' : ''}" data-calc-strat="low_competition" onclick="setLaunchCalcStrategy('low_competition')">
+                👀 Low Dilution
+              </button>
+            </div>
+          </div>
+
+          <div class="analytics-calc-grid">
+            <!-- Left Column: Parameters & Calculated Output -->
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              <div class="analytics-calc-form-box">
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+                  <div class="analytics-calc-control-group">
+                    <label class="analytics-calc-label">Dev Launch Budget</label>
+                    <select id="launchCalcBudgetSelect" class="analytics-calc-select" onchange="setLaunchCalcBudget(this.value)">
+                      <option value="micro" ${launchCalcBudget === 'micro' ? 'selected' : ''}>Micro / Stealth (&lt; 1 SOL)</option>
+                      <option value="standard" ${launchCalcBudget === 'standard' ? 'selected' : ''}>Standard (1 - 5 SOL)</option>
+                      <option value="whale" ${launchCalcBudget === 'whale' ? 'selected' : ''}>Whale / Trench (&gt; 5 SOL)</option>
+                    </select>
+                  </div>
+                  <div class="analytics-calc-control-group">
+                    <label class="analytics-calc-label">Target Launch Goal</label>
+                    <select id="launchCalcGoalSelect" class="analytics-calc-select" onchange="setLaunchCalcGoal(this.value)">
+                      <option value="bonding" ${launchCalcGoal === 'bonding' ? 'selected' : ''}>Bonding Curve (&lt; $20K)</option>
+                      <option value="migration" ${launchCalcGoal === 'migration' ? 'selected' : ''}>Raydium Migration ($69K+)</option>
+                      <option value="moonshot" ${launchCalcGoal === 'moonshot' ? 'selected' : ''}>Moonshot ATH (&gt; $100K)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <button class="analytics-calc-submit-btn" onclick="runLaunchCalculator()">
+                  <span>⚡</span> Calculate Optimal Launch Window
+                </button>
+              </div>
+
+              <div id="launchCalcResultBox" class="analytics-calc-result-box">
+                <!-- Populated by updateLaunchCalcUI() -->
+              </div>
+            </div>
+
+            <!-- Right Column: 24-Hour Matrix & Inspector -->
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span style="font-size:12px; font-weight:700; color:var(--text);">24-Hour Launch Quality Heatmap</span>
+                <span style="font-size:11px; color:var(--text-muted);">Click any hour to inspect metrics</span>
+              </div>
+
+              <div class="analytics-heatmap-matrix" id="launchHeatmapMatrix">
+                <!-- 24 hourly tiles -->
+              </div>
+
+              <div id="launchHourInspector" class="analytics-hour-inspector">
+                <!-- Populated by updateMatrixInspectorUI() -->
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
     }
 
     async function loadAnalyticsData() {
@@ -7687,6 +8166,9 @@
             </div>
           </div>
 
+          <!-- Launch Timing Strategy Analyzer & Calculator -->
+          ${renderLaunchCalculatorHtml(data)}
+
           <!-- Charts Row 1: Hourly Launches & Migration Status -->
           <div class="analytics-charts-grid">
             <div class="analytics-chart-card">
@@ -7791,6 +8273,7 @@
 
       // Render Chart.js Canvas Charts
       renderAnalyticsCharts(data);
+      updateLaunchCalcUI();
     }
 
     function renderAnalyticsCharts(data) {

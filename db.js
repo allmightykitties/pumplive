@@ -573,6 +573,7 @@ export function getAnalytics(timeframe = 'all') {
   const hourlyLaunches = Array(24).fill(0);
   const hourlyVolume = Array(24).fill(0);
   const hourlyMcapSum = Array(24).fill(0);
+  const hourlyMigrated = Array(24).fill(0);
   const hourlyTopTokens = Array(24).fill(null);
 
   const mcapTiers = {
@@ -616,6 +617,9 @@ export function getAnalytics(timeframe = 'all') {
         hourlyLaunches[h]++;
         hourlyVolume[h] += vol;
         hourlyMcapSum[h] += (c.market_cap_usd || 0);
+        if (isMigrated) {
+          hourlyMigrated[h]++;
+        }
         if (!hourlyTopTokens[h] || vol > (hourlyTopTokens[h].volume || 0)) {
           hourlyTopTokens[h] = {
             symbol: c.symbol || 'UNKNOWN',
@@ -707,6 +711,72 @@ export function getAnalytics(timeframe = 'all') {
   const sortedByGain = [...coins].sort((a, b) => (b.gain_pct || 0) - (a.gain_pct || 0)).slice(0, 10);
   const topMigrated = [...coins].filter(c => c.is_migrated === 1 || (c.market_cap_usd || 0) >= 69000).sort((a, b) => (b.volume_24h_usd || 0) - (a.volume_24h_usd || 0)).slice(0, 10);
 
+  const maxVol = Math.max(...hourlyVolume, 1);
+  const maxVolPerCoin = Math.max(...hourlyVolPerCoin, 1);
+
+  const hourlyLaunchScores = Array.from({ length: 24 }, (_, h) => {
+    const launches = hourlyLaunches[h];
+    const volume = Math.round(hourlyVolume[h] * 100) / 100;
+    const vol_per_coin = launches > 0 ? Math.round(volume / launches) : 0;
+    const migrated = hourlyMigrated[h];
+    const migration_rate = launches > 0 ? Number(((migrated / launches) * 100).toFixed(1)) : 0;
+    const avg_mcap = launches > 0 ? Math.round(hourlyMcapSum[h] / launches) : 0;
+
+    // Multi-factor Launch Quality Scoring (0 to 100):
+    // 1. Volume liquidity depth (0 - 35 pts)
+    const volScore = (volume / maxVol) * 35;
+    // 2. Low competition / Volume-per-token ratio (0 - 30 pts)
+    const vpcScore = (vol_per_coin / maxVolPerCoin) * 30;
+    // 3. Historical migration / Raydium graduation rate (0 - 20 pts)
+    const migScore = Math.min(20, (migration_rate / 35) * 20);
+    // 4. Sample confidence & market presence (0 - 15 pts)
+    const confScore = launches >= 8 ? 15 : (launches >= 4 ? 10 : (launches >= 1 ? 5 : 0));
+
+    const score = Math.min(100, Math.round(volScore + vpcScore + migScore + confScore));
+    const grade = score >= 80 ? 'A+' : (score >= 65 ? 'A' : (score >= 50 ? 'B' : (score >= 35 ? 'C' : 'D')));
+
+    return {
+      hour: h,
+      hour_label: `${String(h).padStart(2, '0')}:00 UTC`,
+      score,
+      grade,
+      launches,
+      volume,
+      vol_per_coin,
+      migrated,
+      migration_rate,
+      avg_mcap,
+      top_token: hourlyTopTokens[h] || null
+    };
+  });
+
+  const sortedByScore = [...hourlyLaunchScores].sort((a, b) => b.score - a.score || b.volume - a.volume);
+  const bestOverall = sortedByScore[0] || hourlyLaunchScores[0];
+
+  const sortedByHourlyVol = [...hourlyLaunchScores].sort((a, b) => b.volume - a.volume);
+  const bestVolume = sortedByHourlyVol[0] || hourlyLaunchScores[0];
+
+  const candidateGrad = hourlyLaunchScores.filter(s => s.launches >= 2);
+  const sortedByGrad = (candidateGrad.length > 0 ? candidateGrad : hourlyLaunchScores).sort((a, b) => b.migration_rate - a.migration_rate || b.volume - a.volume);
+  const bestGraduation = sortedByGrad[0] || hourlyLaunchScores[0];
+
+  const candidateVpc = hourlyLaunchScores.filter(s => s.launches >= 2);
+  const sortedByVpc = (candidateVpc.length > 0 ? candidateVpc : hourlyLaunchScores).sort((a, b) => b.vol_per_coin - a.vol_per_coin || b.volume - a.volume);
+  const bestLowComp = sortedByVpc[0] || hourlyLaunchScores[0];
+
+  const candidateWorst = hourlyLaunchScores.filter(s => s.launches > 0);
+  const sortedWorst = (candidateWorst.length > 0 ? candidateWorst : hourlyLaunchScores).sort((a, b) => a.score - b.score || a.volume - b.volume);
+  const worstWindow = sortedWorst[0] || hourlyLaunchScores[0];
+
+  const launchCalculator = {
+    best_overall: bestOverall,
+    best_volume: bestVolume,
+    best_graduation: bestGraduation,
+    best_low_competition: bestLowComp,
+    worst_window: worstWindow,
+    hourly_matrix: hourlyLaunchScores
+  };
+
   return {
     timeframe,
     summary: {
@@ -723,6 +793,7 @@ export function getAnalytics(timeframe = 'all') {
       peak_volume_usd: Math.round(peakVolAmount * 100) / 100,
       avg_duration_sec: durationCoinsCount > 0 ? Math.round(totalDurationSec / durationCoinsCount) : 0
     },
+    launch_calculator: launchCalculator,
     hourly_launches: hourlyLaunches,
     hourly_volume: hourlyVolume.map(v => Math.round(v * 100) / 100),
     hourly_avg_mcap: hourlyAvgMcap,

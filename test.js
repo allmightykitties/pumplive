@@ -330,4 +330,39 @@ assert(dubaiTime.includes('4:00') || dubaiTime.includes('04:00'), 'Dubai time sh
 assert(utcTime.includes('12:00'), 'UTC time should format to 12:00');
 console.log('✓ Test 20 Passed: Timezone selection in Settings modal and multi-timezone formatting verified');
 
+// 21. Test Launch Timing Strategy Analyzer & Calculator (Backend & UI)
+const launchCalc = analyticsAll.launch_calculator;
+assert(launchCalc, 'getAnalytics must return launch_calculator');
+assert(launchCalc.best_overall && typeof launchCalc.best_overall.score === 'number', 'launch_calculator must have best_overall with numeric score');
+assert(launchCalc.best_overall.grade && typeof launchCalc.best_overall.hour === 'number', 'best_overall must have grade and hour');
+assert(launchCalc.best_volume && typeof launchCalc.best_volume.volume === 'number', 'launch_calculator must have best_volume with volume');
+assert(launchCalc.best_graduation && typeof launchCalc.best_graduation.migration_rate === 'number', 'launch_calculator must have best_graduation with migration_rate');
+assert(launchCalc.best_low_competition && typeof launchCalc.best_low_competition.vol_per_coin === 'number', 'launch_calculator must have best_low_competition with vol_per_coin');
+assert(Array.isArray(launchCalc.hourly_matrix) && launchCalc.hourly_matrix.length === 24, 'hourly_matrix must contain 24 hours');
+
+// Verify hourly scoring ranges (0 to 100) and grade validity
+for (const h of launchCalc.hourly_matrix) {
+  assert(h.score >= 0 && h.score <= 100, `Score for hour ${h.hour} must be between 0 and 100, got ${h.score}`);
+  assert(['A+', 'A', 'B', 'C', 'D'].includes(h.grade), `Grade for hour ${h.hour} must be valid grade, got ${h.grade}`);
+  assert(typeof h.launches === 'number' && typeof h.volume === 'number', 'Hour matrix must have numeric launches and volume');
+}
+
+// Re-read indexHtml to include latest edits
+const updatedIndexHtml = fs.readFileSync('public/index.html', 'utf8');
+assert(updatedIndexHtml.includes('id="launchCalculatorCard"'), 'index.html must include id="launchCalculatorCard"');
+assert(updatedIndexHtml.includes('id="launchCalcBudgetSelect"'), 'index.html must include id="launchCalcBudgetSelect"');
+assert(updatedIndexHtml.includes('id="launchCalcGoalSelect"'), 'index.html must include id="launchCalcGoalSelect"');
+assert(updatedIndexHtml.includes('id="launchCalcResultBox"'), 'index.html must include id="launchCalcResultBox"');
+assert(updatedIndexHtml.includes('id="launchHeatmapMatrix"'), 'index.html must include id="launchHeatmapMatrix"');
+assert(updatedIndexHtml.includes('id="launchHourInspector"'), 'index.html must include id="launchHourInspector"');
+assert(updatedIndexHtml.includes('function calculateOptimalLaunch'), 'index.html must define calculateOptimalLaunch');
+assert(updatedIndexHtml.includes('function setLaunchCalcStrategy'), 'index.html must define setLaunchCalcStrategy');
+assert(updatedIndexHtml.includes('function runLaunchCalculator'), 'index.html must define runLaunchCalculator');
+assert(updatedIndexHtml.includes('function selectMatrixHour'), 'index.html must define selectMatrixHour');
+assert(updatedIndexHtml.includes('function updateLaunchCalcUI'), 'index.html must define updateLaunchCalcUI');
+assert(updatedIndexHtml.includes('.analytics-calc-card'), 'index.html must define .analytics-calc-card styles');
+assert(updatedIndexHtml.includes('.analytics-heatmap-matrix'), 'index.html must define .analytics-heatmap-matrix styles');
+assert(updatedIndexHtml.includes('.analytics-grade-pill'), 'index.html must define .analytics-grade-pill styles');
+console.log('✓ Test 21 Passed: Launch Timing Strategy Analyzer, Multi-factor Scoring Algorithm & Interactive Calculator UI verified');
+
 console.log('🎉 ALL EXTENDED TESTS PASSED!');
