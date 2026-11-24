@@ -7,6 +7,8 @@ app = 'pumplive'
 primary_region = 'nrt'
 
 [build]
+  dockerfile = 'Dockerfile'
+
 [env]
   DATABASE_PATH = '/data/pump_tracker.db'
   HOST = '0.0.0.0'

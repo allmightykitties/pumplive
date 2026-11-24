@@ -3,5 +3,10 @@ node_modules
 *.db-journal
 *.db-wal
 *.db-shm
+*.log
 .git
+.github
 .DS_Store
+test.js
+docker-compose.yml
+README.md
