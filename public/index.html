@@ -7657,7 +7657,8 @@
       const userTzName = getUserTimezoneLabel();
       return sessions.map((s, i) => {
         const barColor = colors[i % colors.length];
-        const rangeDisplay = (analyticsTimelineTz === 'utc')
+        const hasHours = Array.isArray(s.hours) && s.hours.length > 0;
+        const rangeDisplay = (analyticsTimelineTz === 'utc' || !hasHours)
           ? s.range
           : `${formatTimelineHourLabel(s.hours[0])} - ${formatTimelineHourLabel(s.hours[s.hours.length - 1])} (${userTzName})`;
         return `
@@ -8049,7 +8050,12 @@
           return;
         }
       }
-      renderAnalyticsDashboardContent(lastAnalyticsData);
+      try {
+        renderAnalyticsDashboardContent(lastAnalyticsData);
+      } catch (err) {
+        console.error('Error rendering analytics dashboard:', err);
+        container.innerHTML = `<div class="empty-state"><h3>Error displaying analytics</h3><p>${escapeHtml(err.message)}</p><button class="btn-refresh" onclick="refreshAnalyticsData()" style="margin-top:10px;">Retry</button></div>`;
+      }
     }
 
     function renderAnalyticsDashboardContent(data) {
@@ -8372,8 +8378,16 @@
       `;
 
       // Render Chart.js Canvas Charts
-      renderAnalyticsCharts(data);
-      updateLaunchCalcUI();
+      try {
+        renderAnalyticsCharts(data);
+      } catch (e) {
+        console.error('Error rendering analytics charts:', e);
+      }
+      try {
+        updateLaunchCalcUI();
+      } catch (e) {
+        console.error('Error updating launch calculator UI:', e);
+      }
     }
 
     function renderAnalyticsCharts(data) {

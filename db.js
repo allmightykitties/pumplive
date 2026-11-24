@@ -707,6 +707,7 @@ export function getAnalytics(timeframe = 'all') {
       id: s.id,
       name: s.name,
       flag: s.flag,
+      hours: s.hours,
       range: s.range,
       volume: Math.round(sVol * 100) / 100,
       launches: sLaunches,
