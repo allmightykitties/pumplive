@@ -1,0 +1,21 @@
+{
+  "name": "PumpLive - 24/7 Real-Time Livestreams",
+  "short_name": "PumpLive",
+  "description": "24/7 Real-Time Livestreams and Token Tracker for Pump.fun",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0e14",
+  "theme_color": "#0f141f",
+  "icons": [
+    {
+      "src": "/favicon.png?v=20261124",
+      "sizes": "128x128",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/logo.png?v=20261124",
+      "sizes": "1024x1024",
+      "type": "image/png"
+    }
+  ]
+}

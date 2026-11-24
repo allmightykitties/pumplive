@@ -4,10 +4,25 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PumpLiveTracker - 24/7 Real-Time Livestreams</title>
-  <link rel="icon" type="image/png" href="/icons/logo.png">
-  <link rel="shortcut icon" href="/favicon.ico">
-  <link rel="apple-touch-icon" href="/icons/logo.png">
-  <meta property="og:image" content="/icons/logo.png">
+  <link rel="icon" type="image/png" sizes="128x128" href="/favicon.png?v=20261124">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png?v=20261124">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=20261124">
+  <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico?v=20261124">
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/logo.png?v=20261124">
+  <link rel="manifest" href="/manifest.json?v=20261124">
+  <meta property="og:image" content="/icons/logo.png?v=20261124">
+  <script>
+    (function() {
+      try {
+        var v = 'v=20261124_' + Date.now();
+        var link = document.createElement('link');
+        link.type = 'image/png';
+        link.rel = 'icon';
+        link.href = '/favicon.png?' + v;
+        document.head.appendChild(link);
+      } catch (e) {}
+    })();
+  </script>
   <style>
     :root {
       --bg: #0b0e14;

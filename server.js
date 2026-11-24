@@ -141,7 +141,7 @@ const server = createServer((req, res) => {
     const contentType = MIME_TYPES[ext] || 'text/html';
     const content = readFileSync(filePath);
     const headers = { 'Content-Type': contentType };
-    if (ext === '.html' || ext === '') {
+    if (ext === '.html' || ext === '' || ext === '.ico' || ext === '.png' || ext === '.json') {
       headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
       headers['Pragma'] = 'no-cache';
       headers['Expires'] = '0';
