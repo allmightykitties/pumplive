@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PumpLiveTracker — Modern UI Redesign Hub</title>
+  <link rel="icon" type="image/png" href="/icons/logo.png">
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --card: #121722;
+      --card-border: #1e2638;
+      --accent: #00FFA3;
+      --accent-live: #ef4444;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 32px 24px;
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--card-border);
+      padding-bottom: 20px;
+      margin-bottom: 28px;
+    }
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 24px;
+      font-weight: 800;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(0, 255, 163, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(0, 255, 163, 0.3);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .section-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #fff;
+      margin: 28px 0 14px 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 20px;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .card:hover {
+      border-color: rgba(0, 255, 163, 0.4);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    }
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .card-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .card-desc {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 18px;
+    }
+    .card-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: auto;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 8px;
+      text-decoration: none;
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #0b0e14;
+      flex: 1;
+    }
+    .btn-primary:hover {
+      background: #00d98b;
+    }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.06);
+      color: #e2e8f0;
+      border: 1px solid var(--card-border);
+    }
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+    }
+    .back-link {
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="brand-title">
+        <img src="/icons/logo.png" width="36" height="36" alt="PumpLive Logo">
+        <span>PumpLiveTracker</span>
+        <span class="badge">Redesign Hub</span>
+      </div>
+      <a href="/" class="back-link">← Return to Live App</a>
+    </div>
+
+    <div class="section-title">🖥️ Desktop Discovery Views</div>
+    <div class="grid">
+      <div class="card">
+        <div>
+          <div class="card-header">
+            <span class="card-title">Main 3-Column Card View</span>
+            <span class="badge" style="background:rgba(59,130,246,0.15);color:#60a5fa;border-color:rgba(59,130,246,0.3)">Recommended</span>
+          </div>
+          <p class="card-desc">Balanced 3-column card grid with live video preview, bonding curve progress bar, 2-tier command bar, whale/dev alert ribbon, and slide-over drawers.</p>
+        </div>
+        <div class="card-actions">
+          <a href="/redesign/pumplivetracker_card_view/code.html" target="_blank" class="btn btn-primary">Open Preview ↗</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="card-header">
+            <span class="card-title">Full Table View (Redesigned)</span>
+            <span class="badge">Table</span>
+          </div>
+          <p class="card-desc">High-density tabular terminal view with inline bonding curve progress, monospace figures, and signal-colored metrics.</p>
+        </div>
+        <div class="card-actions">
+          <a href="/redesign/pumplivetracker_full_table_view/code.html" target="_blank" class="btn btn-primary">Open Preview ↗</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="card-header">
+            <span class="card-title">Dual Columns View</span>
+            <span class="badge">Split Screen</span>
+          </div>
+          <p class="card-desc">Side-by-side stream discovery splitting live streams into dual interactive columns.</p>
+        </div>
+        <div class="card-actions">
+          <a href="/redesign/pumplivetracker_dual_columns_view/code.html" target="_blank" class="btn btn-primary">Open Preview ↗</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">📊 Token Inspection, Portfolio, Setup & Alerts</div>
+    <div class="grid">
+      <div class="card">
+        <div>
+          <div class="card-header">
+            <span class="card-title">Detail View with Charts</span>
+            <span class="badge">Token Detail</span>
+          </div>
+          <p class="card-desc">Token inspection screen with embedded livestream player, TradingView candlestick & volume charts, Buy/Sell swap widget, bonding curve progress, and trade tabs.</p>
+        </div>
+        <div class="card-actions">
+          <a href="/redesign/pumplivetracker_detail_view_with_charts/code.html" target="_blank" class="btn btn-primary">Open Preview ↗</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="card-header">
+            <span class="card-title">Portfolio & Saved Lists</span>
+            <span class="badge">Portfolio</span>
+          </div>
+          <p class="card-desc">Trader dashboard tracking wallet holdings, real-time P&L KPIs, one-click position exits, and custom watchlists.</p>
+        </div>
+        <div class="card-actions">
+          <a href="/redesign/pumplivetracker_portfolio_saved_lists/code.html" target="_blank" class="btn btn-primary">Open Preview ↗</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="card-header">
+            <span class="card-title">Whale & Dev Alert Center</span>
+            <span class="badge" style="background:rgba(239,68,68,0.15);color:#f87171;border-color:rgba(239,68,68,0.3)">Alerts</span>
+          </div>
+          <p class="card-desc">Dedicated feed filtering live whale purchases, developer token dumps/burns, and webhook alert configuration.</p>
+        </div>
+        <div class="card-actions">
+          <a href="/redesign/pumplivetracker_whale_dev_alert_center/code.html" target="_blank" class="btn btn-primary">Open Preview ↗</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="card-header">
+            <span class="card-title">Device Setup Wizard</span>
+            <span class="badge">Setup</span>
+          </div>
+          <p class="card-desc">4-step guided onboarding wizard for connecting wallets/RPC endpoints, setting quick-buy amounts, theme defaults, and alert rules.</p>
+        </div>
+        <div class="card-actions">
+          <a href="/redesign/pumplivetracker_device_setup_wizard/code.html" target="_blank" class="btn btn-primary">Open Preview ↗</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">📱 Mobile Views (390px Optimized)</div>
+    <div class="grid">
+      <div class="card">
+        <div>
+          <div class="card-header">
+            <span class="card-title">Card View (Mobile)</span>
+            <span class="badge">Mobile</span>
+          </div>
+          <p class="card-desc">Compact mobile stream cards with scrollable filter chips, bottom mini-player, and quick-buy SOL bar.</p>
+        </div>
+        <div class="card-actions">
+          <a href="/redesign/pumplivetracker_card_view_mobile/code.html" target="_blank" class="btn btn-secondary">Open Mobile ↗</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="card-header">
+            <span class="card-title">Detail View (Mobile)</span>
+            <span class="badge">Mobile</span>
+          </div>
+          <p class="card-desc">Mobile token detail with stream header, quick-swap actions, and tabs.</p>
+        </div>
+        <div class="card-actions">
+          <a href="/redesign/pumplivetracker_detail_view_mobile/code.html" target="_blank" class="btn btn-secondary">Open Mobile ↗</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="card-header">
+            <span class="card-title">Portfolio (Mobile)</span>
+            <span class="badge">Mobile</span>
+          </div>
+          <p class="card-desc">Compact mobile portfolio with P&L cards and watchlist management.</p>
+        </div>
+        <div class="card-actions">
+          <a href="/redesign/pumplivetracker_portfolio_saved_lists_mobile/code.html" target="_blank" class="btn btn-secondary">Open Mobile ↗</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="card-header">
+            <span class="card-title">Whale Alerts (Mobile)</span>
+            <span class="badge">Mobile</span>
+          </div>
+          <p class="card-desc">Mobile real-time whale purchase feed and dev event notifications.</p>
+        </div>
+        <div class="card-actions">
+          <a href="/redesign/pumplivetracker_whale_dev_alert_center_mobile/code.html" target="_blank" class="btn btn-secondary">Open Mobile ↗</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="card-header">
+            <span class="card-title">Setup Wizard (Mobile)</span>
+            <span class="badge">Mobile</span>
+          </div>
+          <p class="card-desc">Step-by-step mobile wallet and trader preferences setup.</p>
+        </div>
+        <div class="card-actions">
+          <a href="/redesign/pumplivetracker_device_setup_wizard_mobile/code.html" target="_blank" class="btn btn-secondary">Open Mobile ↗</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

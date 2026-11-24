@@ -1,0 +1,304 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Whale Alerts Mobile — PumpLiveTracker</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'light-primary': '#006B2C',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#00873A',
+        'light-on-primary-container': '#F7FFF2',
+        'light-secondary': '#006398',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#5BB8FE',
+        'light-on-secondary-container': '#00476E',
+        'light-tertiary': '#BA1A1A',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFDAD6',
+        'light-on-tertiary-container': '#93000A',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F4FCF0',
+        'light-on-background': '#171D16',
+        'light-surface': '#F4FCF0',
+        'light-surface-dim': '#D5DCD1',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF6EA',
+        'light-surface-container': '#E9F0E5',
+        'light-surface-container-high': '#E3EADF',
+        'light-surface-container-highest': '#DDE5D9',
+        'light-on-surface': '#171D16',
+        'light-surface-variant': '#D9E6D5',
+        'light-on-surface-variant': '#3E4A3D',
+        'light-outline': '#6E7B6C',
+        'light-outline-variant': '#BDCABA',
+        'light-inverse-surface': '#2B322B',
+        'light-inverse-on-surface': '#ECF3E7',
+        'light-inverse-primary': '#62DF7D',
+        'dark-primary': '#62DF7D',
+        'dark-on-primary': '#003914',
+        'dark-primary-container': '#1CA64D',
+        'dark-on-primary-container': '#002E0F',
+        'dark-secondary': '#93CCFF',
+        'dark-on-secondary': '#003351',
+        'dark-secondary-container': '#3198DC',
+        'dark-on-secondary-container': '#001221',
+        'dark-tertiary': '#FFB4AB',
+        'dark-on-tertiary': '#690005',
+        'dark-tertiary-container': '#DE3730',
+        'dark-on-tertiary-container': '#070707',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#0E150F',
+        'dark-on-background': '#DDE5D9',
+        'dark-surface': '#0E150F',
+        'dark-surface-dim': '#09100A',
+        'dark-surface-bright': '#343B33',
+        'dark-surface-container-lowest': '#09100A',
+        'dark-surface-container-low': '#171D16',
+        'dark-surface-container': '#1B211A',
+        'dark-surface-container-high': '#252C24',
+        'dark-surface-container-highest': '#30372F',
+        'dark-on-surface': '#DDE5D9',
+        'dark-surface-variant': '#3E4A3D',
+        'dark-on-surface-variant': '#BDCABA',
+        'dark-outline': '#879485',
+        'dark-outline-variant': '#3E4A3D',
+        'dark-inverse-surface': '#DDE5D9',
+        'dark-inverse-on-surface': '#2B322B',
+        'dark-inverse-primary': '#006E2D',
+      },
+      borderRadius: {
+        'xs': '4px',
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Space Grotesk"', 'sans-serif'],
+        'headline': ['"Space Grotesk"', 'sans-serif'],
+        'title': ['"Geist"', 'sans-serif'],
+        'body': ['"Geist"', 'sans-serif'],
+        'label': ['"Geist"', 'sans-serif'],
+        'mono': ['"Geist Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'title-lg': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&amp;family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-light-primary selection:text-light-on-primary dark:selection:bg-dark-primary dark:selection:text-dark-on-primary">
+  <div class="min-h-[884px] flex flex-col pb-24 max-w-[390px] mx-auto" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Mobile Header -->
+    <header class="sticky top-0 z-30 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <a href="../card-view-mobile/PumpLiveTrackerCardViewMobile.html" aria-label="Back to Feed" class="w-8 h-8 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+        </a>
+        <div class="min-w-0">
+          <h1 data-design-text-token="title-md" class="font-headline text-title-md truncate">Whale &amp; Dev Alerts</h1>
+          <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-primary dark:text-dark-primary">42 events (1h) · Live</p>
+        </div>
+      </div>
+      <button id="theme-toggle-btn" type="button" aria-label="Switch to Light Mode" class="w-8 h-8 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center shrink-0">
+        <span id="theme-icon" class="material-symbols-outlined text-[16px]" aria-hidden="true">light_mode</span>
+      </button>
+    </header>
+
+    <!-- Tabs: Feed / Rules -->
+    <div class="px-gutter-md pt-gutter-md">
+      <div class="grid grid-cols-2 gap-gutter-xs p-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+        <button id="tab-feed" type="button" class="py-gutter-xs rounded-xs bg-light-surface-container-highest dark:bg-dark-surface-container-highest font-label text-label-md">Live Stream</button>
+        <button id="tab-rules" type="button" class="py-gutter-xs rounded-xs text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md">Alert Rules (3)</button>
+      </div>
+    </div>
+
+    <main class="px-gutter-md py-gutter-md flex flex-col gap-gutter-md">
+
+      <!-- Feed Panel -->
+      <section id="panel-feed" class="flex flex-col gap-gutter-sm">
+        <div class="flex items-center gap-gutter-xs overflow-x-auto no-scrollbar">
+          <button type="button" data-filter="all" class="filter-btn px-gutter-sm py-gutter-xs rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm shrink-0">All</button>
+          <button type="button" data-filter="whale" class="filter-btn px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm shrink-0">Whale Buys</button>
+          <button type="button" data-filter="dev" class="filter-btn px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm shrink-0">Dev Locks</button>
+          <button type="button" data-filter="migrated" class="filter-btn px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm shrink-0">Migrations</button>
+        </div>
+
+        <div id="mobile-alert-list" class="flex flex-col gap-gutter-sm"></div>
+      </section>
+
+      <!-- Rules Panel -->
+      <section id="panel-rules" class="hidden flex flex-col gap-gutter-sm">
+        <label class="p-gutter-sm rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between">
+          <div>
+            <p class="font-title text-title-md">Whale Buy ≥ 3.0 SOL</p>
+            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Push + audio chime</p>
+          </div>
+          <input type="checkbox" checked class="rounded-xs text-light-primary dark:text-dark-primary">
+        </label>
+        <label class="p-gutter-sm rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between">
+          <div>
+            <p class="font-title text-title-md">Raydium Migration</p>
+            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">100% bonding alert</p>
+          </div>
+          <input type="checkbox" checked class="rounded-xs text-light-primary dark:text-dark-primary">
+        </label>
+        <label class="p-gutter-sm rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between">
+          <div>
+            <p class="font-title text-title-md">Dev Supply Lock</p>
+            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Creator lock notification</p>
+          </div>
+          <input type="checkbox" checked class="rounded-xs text-light-primary dark:text-dark-primary">
+        </label>
+      </section>
+
+    </main>
+
+  </div>
+
+  <script>
+    (function () {
+      var events = [
+        { type: 'whale', badge: 'WHALE BUY', cls: 'text-light-primary dark:text-dark-primary', token: '$SOLRAIDERS', detail: '4.20 SOL buy at $8.4K MC', time: '12s ago' },
+        { type: 'migrated', badge: 'MIGRATED', cls: 'text-light-secondary dark:text-dark-secondary', token: '$CHAR', detail: 'Raydium pool seeded at 100%', time: '1m ago' },
+        { type: 'dev', badge: 'DEV LOCK', cls: 'text-warning', token: '$Jaden', detail: 'Creator locked 3.2% supply', time: '3m ago' },
+        { type: 'whale', badge: 'WHALE BUY', cls: 'text-light-primary dark:text-dark-primary', token: '$DREAD', detail: '6.50 SOL buy at $14.5K MC', time: '5m ago' }
+      ];
+
+      var activeFilter = 'all';
+
+      document.getElementById('theme-toggle-btn').addEventListener('click', function () {
+        var isDark = document.documentElement.classList.toggle('dark');
+        document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+      });
+
+      var tabFeed = document.getElementById('tab-feed');
+      var tabRules = document.getElementById('tab-rules');
+      var panelFeed = document.getElementById('panel-feed');
+      var panelRules = document.getElementById('panel-rules');
+
+      tabFeed.addEventListener('click', function () {
+        tabFeed.className = 'py-gutter-xs rounded-xs bg-light-surface-container-highest dark:bg-dark-surface-container-highest font-label text-label-md';
+        tabRules.className = 'py-gutter-xs rounded-xs text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md';
+        panelFeed.classList.remove('hidden');
+        panelRules.classList.add('hidden');
+      });
+
+      tabRules.addEventListener('click', function () {
+        tabRules.className = 'py-gutter-xs rounded-xs bg-light-surface-container-highest dark:bg-dark-surface-container-highest font-label text-label-md';
+        tabFeed.className = 'py-gutter-xs rounded-xs text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md';
+        panelRules.classList.remove('hidden');
+        panelFeed.classList.add('hidden');
+      });
+
+      document.querySelectorAll('.filter-btn').forEach(function (b) {
+        b.addEventListener('click', function () {
+          activeFilter = b.getAttribute('data-filter');
+          document.querySelectorAll('.filter-btn').forEach(function (x) {
+            x.className = x === b
+              ? 'filter-btn px-gutter-sm py-gutter-xs rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm shrink-0'
+              : 'filter-btn px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm shrink-0';
+          });
+          render();
+        });
+      });
+
+      function render() {
+        var list = events.filter(function (e) { return activeFilter === 'all' || e.type === activeFilter; });
+        document.getElementById('mobile-alert-list').innerHTML = list.map(function (e) {
+          return '' +
+            '<article class="p-gutter-sm rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-sm">' +
+              '<div class="min-w-0">' +
+                '<div class="flex items-center gap-gutter-xs">' +
+                  '<span class="font-label text-label-sm ' + e.cls + '">' + e.badge + '</span>' +
+                  '<span class="font-mono text-mono-sm text-light-secondary dark:text-dark-secondary">' + e.token + '</span>' +
+                '</div>' +
+                '<p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">' + e.detail + '</p>' +
+              '</div>' +
+              '<div class="text-right shrink-0">' +
+                '<p class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">' + e.time + '</p>' +
+                '<a href="../detail-view-mobile/PumpLiveTrackerDetailViewMobile.html" class="font-label text-label-sm text-light-primary dark:text-dark-primary">Inspect</a>' +
+              '</div>' +
+            '</article>';
+        }).join('');
+      }
+
+      render();
+    })();
+  </script>
+
+
+</body></html>

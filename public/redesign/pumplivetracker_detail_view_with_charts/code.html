@@ -1,0 +1,664 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Solana Raiders ($SOLRAIDERS) — PumpLiveTracker Detail View</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'light-primary': '#006B2C',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#00873A',
+        'light-on-primary-container': '#F7FFF2',
+        'light-secondary': '#006398',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#5BB8FE',
+        'light-on-secondary-container': '#00476E',
+        'light-tertiary': '#BA1A1A',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFDAD6',
+        'light-on-tertiary-container': '#93000A',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F4FCF0',
+        'light-on-background': '#171D16',
+        'light-surface': '#F4FCF0',
+        'light-surface-dim': '#D5DCD1',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF6EA',
+        'light-surface-container': '#E9F0E5',
+        'light-surface-container-high': '#E3EADF',
+        'light-surface-container-highest': '#DDE5D9',
+        'light-on-surface': '#171D16',
+        'light-surface-variant': '#D9E6D5',
+        'light-on-surface-variant': '#3E4A3D',
+        'light-outline': '#6E7B6C',
+        'light-outline-variant': '#BDCABA',
+        'light-inverse-surface': '#2B322B',
+        'light-inverse-on-surface': '#ECF3E7',
+        'light-inverse-primary': '#62DF7D',
+        'dark-primary': '#62DF7D',
+        'dark-on-primary': '#003914',
+        'dark-primary-container': '#1CA64D',
+        'dark-on-primary-container': '#002E0F',
+        'dark-secondary': '#93CCFF',
+        'dark-on-secondary': '#003351',
+        'dark-secondary-container': '#3198DC',
+        'dark-on-secondary-container': '#001221',
+        'dark-tertiary': '#FFB4AB',
+        'dark-on-tertiary': '#690005',
+        'dark-tertiary-container': '#DE3730',
+        'dark-on-tertiary-container': '#070707',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#0E150F',
+        'dark-on-background': '#DDE5D9',
+        'dark-surface': '#0E150F',
+        'dark-surface-dim': '#09100A',
+        'dark-surface-bright': '#343B33',
+        'dark-surface-container-lowest': '#09100A',
+        'dark-surface-container-low': '#171D16',
+        'dark-surface-container': '#1B211A',
+        'dark-surface-container-high': '#252C24',
+        'dark-surface-container-highest': '#30372F',
+        'dark-on-surface': '#DDE5D9',
+        'dark-surface-variant': '#3E4A3D',
+        'dark-on-surface-variant': '#BDCABA',
+        'dark-outline': '#879485',
+        'dark-outline-variant': '#3E4A3D',
+        'dark-inverse-surface': '#DDE5D9',
+        'dark-inverse-on-surface': '#2B322B',
+        'dark-inverse-primary': '#006E2D',
+      },
+      borderRadius: {
+        'xs': '4px',
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Space Grotesk"', 'sans-serif'],
+        'headline': ['"Space Grotesk"', 'sans-serif'],
+        'title': ['"Geist"', 'sans-serif'],
+        'body': ['"Geist"', 'sans-serif'],
+        'label': ['"Geist"', 'sans-serif'],
+        'mono': ['"Geist Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'title-lg': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&amp;family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-light-primary selection:text-light-on-primary dark:selection:bg-dark-primary dark:selection:text-dark-on-primary">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Tier 1: Shared Global Header -->
+    <header class="sticky top-0 z-30 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border-b border-light-outline-variant dark:border-dark-outline-variant">
+      <div class="max-w-[1440px] mx-auto px-gutter-lg py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+        <!-- Brand -->
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-9 h-9 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">sensors</span>
+          </div>
+          <div>
+            <div class="flex items-center gap-gutter-xs">
+              <span data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">PumpLiveTracker</span>
+              <span data-design-text-token="label-sm" class="px-gutter-xs py-0.5 rounded-xs bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container font-label text-label-sm">LIVE</span>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">24/7 Real-Time Solana Livestreams</p>
+          </div>
+        </div>
+
+        <!-- Live Telemetry Strip -->
+        <div class="hidden lg:flex items-center gap-gutter-md px-gutter-md py-gutter-xs rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+          <div class="flex items-center gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">SOL</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums text-light-on-surface dark:text-dark-on-surface">$72.05</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums text-light-primary dark:text-dark-primary">+2.6%</span>
+          </div>
+          <span class="w-px h-4 bg-light-outline-variant dark:bg-dark-outline-variant" aria-hidden="true"></span>
+          <div class="flex items-center gap-gutter-xs">
+            <span class="w-2 h-2 rounded-full bg-light-tertiary dark:bg-dark-tertiary animate-pulse" aria-hidden="true"></span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">LIVE</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums text-light-on-surface dark:text-dark-on-surface">35</span>
+          </div>
+          <span class="w-px h-4 bg-light-outline-variant dark:bg-dark-outline-variant" aria-hidden="true"></span>
+          <div class="flex items-center gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">TRACKED</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums text-light-on-surface dark:text-dark-on-surface">417</span>
+          </div>
+          <span class="w-px h-4 bg-light-outline-variant dark:bg-dark-outline-variant" aria-hidden="true"></span>
+          <div class="flex items-center gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">24H VOL</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums text-light-primary dark:text-dark-primary">$3.07M</span>
+          </div>
+        </div>
+
+        <!-- Global Setup & Theme Actions -->
+        <div class="flex items-center gap-gutter-sm">
+          <button id="theme-toggle-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Switch to Light Mode" class="inline-flex items-center gap-gutter-xs px-gutter-sm h-8 rounded-sm bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change">
+            <span id="theme-icon" class="material-symbols-outlined text-[16px]" aria-hidden="true">light_mode</span>
+            <span id="theme-label" data-design-text-token="label-md" class="font-label text-label-md">Light</span>
+          </button>
+          <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-sm h-8 rounded-sm bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[16px] text-warning" aria-hidden="true">notifications_active</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Alerts</span>
+            <span data-design-text-token="label-sm" class="px-gutter-xs rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm tabular-nums">3</span>
+          </button>
+          <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md h-8 rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md hover:opacity-90 transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">account_balance_wallet</span>
+            <span data-design-text-token="label-md">Wallet</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Tier 2: Contextual Token Bar -->
+      <div class="border-t border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low">
+        <div class="max-w-[1440px] mx-auto px-gutter-lg py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-md min-w-0">
+            <a href="../card-view-terminal/PumpLiveTrackerCardView.html" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high font-label text-label-md">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_back</span>
+              <span data-design-text-token="label-md">Card View</span>
+            </a>
+            <div class="flex items-center gap-gutter-sm min-w-0">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDOOy8WGm-FvJgaMGp43pe_Bqj0BnmAx-wD_VOGgZAFEOxIjc4KqWu_hqqVU9TRZ-I2PNef7BuhxaA9LPGwMs-FS8xkVVykCTo770BHXNwY9-CSQr9taAxkxYLW29G6kZ2Y-k1bKb9GEEe2nUBaQ1VknuM-Q7hL5NNhO7gBYwp4vTbP25a6oHzU9fXV1juIjFFpK-CAkYZvP1WgXa-RSSG2Uck2KH3iuO2y7643osANDZFktd_Ki7Y4" alt="Solana Raiders avatar" class="w-8 h-8 rounded-sm object-cover shrink-0 border border-light-outline-variant dark:border-dark-outline-variant">
+              <div class="min-w-0">
+                <div class="flex items-center gap-gutter-xs">
+                  <h1 data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface truncate">Solana Raiders</h1>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-secondary dark:text-dark-secondary">$SOLRAIDERS</span>
+                  <span data-design-text-token="label-sm" class="px-gutter-sm py-0.5 rounded-full bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container font-label text-label-sm">LIVE · 12</span>
+                </div>
+                <div class="flex items-center gap-gutter-sm">
+                  <button id="copy-mint-btn" type="button" class="inline-flex items-center gap-1 font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface">
+                    <span>F94A8x...9kLp</span>
+                    <span class="material-symbols-outlined text-[13px]" aria-hidden="true">content_copy</span>
+                  </button>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Created 2d ago</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-gutter-md">
+            <div class="flex items-center gap-gutter-md">
+              <div>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">PRICE</span>
+                <p data-design-text-token="mono-md" class="font-mono text-mono-md tabular-nums text-light-on-surface dark:text-dark-on-surface">$0.0000084</p>
+              </div>
+              <div>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">MARKET CAP</span>
+                <p data-design-text-token="mono-md" class="font-mono text-mono-md tabular-nums text-light-primary dark:text-dark-primary">$8.4K <span class="text-mono-sm">+57.88%</span></p>
+              </div>
+              <div>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">24H VOL</span>
+                <p data-design-text-token="mono-md" class="font-mono text-mono-md tabular-nums text-light-on-surface dark:text-dark-on-surface">$15.2K</p>
+              </div>
+            </div>
+            <button id="save-token-btn" type="button" aria-label="Save token" class="inline-flex items-center gap-gutter-xs px-gutter-sm h-8 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">
+              <span id="save-token-icon" class="material-symbols-outlined text-[16px] text-warning" aria-hidden="true">star</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md">Saved</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main 12-Column Detail Workspace -->
+    <main class="flex-1 max-w-[1440px] w-full mx-auto px-gutter-lg py-gutter-lg grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+
+      <!-- Left 8 Columns: Stream + Price/Volume Chart + Trades Table -->
+      <div class="lg:col-span-8 flex flex-col gap-gutter-md">
+
+        <!-- Live Stream Video Player -->
+        <section aria-label="Live stream broadcast" class="rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden">
+          <div class="relative aspect-video bg-dark-surface-dim">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDOOy8WGm-FvJgaMGp43pe_Bqj0BnmAx-wD_VOGgZAFEOxIjc4KqWu_hqqVU9TRZ-I2PNef7BuhxaA9LPGwMs-FS8xkVVykCTo770BHXNwY9-CSQr9taAxkxYLW29G6kZ2Y-k1bKb9GEEe2nUBaQ1VknuM-Q7hL5NNhO7gBYwp4vTbP25a6oHzU9fXV1juIjFFpK-CAkYZvP1WgXa-RSSG2Uck2KH3iuO2y7643osANDZFktd_Ki7Y4" alt="Solana Raiders live broadcast" class="w-full h-full object-cover">
+            <div class="absolute inset-0 bg-gradient-to-t from-dark-surface-container-lowest/85 via-transparent to-dark-surface-container-lowest/30"></div>
+            <div class="absolute top-3 left-3 flex items-center gap-gutter-xs">
+              <span data-design-text-token="label-sm" class="inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded-full bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container font-label text-label-sm">
+                <span class="w-1.5 h-1.5 rounded-full bg-current animate-pulse" aria-hidden="true"></span>LIVE · 12 Viewers
+              </span>
+              <span data-design-text-token="label-sm" class="px-gutter-sm py-0.5 rounded-full bg-dark-surface-container/85 text-dark-on-surface font-label text-label-sm">1080p · 60fps</span>
+            </div>
+            <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-gutter-md">
+              <div>
+                <p data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">Extraction Run #14 — Dev Buying Every Raid Win</p>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-variant">Stream uptime: 23h 51m · Peak viewers: 34</p>
+              </div>
+              <div class="flex items-center gap-gutter-xs">
+                <button id="stream-mute-btn" type="button" aria-label="Toggle audio" class="w-8 h-8 rounded-sm bg-dark-surface-container/85 text-dark-on-surface flex items-center justify-center hover:bg-dark-surface-container-high">
+                  <span id="stream-mute-icon" class="material-symbols-outlined text-[18px]" aria-hidden="true">volume_up</span>
+                </button>
+                <button type="button" aria-label="Fullscreen stream" class="w-8 h-8 rounded-sm bg-dark-surface-container/85 text-dark-on-surface flex items-center justify-center hover:bg-dark-surface-container-high">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">fullscreen</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Interactive Candlestick & Volume Chart -->
+        <section aria-label="Price and volume chart" class="rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-md">
+          <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <h2 data-design-text-token="headline-md" class="font-headline text-headline-md">SOLRAIDERS / SOL</h2>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums text-light-primary dark:text-dark-primary">O $0.0000053 · H $0.0000099 · L $0.0000049 · C $0.0000084</span>
+            </div>
+            <div class="flex items-center gap-gutter-xs">
+              <button type="button" data-tf="1m" class="tf-btn px-gutter-sm py-gutter-xs rounded-xs font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">1m</button>
+              <button type="button" data-tf="5m" class="tf-btn px-gutter-sm py-gutter-xs rounded-xs font-mono text-mono-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary">5m</button>
+              <button type="button" data-tf="15m" class="tf-btn px-gutter-sm py-gutter-xs rounded-xs font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">15m</button>
+              <button type="button" data-tf="1H" class="tf-btn px-gutter-sm py-gutter-xs rounded-xs font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">1H</button>
+              <button type="button" data-tf="4H" class="tf-btn px-gutter-sm py-gutter-xs rounded-xs font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">4H</button>
+            </div>
+          </div>
+
+          <!-- Chart Canvas (SVG Candlestick + Volume Bars) -->
+          <div class="relative rounded-sm bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md">
+            <svg id="candlestick-svg" viewBox="0 0 760 280" class="w-full h-64 overflow-visible" role="img" aria-label="SOLRAIDERS candlestick price and volume chart">
+              <!-- Grid Lines -->
+              <g class="stroke-light-outline-variant dark:stroke-dark-outline-variant" stroke-dasharray="3 3" stroke-width="1" opacity="0.5">
+                <line x1="0" y1="40" x2="700" y2="40"></line>
+                <line x1="0" y1="95" x2="700" y2="95"></line>
+                <line x1="0" y1="150" x2="700" y2="150"></line>
+                <line x1="0" y1="205" x2="700" y2="205"></line>
+              </g>
+              <!-- Price Labels -->
+              <g class="fill-light-on-surface-variant dark:fill-dark-on-surface-variant font-mono text-[11px]">
+                <text x="708" y="44">$9.9K</text>
+                <text x="708" y="99">$8.4K</text>
+                <text x="708" y="154">$6.2K</text>
+                <text x="708" y="209">$4.1K</text>
+              </g>
+              <!-- Candles & Volume injected by script -->
+              <g id="chart-candles"></g>
+              <g id="chart-volume"></g>
+            </svg>
+          </div>
+        </section>
+
+        <!-- Bottom Tabbed Panel: Recent Trades / Top Holders / Dev Activity -->
+        <section aria-label="Token trades and holder activity" class="rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden">
+          <div class="px-gutter-md py-gutter-sm bg-light-surface-container dark:bg-dark-surface-container border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-md">
+            <div role="tablist" aria-label="Token activity tabs" class="inline-flex items-center gap-gutter-xs">
+              <button role="tab" data-detail-tab="trades" aria-selected="true" type="button" class="detail-tab-btn px-gutter-sm py-gutter-xs rounded-xs bg-light-surface-container-highest dark:bg-dark-surface-container-highest text-light-on-surface dark:text-dark-on-surface font-label text-label-md">Recent Trades</button>
+              <button role="tab" data-detail-tab="holders" aria-selected="false" type="button" class="detail-tab-btn px-gutter-sm py-gutter-xs rounded-xs text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md">Top Holders (10)</button>
+              <button role="tab" data-detail-tab="dev" aria-selected="false" type="button" class="detail-tab-btn px-gutter-sm py-gutter-xs rounded-xs text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md">Dev Activity</button>
+            </div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-primary dark:text-dark-primary">Live WebSocket Feed</span>
+          </div>
+
+          <div id="panel-trades" class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container">
+                  <th class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase">Time</th>
+                  <th class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase">Type</th>
+                  <th class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase">SOL</th>
+                  <th class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase">Tokens</th>
+                  <th class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase">Price</th>
+                  <th class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase text-right">Maker</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-light-outline-variant dark:divide-dark-outline-variant font-mono text-mono-sm tabular-nums">
+                <tr>
+                  <td class="px-gutter-md py-gutter-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">12s ago</td>
+                  <td class="px-gutter-md py-gutter-sm text-light-primary dark:text-dark-primary font-label">WHALE BUY</td>
+                  <td class="px-gutter-md py-gutter-sm">4.20 SOL</td>
+                  <td class="px-gutter-md py-gutter-sm">36.1M</td>
+                  <td class="px-gutter-md py-gutter-sm">$0.0000084</td>
+                  <td class="px-gutter-md py-gutter-sm text-right text-light-secondary dark:text-dark-secondary">7xKp...4mQz</td>
+                </tr>
+                <tr>
+                  <td class="px-gutter-md py-gutter-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">38s ago</td>
+                  <td class="px-gutter-md py-gutter-sm text-light-primary dark:text-dark-primary font-label">BUY</td>
+                  <td class="px-gutter-md py-gutter-sm">0.50 SOL</td>
+                  <td class="px-gutter-md py-gutter-sm">4.3M</td>
+                  <td class="px-gutter-md py-gutter-sm">$0.0000082</td>
+                  <td class="px-gutter-md py-gutter-sm text-right text-light-secondary dark:text-dark-secondary">3nVb...9wRt</td>
+                </tr>
+                <tr>
+                  <td class="px-gutter-md py-gutter-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">1m ago</td>
+                  <td class="px-gutter-md py-gutter-sm text-light-tertiary dark:text-dark-tertiary font-label">SELL</td>
+                  <td class="px-gutter-md py-gutter-sm">0.85 SOL</td>
+                  <td class="px-gutter-md py-gutter-sm">7.4M</td>
+                  <td class="px-gutter-md py-gutter-sm">$0.0000081</td>
+                  <td class="px-gutter-md py-gutter-sm text-right text-light-secondary dark:text-dark-secondary">9pLm...2cYx</td>
+                </tr>
+                <tr>
+                  <td class="px-gutter-md py-gutter-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">2m ago</td>
+                  <td class="px-gutter-md py-gutter-sm text-light-primary dark:text-dark-primary font-label">DEV BUY</td>
+                  <td class="px-gutter-md py-gutter-sm">1.00 SOL</td>
+                  <td class="px-gutter-md py-gutter-sm">8.8M</td>
+                  <td class="px-gutter-md py-gutter-sm">$0.0000079</td>
+                  <td class="px-gutter-md py-gutter-sm text-right text-warning">F94A...pump</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div id="panel-holders" class="hidden p-gutter-md flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between font-mono text-mono-sm">
+              <span>1. Bonding Curve Pool</span>
+              <span class="tabular-nums text-light-secondary dark:text-dark-secondary">61.4%</span>
+            </div>
+            <div class="flex items-center justify-between font-mono text-mono-sm">
+              <span>2. 7xKp...4mQz (Whale)</span>
+              <span class="tabular-nums">4.8%</span>
+            </div>
+            <div class="flex items-center justify-between font-mono text-mono-sm">
+              <span>3. F94A...pump (Dev · Locked)</span>
+              <span class="tabular-nums text-light-primary dark:text-dark-primary">2.1%</span>
+            </div>
+          </div>
+
+          <div id="panel-dev" class="hidden p-gutter-md flex flex-col gap-gutter-sm">
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+              Dev wallet <span class="font-mono text-light-secondary dark:text-dark-secondary">F94A...pump</span> locked 2.1% supply for 30 days and executed 3 stream-reward buybacks in the last hour.
+            </p>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- Right 4 Columns: Swap Box + Bonding Curve + Telemetry + Stream Chat -->
+      <aside class="lg:col-span-4 flex flex-col gap-gutter-md">
+
+        <!-- Instant Swap / Quick-Buy Card -->
+        <section aria-label="Quick trade execution" class="rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-md">
+          <div class="grid grid-cols-2 gap-gutter-xs p-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+            <button id="mode-buy-btn" type="button" class="py-gutter-xs rounded-xs bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg">Buy</button>
+            <button id="mode-sell-btn" type="button" class="py-gutter-xs rounded-xs text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-lg">Sell</button>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between">
+              <label for="trade-amount-input" data-design-text-token="label-md" class="font-label text-label-md">Amount (SOL)</label>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">Bal: 12.40 SOL</span>
+            </div>
+            <input id="trade-amount-input" type="text" value="0.5" class="h-10 px-gutter-sm rounded-sm bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-md tabular-nums focus:outline-none focus:ring-1 focus:ring-light-primary dark:focus:ring-dark-primary">
+            <div class="grid grid-cols-4 gap-gutter-xs pt-gutter-xs">
+              <button type="button" data-amt="0.1" class="amt-btn py-gutter-xs rounded-xs bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-sm tabular-nums hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">0.1</button>
+              <button type="button" data-amt="0.5" class="amt-btn py-gutter-xs rounded-xs bg-light-surface-container-highest dark:bg-dark-surface-container-highest border border-light-outline dark:border-dark-outline font-mono text-mono-sm tabular-nums">0.5</button>
+              <button type="button" data-amt="1.0" class="amt-btn py-gutter-xs rounded-xs bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-sm tabular-nums hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">1.0</button>
+              <button type="button" data-amt="2.0" class="amt-btn py-gutter-xs rounded-xs bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-sm tabular-nums hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">2.0</button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between text-body-sm">
+            <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">Slippage: <span class="font-mono text-light-secondary dark:text-dark-secondary">1%</span></span>
+            <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">Est: <span id="est-tokens" class="font-mono tabular-nums text-light-on-surface dark:text-dark-on-surface">4.30M $SOLRAIDERS</span></span>
+          </div>
+
+          <button id="execute-trade-btn" type="button" class="w-full py-gutter-sm px-gutter-md rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90">
+            <span data-design-text-token="label-lg">Quick Buy 0.5 SOL</span>
+          </button>
+        </section>
+
+        <!-- Bonding Curve & Security Card -->
+        <section aria-label="Bonding curve and security checks" class="rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <h2 data-design-text-token="title-md" class="font-title text-title-md">Bonding Curve Progress</h2>
+            <span data-design-text-token="mono-md" class="font-mono text-mono-md tabular-nums text-light-primary dark:text-dark-primary">78%</span>
+          </div>
+          <div class="w-full h-2.5 rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest overflow-hidden">
+            <div class="h-full rounded-full bg-light-primary dark:bg-dark-primary" style="width: 78%;"></div>
+          </div>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            62.4 / 85.0 SOL in curve · Migrates to Raydium at $69.0K MC
+          </p>
+          <div class="grid grid-cols-2 gap-gutter-xs pt-gutter-xs">
+            <div class="p-gutter-xs rounded-xs bg-light-surface-container dark:bg-dark-surface-container flex items-center justify-between">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Dev Hold</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-primary dark:text-dark-primary">2.1%</span>
+            </div>
+            <div class="p-gutter-xs rounded-xs bg-light-surface-container dark:bg-dark-surface-container flex items-center justify-between">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Top 10</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">18.4%</span>
+            </div>
+            <div class="p-gutter-xs rounded-xs bg-light-surface-container dark:bg-dark-surface-container flex items-center justify-between">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Mint Auth</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-primary dark:text-dark-primary">Revoked</span>
+            </div>
+            <div class="p-gutter-xs rounded-xs bg-light-surface-container dark:bg-dark-surface-container flex items-center justify-between">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Freeze Auth</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-primary dark:text-dark-primary">Revoked</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Live Stream Chat -->
+        <section aria-label="Live stream chat" class="rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <h2 data-design-text-token="title-md" class="font-title text-title-md">Stream Chat</h2>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">12 online</span>
+          </div>
+          <div class="flex flex-col gap-gutter-xs max-h-44 overflow-y-auto text-body-sm">
+            <p><span class="font-mono text-light-primary dark:text-dark-primary">7xKp:</span> just aped 4.2 SOL, curve moving fast</p>
+            <p><span class="font-mono text-light-secondary dark:text-dark-secondary">dev_raider:</span> locking another 1% if we extract this raid</p>
+            <p><span class="font-mono text-warning">sol_sniper:</span> 78% bonding already, Raydium soon</p>
+          </div>
+          <div class="flex items-center gap-gutter-xs pt-gutter-xs">
+            <input type="text" placeholder="Say something in chat..." class="flex-1 h-8 px-gutter-sm rounded-sm bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant text-body-sm focus:outline-none focus:ring-1 focus:ring-light-primary dark:focus:ring-dark-primary">
+            <button type="button" class="h-8 px-gutter-sm rounded-sm bg-light-surface-container-high dark:bg-dark-surface-container-high font-label text-label-sm">Send</button>
+          </div>
+        </section>
+
+      </aside>
+    </main>
+
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" role="status" aria-live="polite" class="hidden fixed bottom-4 left-4 z-50 px-gutter-md py-gutter-sm rounded bg-light-inverse-surface dark:bg-dark-inverse-surface text-light-inverse-on-surface dark:text-dark-inverse-on-surface font-label text-label-md shadow-lg">
+    <span id="toast-msg">Order submitted</span>
+  </div>
+
+  <script>
+    (function () {
+      var candles = [
+        { o: 195, h: 175, l: 205, c: 180, v: 22 },
+        { o: 180, h: 165, l: 190, c: 170, v: 28 },
+        { o: 170, h: 160, l: 185, c: 178, v: 18 },
+        { o: 178, h: 145, l: 182, c: 152, v: 36 },
+        { o: 152, h: 130, l: 162, c: 138, v: 42 },
+        { o: 138, h: 125, l: 158, c: 150, v: 25 },
+        { o: 150, h: 118, l: 155, c: 122, v: 46 },
+        { o: 122, h: 98, l: 132, c: 108, v: 54 },
+        { o: 108, h: 92, l: 128, c: 118, v: 31 },
+        { o: 118, h: 74, l: 122, c: 82, v: 62 },
+        { o: 82, h: 62, l: 96, c: 72, v: 48 },
+        { o: 72, h: 48, l: 88, c: 60, v: 66 },
+        { o: 60, h: 52, l: 84, c: 78, v: 38 },
+        { o: 78, h: 64, l: 92, c: 68, v: 44 },
+        { o: 68, h: 58, l: 82, c: 64, v: 52 }
+      ];
+
+      function renderChart() {
+        var candleGroup = document.getElementById('chart-candles');
+        var volGroup = document.getElementById('chart-volume');
+        var step = 45;
+        candleGroup.innerHTML = candles.map(function (d, i) {
+          var x = 22 + i * step;
+          var up = d.c <= d.o;
+          var colorClass = up ? 'fill-light-primary dark:fill-dark-primary stroke-light-primary dark:stroke-dark-primary' : 'fill-light-tertiary dark:fill-dark-tertiary stroke-light-tertiary dark:stroke-dark-tertiary';
+          var top = Math.min(d.o, d.c);
+          var height = Math.max(4, Math.abs(d.c - d.o));
+          return '<line x1="' + (x + 10) + '" y1="' + d.h + '" x2="' + (x + 10) + '" y2="' + d.l + '" stroke-width="1.5" class="' + colorClass + '" />' +
+                 '<rect x="' + x + '" y="' + top + '" width="20" height="' + height + '" rx="2" class="' + colorClass + '" />';
+        }).join('');
+
+        volGroup.innerHTML = candles.map(function (d, i) {
+          var x = 22 + i * step;
+          var up = d.c <= d.o;
+          var colorClass = up ? 'fill-light-primary dark:fill-dark-primary' : 'fill-light-tertiary dark:fill-dark-tertiary';
+          var y = 275 - d.v;
+          return '<rect x="' + x + '" y="' + y + '" width="20" height="' + d.v + '" rx="1" opacity="0.35" class="' + colorClass + '" />';
+        }).join('');
+      }
+      renderChart();
+
+      // Theme Toggle
+      var themeBtn = document.getElementById('theme-toggle-btn');
+      themeBtn.addEventListener('click', function () {
+        var isDark = document.documentElement.classList.toggle('dark');
+        document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+        document.getElementById('theme-label').textContent = isDark ? 'Light' : 'Dark';
+        themeBtn.setAttribute('aria-label', isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode');
+      });
+
+      // Timeframe buttons
+      document.querySelectorAll('.tf-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          document.querySelectorAll('.tf-btn').forEach(function (b) {
+            var active = b === btn;
+            b.className = active
+              ? 'tf-btn px-gutter-sm py-gutter-xs rounded-xs font-mono text-mono-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary'
+              : 'tf-btn px-gutter-sm py-gutter-xs rounded-xs font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high';
+          });
+          candles.forEach(function (c) {
+            c.c = Math.max(45, Math.min(200, c.c + Math.round((Math.random() - 0.5) * 20)));
+          });
+          renderChart();
+        });
+      });
+
+      // Bottom tabs
+      document.querySelectorAll('.detail-tab-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var target = btn.getAttribute('data-detail-tab');
+          document.querySelectorAll('.detail-tab-btn').forEach(function (b) {
+            var active = b === btn;
+            b.setAttribute('aria-selected', active ? 'true' : 'false');
+            b.className = active
+              ? 'detail-tab-btn px-gutter-sm py-gutter-xs rounded-xs bg-light-surface-container-highest dark:bg-dark-surface-container-highest text-light-on-surface dark:text-dark-on-surface font-label text-label-md'
+              : 'detail-tab-btn px-gutter-sm py-gutter-xs rounded-xs text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md';
+          });
+          document.getElementById('panel-trades').classList.toggle('hidden', target !== 'trades');
+          document.getElementById('panel-holders').classList.toggle('hidden', target !== 'holders');
+          document.getElementById('panel-dev').classList.toggle('hidden', target !== 'dev');
+        });
+      });
+
+      // Trade amount & mode
+      var tradeMode = 'Buy';
+      var amountInput = document.getElementById('trade-amount-input');
+      var execBtn = document.getElementById('execute-trade-btn');
+
+      function updateTradeBtn() {
+        var val = parseFloat(amountInput.value) || 0;
+        execBtn.querySelector('span').textContent = 'Quick ' + tradeMode + ' ' + val + ' SOL';
+        document.getElementById('est-tokens').textContent = (val * 8.6).toFixed(2) + 'M $SOLRAIDERS';
+      }
+
+      document.querySelectorAll('.amt-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          amountInput.value = btn.getAttribute('data-amt');
+          updateTradeBtn();
+        });
+      });
+      amountInput.addEventListener('input', updateTradeBtn);
+
+      document.getElementById('mode-buy-btn').addEventListener('click', function () {
+        tradeMode = 'Buy';
+        this.className = 'py-gutter-xs rounded-xs bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg';
+        document.getElementById('mode-sell-btn').className = 'py-gutter-xs rounded-xs text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-lg';
+        execBtn.className = 'w-full py-gutter-sm px-gutter-md rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90';
+        updateTradeBtn();
+      });
+
+      document.getElementById('mode-sell-btn').addEventListener('click', function () {
+        tradeMode = 'Sell';
+        this.className = 'py-gutter-xs rounded-xs bg-light-tertiary dark:bg-dark-tertiary text-light-on-tertiary dark:text-dark-on-tertiary font-label text-label-lg';
+        document.getElementById('mode-buy-btn').className = 'py-gutter-xs rounded-xs text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-lg';
+        execBtn.className = 'w-full py-gutter-sm px-gutter-md rounded-sm bg-light-tertiary dark:bg-dark-tertiary text-light-on-tertiary dark:text-dark-on-tertiary font-label text-label-lg hover:opacity-90';
+        updateTradeBtn();
+      });
+
+      function showToast(msg) {
+        var toast = document.getElementById('toast');
+        document.getElementById('toast-msg').textContent = msg;
+        toast.classList.remove('hidden');
+        setTimeout(function () { toast.classList.add('hidden'); }, 2200);
+      }
+
+      execBtn.addEventListener('click', function () {
+        showToast('Quick ' + tradeMode + ' ' + amountInput.value + ' SOL of $SOLRAIDERS submitted');
+      });
+
+      document.getElementById('copy-mint-btn').addEventListener('click', function () {
+        showToast('Copied mint address F94A8x...9kLp');
+      });
+    })();
+  </script>
+
+
+</body></html>

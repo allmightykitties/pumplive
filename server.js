@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, statSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
@@ -132,6 +132,9 @@ const server = createServer((req, res) => {
 
   // Serve Frontend / Static Files
   let filePath = join(__dirname, 'public', pathname === '/' ? 'index.html' : pathname);
+  if (existsSync(filePath) && statSync(filePath).isDirectory()) {
+    filePath = join(filePath, 'index.html');
+  }
   if (!existsSync(filePath) || !filePath.startsWith(join(__dirname, 'public'))) {
     filePath = join(__dirname, 'public', 'index.html');
   }

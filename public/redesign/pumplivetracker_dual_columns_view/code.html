@@ -1,0 +1,348 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dual Columns View — PumpLiveTracker</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'light-primary': '#006B2C',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#00873A',
+        'light-on-primary-container': '#F7FFF2',
+        'light-secondary': '#006398',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#5BB8FE',
+        'light-on-secondary-container': '#00476E',
+        'light-tertiary': '#BA1A1A',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFDAD6',
+        'light-on-tertiary-container': '#93000A',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F4FCF0',
+        'light-on-background': '#171D16',
+        'light-surface': '#F4FCF0',
+        'light-surface-dim': '#D5DCD1',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF6EA',
+        'light-surface-container': '#E9F0E5',
+        'light-surface-container-high': '#E3EADF',
+        'light-surface-container-highest': '#DDE5D9',
+        'light-on-surface': '#171D16',
+        'light-surface-variant': '#D9E6D5',
+        'light-on-surface-variant': '#3E4A3D',
+        'light-outline': '#6E7B6C',
+        'light-outline-variant': '#BDCABA',
+        'light-inverse-surface': '#2B322B',
+        'light-inverse-on-surface': '#ECF3E7',
+        'light-inverse-primary': '#62DF7D',
+        'dark-primary': '#62DF7D',
+        'dark-on-primary': '#003914',
+        'dark-primary-container': '#1CA64D',
+        'dark-on-primary-container': '#002E0F',
+        'dark-secondary': '#93CCFF',
+        'dark-on-secondary': '#003351',
+        'dark-secondary-container': '#3198DC',
+        'dark-on-secondary-container': '#001221',
+        'dark-tertiary': '#FFB4AB',
+        'dark-on-tertiary': '#690005',
+        'dark-tertiary-container': '#DE3730',
+        'dark-on-tertiary-container': '#070707',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#0E150F',
+        'dark-on-background': '#DDE5D9',
+        'dark-surface': '#0E150F',
+        'dark-surface-dim': '#09100A',
+        'dark-surface-bright': '#343B33',
+        'dark-surface-container-lowest': '#09100A',
+        'dark-surface-container-low': '#171D16',
+        'dark-surface-container': '#1B211A',
+        'dark-surface-container-high': '#252C24',
+        'dark-surface-container-highest': '#30372F',
+        'dark-on-surface': '#DDE5D9',
+        'dark-surface-variant': '#3E4A3D',
+        'dark-on-surface-variant': '#BDCABA',
+        'dark-outline': '#879485',
+        'dark-outline-variant': '#3E4A3D',
+        'dark-inverse-surface': '#DDE5D9',
+        'dark-inverse-on-surface': '#2B322B',
+        'dark-inverse-primary': '#006E2D',
+      },
+      borderRadius: {
+        'xs': '4px',
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Space Grotesk"', 'sans-serif'],
+        'headline': ['"Space Grotesk"', 'sans-serif'],
+        'title': ['"Geist"', 'sans-serif'],
+        'body': ['"Geist"', 'sans-serif'],
+        'label': ['"Geist"', 'sans-serif'],
+        'mono': ['"Geist Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'title-lg': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&amp;family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-light-primary selection:text-light-on-primary dark:selection:bg-dark-primary dark:selection:text-dark-on-primary">
+  <div class="min-h-[1024px] flex flex-col pb-24" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Shared Global Header -->
+    <header class="sticky top-0 z-30 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border-b border-light-outline-variant dark:border-dark-outline-variant">
+      <div class="max-w-[1440px] mx-auto px-gutter-lg py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-9 h-9 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">sensors</span>
+          </div>
+          <div>
+            <div class="flex items-center gap-gutter-xs">
+              <span data-design-text-token="headline-md" class="font-headline text-headline-md">PumpLiveTracker</span>
+              <span data-design-text-token="label-sm" class="px-gutter-xs py-0.5 rounded-xs bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container font-label text-label-sm">LIVE</span>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">24/7 Real-Time Solana Livestreams</p>
+          </div>
+        </div>
+
+        <div class="hidden lg:flex items-center gap-gutter-md px-gutter-md py-gutter-xs rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+          <div class="flex items-center gap-gutter-xs">
+            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">SOL</span>
+            <span class="font-mono text-mono-sm tabular-nums">$72.05</span>
+            <span class="font-mono text-mono-sm tabular-nums text-light-primary dark:text-dark-primary">+2.6%</span>
+          </div>
+          <span class="w-px h-4 bg-light-outline-variant dark:bg-dark-outline-variant" aria-hidden="true"></span>
+          <div class="flex items-center gap-gutter-xs">
+            <span class="w-2 h-2 rounded-full bg-light-tertiary dark:bg-dark-tertiary animate-pulse" aria-hidden="true"></span>
+            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">LIVE</span>
+            <span class="font-mono text-mono-sm tabular-nums">35</span>
+          </div>
+          <span class="w-px h-4 bg-light-outline-variant dark:bg-dark-outline-variant" aria-hidden="true"></span>
+          <div class="flex items-center gap-gutter-xs">
+            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">24H VOL</span>
+            <span class="font-mono text-mono-sm tabular-nums text-light-primary dark:text-dark-primary">$3.07M</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <button id="theme-toggle-btn" type="button" aria-label="Switch to Light Mode" class="inline-flex items-center gap-gutter-xs px-gutter-sm h-8 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">
+            <span id="theme-icon" class="material-symbols-outlined text-[16px]" aria-hidden="true">light_mode</span>
+            <span id="theme-label" class="font-label text-label-md">Light</span>
+          </button>
+          <a href="../portfolio-lists/PumpLiveTrackerPortfolio.html" class="inline-flex items-center gap-gutter-xs px-gutter-sm h-8 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md">
+            <span class="material-symbols-outlined text-[16px] text-warning" aria-hidden="true">star</span>
+            <span>Portfolio</span>
+          </a>
+          <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md h-8 rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">account_balance_wallet</span>
+            <span>Wallet</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Tier 2 Command Bar -->
+      <div class="border-t border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low">
+        <div class="max-w-[1440px] mx-auto px-gutter-lg py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-xs">
+            <span class="px-gutter-sm py-gutter-xs rounded-xs bg-light-surface-container-highest dark:bg-dark-surface-container-highest font-label text-label-md">Live Now (35)</span>
+            <span class="px-gutter-sm py-gutter-xs rounded-xs text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md">Ended (382)</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-gutter-sm">
+            <div class="flex items-center gap-gutter-xs px-gutter-sm h-8 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+              <span class="material-symbols-outlined text-[14px] text-light-primary dark:text-dark-primary" aria-hidden="true">bolt</span>
+              <button type="button" data-sol="0.1" class="sol-btn px-1.5 py-0.5 rounded-xs font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">0.1</button>
+              <button type="button" data-sol="0.5" class="sol-btn px-1.5 py-0.5 rounded-xs font-mono text-mono-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary">0.5</button>
+              <button type="button" data-sol="1" class="sol-btn px-1.5 py-0.5 rounded-xs font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">1</button>
+            </div>
+
+            <div class="inline-flex items-center p-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+              <a href="../card-view-terminal/PumpLiveTrackerCardView.html" class="px-gutter-sm py-gutter-xs rounded-xs text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm">Card View</a>
+              <a href="../full-table-terminal/PumpLiveTrackerFullTable.html" class="px-gutter-sm py-gutter-xs rounded-xs text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm">Full Table</a>
+              <span class="px-gutter-sm py-gutter-xs rounded-xs bg-light-surface-container-highest dark:bg-dark-surface-container-highest text-light-on-surface dark:text-dark-on-surface font-label text-label-sm">Dual Columns</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Dual Columns Workspace -->
+    <main class="flex-1 max-w-[1440px] w-full mx-auto px-gutter-lg py-gutter-lg grid grid-cols-1 lg:grid-cols-2 gap-gutter-md">
+
+      <!-- Column 1 -->
+      <section aria-label="Live Now Part 1" class="rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden">
+        <div class="px-gutter-md py-gutter-sm bg-light-surface-container dark:bg-dark-surface-container border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between">
+          <div class="flex items-center gap-gutter-xs">
+            <span class="w-2 h-2 rounded-full bg-light-tertiary dark:bg-dark-tertiary" aria-hidden="true"></span>
+            <h1 data-design-text-token="title-md" class="font-title text-title-md">Live Now (Part 1)</h1>
+          </div>
+          <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">13 tokens</span>
+        </div>
+        <div id="col-1-body" class="divide-y divide-light-outline-variant dark:divide-dark-outline-variant"></div>
+      </section>
+
+      <!-- Column 2 -->
+      <section aria-label="Live Now Part 2" class="rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden">
+        <div class="px-gutter-md py-gutter-sm bg-light-surface-container dark:bg-dark-surface-container border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between">
+          <div class="flex items-center gap-gutter-xs">
+            <span class="w-2 h-2 rounded-full bg-light-tertiary dark:bg-dark-tertiary" aria-hidden="true"></span>
+            <h2 data-design-text-token="title-md" class="font-title text-title-md">Live Now (Part 2)</h2>
+          </div>
+          <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">12 tokens</span>
+        </div>
+        <div id="col-2-body" class="divide-y divide-light-outline-variant dark:divide-dark-outline-variant"></div>
+      </section>
+
+    </main>
+
+  </div>
+
+  <div id="toast" role="status" aria-live="polite" class="hidden fixed bottom-4 left-4 z-50 px-gutter-md py-gutter-sm rounded bg-light-inverse-surface dark:bg-dark-inverse-surface text-light-inverse-on-surface dark:text-dark-inverse-on-surface font-label text-label-md shadow-lg">
+    <span id="toast-msg">Quick Buy submitted</span>
+  </div>
+
+  <script data-stitch-original-script="573a77b6e09e7eb7===../../images/stream_jaden.jpg|||573a77b6e09e7eb7===../../images/stream_jaden.jpg|||788e71c24e909f78===../../images/stream_raiders.jpg|||8dde79b2093e8f60===../../images/stream_dreadwood.jpg|||5710f1359397cbfa===../../images/stream_onchain.jpg|||c83f5a1ec05ea299===../../images/stream_sicknote.jpg|||324556b2ce156764===../../images/stream_unemployed.jpg|||8dde79b2093e8f60===../../images/stream_dreadwood.jpg|||5710f1359397cbfa===../../images/stream_onchain.jpg|||c83f5a1ec05ea299===../../images/stream_sicknote.jpg">
+    (function () {
+      var col1 = [
+        { name: 'PONZI', ticker: '$PONZI', viewers: 2, vol: '$49.90', mc: '$2.1K', ath: '$2.1K', img: 'https://lh3.googleusercontent.com/aida/ALJJyrDGXRQ0RD-CHaGL_p2vPxf-49V6YQHJQCbUrP0tWB5AcBfCHgkxyz1OTnhMaUmQ7nsB6ZrenaUaGtldqMSOUc1yXppaq34YE_xNpnrxesk1OHjcOJ0mL15xgpv4lu75aj35P0hBf-7NX9-uN3Nub9wOUEopFCyP5y45gT799mTTcmKIRN-krXIMd7OUr8ebqxeCEiD_9BNaBxeEpFULHaeNfD8YvcB7ereW6du2kghRtmWgoloO' },
+        { name: 'Jaden the onboarder', ticker: '$Jaden', viewers: 11, vol: '$25.1K', mc: '$2.6K', ath: '$7.1K', img: 'https://lh3.googleusercontent.com/aida/ALJJyrDGXRQ0RD-CHaGL_p2vPxf-49V6YQHJQCbUrP0tWB5AcBfCHgkxyz1OTnhMaUmQ7nsB6ZrenaUaGtldqMSOUc1yXppaq34YE_xNpnrxesk1OHjcOJ0mL15xgpv4lu75aj35P0hBf-7NX9-uN3Nub9wOUEopFCyP5y45gT799mTTcmKIRN-krXIMd7OUr8ebqxeCEiD_9BNaBxeEpFULHaeNfD8YvcB7ereW6du2kghRtmWgoloO' },
+        { name: 'Solana Raiders', ticker: '$SOLRAIDERS', viewers: 1, vol: '$15.2K', mc: '$8.4K', ath: '$9.9K', img: 'https://lh3.googleusercontent.com/aida/ALJJyrDOOy8WGm-FvJgaMGp43pe_Bqj0BnmAx-wD_VOGgZAFEOxIjc4KqWu_hqqVU9TRZ-I2PNef7BuhxaA9LPGwMs-FS8xkVVykCTo770BHXNwY9-CSQr9taAxkxYLW29G6kZ2Y-k1bKb9GEEe2nUBaQ1VknuM-Q7hL5NNhO7gBYwp4vTbP25a6oHzU9fXV1juIjFFpK-CAkYZvP1WgXa-RSSG2Uck2KH3iuO2y7643osANDZFktd_Ki7Y4' },
+        { name: 'DREADWOOD', ticker: '$DREAD', viewers: 12, vol: '$15.3K', mc: '$14.5K', ath: '$52.2K', img: 'https://lh3.googleusercontent.com/aida/ALJJyrAxgAyGCC3UeCBq7OSlfUe2BDFK6R5os-90fy2oAOvHaeqfvwx_VI9kIp3lZIElE5MiB8VWC9zv_uKjnXc_OlZ-RcUl8zgCpBTkSruW7JxC6x6ydSuiI4w62xvcaxFlFXgnzOaUtPhn91ad-AoyLCBB6T8YumXbRWr3UU3hkFbwneT9e3S7EG8S_wfTU8RAi2NrM7Zu8sCFqI7Cxtnea_OdMrIrvRChxgvAb56lEYGcqa4mvhYjNjR2ULY' },
+        { name: 'Onchain Chars', ticker: '$CHAR', viewers: 19, vol: '$11.0K', mc: '$36.6K', ath: '$456.2K', img: 'https://lh3.googleusercontent.com/aida/ALJJyrCLQAre55iBP0oNn0KwQUN-pcXIkbj5s__9WtbbWQA10b8mZ_O-Tx-scyT_GTlc-gCbBn9V166e4jkw_2VzaadNrlWLxSRFrHNLcj_QEHa4fwkUN_PX9ROKGYYV21zpGF4jMob-N8jnCnLWb_u-ls7Bq8rOWGYYpIkXls4ShWG5wkPZQcXSteHhOdt5nb9UVWXXNYjFp0w0fR0DDPm67lDm7U-CjdPMsgNhubbFbhe_jS2D2xNNMt74' }
+      ];
+      var col2 = [
+        { name: 'SickNote', ticker: '$SICKNOTE', viewers: 6, vol: '$1.4K', mc: '$23.3K', ath: '$74.6K', img: 'https://lh3.googleusercontent.com/aida/ALJJyrDo5Fa24D5KHEm6Y1528mZkqZF90uVgTdZ7KdKRxsm2eoJKB1NeIni5a-dkOGqqIrAT4CsFRcpIpKE09PyTLkszXXSyIJHgeN20lG213MMlXoKcDg8cS0eihh6stmQJ4sWuthKX4l-wMfG3RntD4sLGqCcA1HLmE-ADqOm8b_956x-lKOJSHybpfbErr__OdHVXVeM5SNc8RjnWE8y323F8E5l00P0Rh-c-UyIT_URXJe7-IX4PTE0lGw' },
+        { name: 'Unemployed', ticker: '$Unemployed', viewers: 8, vol: '$49.44', mc: '$31.7K', ath: '$226.2K', img: 'https://lh3.googleusercontent.com/aida/ALJJyrDEt4mjnohF9CeNmIx8dNqsO7PxCS0-zWvmA-DHM9NXSzxI_idkm-yXijPXQTcSR9ymojWBs0wl-jtfSIRw4tLrCTDE_4O_e4LS5ywWhzgkKrD-FHwqKwpQTZ3fzoKO_1rnLrgnjd9zbRpIly3XbBsU5EIVoTKnuE2JhYZ3SkVsSd225Nxjqk1X2mqQ0dBPhtutLN8eaVHC971bQGjYuElxFrvql50OFW7LVuYTWrL5cK-KZsXqNttvTe3-' },
+        { name: 'BrickVault', ticker: '$BRICK', viewers: 4, vol: '$2.3K', mc: '$5.8K', ath: '$12.0K', img: 'https://lh3.googleusercontent.com/aida/ALJJyrAxgAyGCC3UeCBq7OSlfUe2BDFK6R5os-90fy2oAOvHaeqfvwx_VI9kIp3lZIElE5MiB8VWC9zv_uKjnXc_OlZ-RcUl8zgCpBTkSruW7JxC6x6ydSuiI4w62xvcaxFlFXgnzOaUtPhn91ad-AoyLCBB6T8YumXbRWr3UU3hkFbwneT9e3S7EG8S_wfTU8RAi2NrM7Zu8sCFqI7Cxtnea_OdMrIrvRChxgvAb56lEYGcqa4mvhYjNjR2ULY' },
+        { name: 'Quit Your Job', ticker: '$QUIT', viewers: 4, vol: '$0', mc: '$54.6K', ath: '$405.2K', img: 'https://lh3.googleusercontent.com/aida/ALJJyrCLQAre55iBP0oNn0KwQUN-pcXIkbj5s__9WtbbWQA10b8mZ_O-Tx-scyT_GTlc-gCbBn9V166e4jkw_2VzaadNrlWLxSRFrHNLcj_QEHa4fwkUN_PX9ROKGYYV21zpGF4jMob-N8jnCnLWb_u-ls7Bq8rOWGYYpIkXls4ShWG5wkPZQcXSteHhOdt5nb9UVWXXNYjFp0w0fR0DDPm67lDm7U-CjdPMsgNhubbFbhe_jS2D2xNNMt74' },
+        { name: 'CHI - The Brave Cat', ticker: '$CHI', viewers: 1, vol: '$0', mc: '$2.2K', ath: '$3.6K', img: 'https://lh3.googleusercontent.com/aida/ALJJyrDo5Fa24D5KHEm6Y1528mZkqZF90uVgTdZ7KdKRxsm2eoJKB1NeIni5a-dkOGqqIrAT4CsFRcpIpKE09PyTLkszXXSyIJHgeN20lG213MMlXoKcDg8cS0eihh6stmQJ4sWuthKX4l-wMfG3RntD4sLGqCcA1HLmE-ADqOm8b_956x-lKOJSHybpfbErr__OdHVXVeM5SNc8RjnWE8y323F8E5l00P0Rh-c-UyIT_URXJe7-IX4PTE0lGw' }
+      ];
+
+      var solAmt = '0.5';
+
+      document.getElementById('theme-toggle-btn').addEventListener('click', function () {
+        var isDark = document.documentElement.classList.toggle('dark');
+        document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+        document.getElementById('theme-label').textContent = isDark ? 'Light' : 'Dark';
+      });
+
+      document.querySelectorAll('.sol-btn').forEach(function (b) {
+        b.addEventListener('click', function () {
+          solAmt = b.getAttribute('data-sol');
+          document.querySelectorAll('.sol-btn').forEach(function (x) {
+            x.className = x === b
+              ? 'sol-btn px-1.5 py-0.5 rounded-xs font-mono text-mono-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary'
+              : 'sol-btn px-1.5 py-0.5 rounded-xs font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant';
+          });
+          render();
+        });
+      });
+
+      function rowHtml(r) {
+        return '' +
+          '<div class="px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm hover:bg-light-surface-container dark:hover:bg-dark-surface-container">' +
+            '<div class="flex items-center gap-gutter-sm min-w-0">' +
+              '<span class="px-gutter-sm py-0.5 rounded-full bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container font-label text-label-sm shrink-0">LIVE ' + r.viewers + '</span>' +
+              '<img src="' + r.img + '" alt="' + r.name + '" class="w-8 h-8 rounded-sm object-cover shrink-0">' +
+              '<div class="min-w-0">' +
+                '<p class="font-title text-title-md truncate">' + r.name + '</p>' +
+                '<p class="font-mono text-mono-sm text-light-secondary dark:text-dark-secondary">' + r.ticker + '</p>' +
+              '</div>' +
+            '</div>' +
+            '<div class="flex items-center gap-gutter-md shrink-0 font-mono text-mono-sm tabular-nums">' +
+              '<div class="text-right hidden sm:block"><p>' + r.vol + '</p><p class="text-light-on-surface-variant dark:text-dark-on-surface-variant">MC ' + r.mc + '</p></div>' +
+              '<button type="button" data-buy="' + r.ticker + '" class="buy-btn px-gutter-sm py-gutter-xs rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm">Buy ' + solAmt + '</button>' +
+            '</div>' +
+          '</div>';
+      }
+
+      function render() {
+        document.getElementById('col-1-body').innerHTML = col1.map(rowHtml).join('');
+        document.getElementById('col-2-body').innerHTML = col2.map(rowHtml).join('');
+        document.querySelectorAll('.buy-btn').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var t = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = 'Quick Buy ' + solAmt + ' SOL of ' + b.getAttribute('data-buy');
+            t.classList.remove('hidden');
+            setTimeout(function () { t.classList.add('hidden'); }, 2000);
+          });
+        });
+      }
+
+      render();
+    })();
+  </script>
+
+
+</body></html>
