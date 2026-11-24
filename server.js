@@ -67,6 +67,80 @@ async function refreshSolPrice() {
 refreshSolPrice();
 setInterval(refreshSolPrice, 30000);
 
+let marketStatusCache = {
+  fear_and_greed: {
+    value: 11,
+    classification: 'Extreme Fear',
+    timestamp: Date.now()
+  },
+  altcoin_season: {
+    score: 61,
+    label: 'Altcoin Month',
+    timestamp: Date.now()
+  },
+  last_updated: Date.now()
+};
+let isFetchingMarketStatus = false;
+
+async function refreshMarketStatus() {
+  if (isFetchingMarketStatus) return;
+  isFetchingMarketStatus = true;
+  try {
+    // 1. Crypto Fear & Greed Index from alternative.me
+    try {
+      const fngRes = await fetch('https://api.alternative.me/fng/?limit=1', { signal: AbortSignal.timeout(4500) });
+      if (fngRes.ok) {
+        const d = await fngRes.json();
+        if (d.data && d.data[0]) {
+          const val = parseInt(d.data[0].value, 10);
+          if (!isNaN(val)) {
+            marketStatusCache.fear_and_greed = {
+              value: val,
+              classification: d.data[0].value_classification || 'Fear',
+              timestamp: parseInt(d.data[0].timestamp, 10) * 1000
+            };
+          }
+        }
+      }
+    } catch (e1) {}
+
+    // 2. Altcoin Season Index from blockchaincenter.net
+    try {
+      const altRes = await fetch('https://api.blockchaincenter.net/api/coin/altcoinseason/', { signal: AbortSignal.timeout(5000) });
+      if (altRes.ok) {
+        const d = await altRes.json();
+        const s90 = d.score && d.score['90'];
+        if (s90) {
+          const dates = Object.keys(s90).sort();
+          const latestDate = dates[dates.length - 1];
+          const score = parseInt(s90[latestDate], 10);
+          if (!isNaN(score)) {
+            let label = 'Bitcoin Season';
+            if (score >= 75) label = 'Altcoin Season';
+            else if (score >= 50) label = 'Altcoin Month';
+            else if (score >= 25) label = 'Neutral Market';
+
+            marketStatusCache.altcoin_season = {
+              score,
+              label,
+              date: latestDate,
+              timestamp: Date.now()
+            };
+          }
+        }
+      }
+    } catch (e2) {}
+
+    marketStatusCache.last_updated = Date.now();
+  } finally {
+    isFetchingMarketStatus = false;
+  }
+}
+
+// Initial fetch & refresh every 20 minutes
+refreshMarketStatus();
+setInterval(refreshMarketStatus, 20 * 60 * 1000);
+
 const server = createServer((req, res) => {
   // CORS Preflight
   if (req.method === 'OPTIONS') {
@@ -116,8 +190,14 @@ const server = createServer((req, res) => {
       ...stats,
       sol_price: solPriceCache.price,
       sol_change_24h: solPriceCache.change24h,
-      tracker: trackerStats
+      tracker: trackerStats,
+      market_status: marketStatusCache
     });
+  }
+
+  // API: Get Market Status (Fear & Greed Index + Altcoin Season)
+  if (pathname === '/api/market-status') {
+    return sendJson(res, 200, marketStatusCache);
   }
 
   // API: Get Launch & Volume Analytics

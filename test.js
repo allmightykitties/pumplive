@@ -290,4 +290,16 @@ assert(indexHtml.includes('.data-table thead th'), 'index.html must style sticky
 assert(indexHtml.includes('#contentContainer'), 'index.html must include scrollable contentContainer');
 console.log('✓ Test 18 Passed: Locked header, locked bottom dock & scrollable data container verified');
 
+// 19. Test Market Status (Fear & Greed Index + Altcoin Season) in Header & Popover
+assert(indexHtml.includes('class="market-status-capsule"'), 'index.html must include market-status-capsule in header');
+assert(indexHtml.includes('id="marketStatusPopover"'), 'index.html must include marketStatusPopover container');
+assert(indexHtml.includes('id="headerFngVal"'), 'index.html must contain headerFngVal element');
+assert(indexHtml.includes('id="headerAltVal"'), 'index.html must contain headerAltVal element');
+assert(indexHtml.includes('id="fngGaugeIndicator"'), 'index.html must include fngGaugeIndicator in SVG arc gauge');
+assert(indexHtml.includes('id="popoverFngPill"'), 'index.html must include popoverFngPill for sentiment classification');
+assert(indexHtml.includes('id="popoverAltKnob"'), 'index.html must include popoverAltKnob on slider track');
+assert(indexHtml.includes('function updateMarketStatusUI'), 'index.html must define updateMarketStatusUI');
+assert(indexHtml.includes('function toggleMarketStatusPopover'), 'index.html must define toggleMarketStatusPopover');
+console.log('✓ Test 19 Passed: Header Fear & Greed Index, Altcoin Season slider, and interactive Market Status popover verified');
+
 console.log('🎉 ALL EXTENDED TESTS PASSED!');
