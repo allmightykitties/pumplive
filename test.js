@@ -226,15 +226,4 @@ const durAscSort = queryCoins({ sort: 'duration_asc' });
 assert(Array.isArray(durAscSort.rows), 'duration_asc query must return array');
 console.log('✓ Test 14 Passed: Created and duration column filter popovers & sort verified');
 
-// 15. Test Modern Stitch Redesign Upgrades
-assert(indexHtml.includes('Space Grotesk') && indexHtml.includes('Geist') && indexHtml.includes('Geist Mono'), 'index.html must load Space Grotesk, Geist, and Geist Mono fonts');
-assert(indexHtml.includes('card-command-boxes'), 'index.html must define card command boxes for MC/ATH and VOL/DELTA');
-assert(indexHtml.includes('card-bonding-wrap'), 'index.html must define card bonding curve progress bar');
-assert(indexHtml.includes('table-bonding-wrap'), 'index.html must define table bonding curve progress bar');
-assert(indexHtml.includes('id="radarAlertStrip"'), 'index.html must contain radarAlertStrip');
-assert(indexHtml.includes('function updateRadarFeed'), 'index.html must define updateRadarFeed');
-assert(indexHtml.includes('sol-preset-group'), 'index.html must contain sol-preset-group for quick buy amounts');
-assert(indexHtml.includes('function setQuickBuySol'), 'index.html must define setQuickBuySol');
-console.log('✓ Test 15 Passed: Modern Stitch redesign typography, radar feed, bonding progress bars, and SOL presets verified');
-
 console.log('🎉 ALL EXTENDED TESTS PASSED!');

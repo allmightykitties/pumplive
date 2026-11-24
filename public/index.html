@@ -11,9 +11,6 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/icons/logo.png?v=20261124">
   <link rel="manifest" href="/manifest.json?v=20261124">
   <meta property="og:image" content="/icons/logo.png?v=20261124">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700;800&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script>
     (function() {
       try {
@@ -28,41 +25,31 @@
   </script>
   <style>
     :root {
-      --font-display: 'Space Grotesk', -apple-system, sans-serif;
-      --font-body: 'Geist', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      --bg: #090D14;
-      --header-bg: #0d121c;
-      --card: #111823;
-      --card-border: rgba(255, 255, 255, 0.08);
-      --card-hover: #151f2e;
-      --surface-lowest: #070a0f;
-      --surface-low: #0f1622;
-      --surface-container: #141c2b;
-      --surface-high: #1c273a;
-      --surface-highest: #243248;
+      --bg: #0b0e14;
+      --card: #121722;
+      --card-border: #1e2638;
+      --card-hover: #171e2c;
       --text: #f1f5f9;
       --text-muted: #94a3b8;
       --accent-live: #ef4444;
-      --accent-green: #00ffa3;
-      --accent-blue: #38bdf8;
+      --accent-green: #10b981;
+      --accent-blue: #3b82f6;
       --accent-purple: #8b5cf6;
-      --accent-amber: #f59e0b;
       --badge-bg: rgba(239, 68, 68, 0.15);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       background: var(--bg);
       color: var(--text);
-      font-family: var(--font-body);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       min-height: 100vh;
       display: flex;
       flex-direction: column;
     }
     header {
-      background: var(--header-bg);
+      background: #0f141f;
       border-bottom: 1px solid var(--card-border);
-      padding: 14px 24px;
+      padding: 16px 24px;
       position: sticky;
       top: 0;
       z-index: 50;
@@ -104,7 +91,6 @@
       display: block;
     }
     .brand-text h1 {
-      font-family: var(--font-display);
       font-size: 22px;
       font-weight: 800;
       letter-spacing: -0.03em;
@@ -126,7 +112,6 @@
       font-size: 11px;
       color: var(--text-muted);
       margin-top: 2px;
-      letter-spacing: 0.01em;
     }
     .stats-bar {
       display: flex;
@@ -135,8 +120,8 @@
       flex-wrap: wrap;
     }
     .stat-pill {
-      background: var(--surface-low);
-      border: 1px solid var(--card-border);
+      background: #131926;
+      border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 8px;
       padding: 6px 12px;
       display: flex;
@@ -161,11 +146,9 @@
       object-fit: contain;
     }
     .sol-change {
-      font-family: var(--font-mono);
       font-size: 10px;
       font-weight: 600;
       margin-left: 4px;
-      font-variant-numeric: tabular-nums;
     }
     .sol-change.text-green {
       color: #10b981;
@@ -174,15 +157,13 @@
       color: #ef4444;
     }
     .stat-label {
-      font-family: var(--font-display);
       font-size: 10px;
       text-transform: uppercase;
       letter-spacing: 0.05em;
       color: var(--text-muted);
-      font-weight: 700;
+      font-weight: 600;
     }
     .stat-val {
-      font-family: var(--font-mono);
       font-size: 14px;
       font-weight: 700;
       display: flex;
@@ -1268,7 +1249,6 @@
       flex-direction: column;
     }
     .coin-name-gmgn {
-      font-family: var(--font-display);
       font-weight: 700;
       font-size: 13.5px;
       color: #fff;
@@ -1278,31 +1258,10 @@
       line-height: 1.3;
     }
     .coin-ticker-gmgn {
-      font-family: var(--font-mono);
       font-size: 11.5px;
       color: #38bdf8;
       font-weight: 600;
       line-height: 1.2;
-    }
-    .card-mint-sub {
-      font-family: var(--font-mono);
-      font-size: 10px;
-      color: #64748b;
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      margin-top: 1px;
-    }
-    .card-mint-sub .copy-mint-btn {
-      font-size: 10px;
-      padding: 0 2px;
-      background: none;
-      border: none;
-      color: #64748b;
-      cursor: pointer;
-    }
-    .card-mint-sub .copy-mint-btn:hover {
-      color: #38bdf8;
     }
     .card-vol-box, .card-mc-box {
       text-align: right;
@@ -1312,7 +1271,6 @@
       align-items: flex-end;
     }
     .card-vol-lbl, .card-mc-lbl {
-      font-family: var(--font-display);
       font-size: 9.5px;
       font-weight: 700;
       color: #64748b;
@@ -1321,7 +1279,6 @@
       line-height: 1;
     }
     .card-vol-val, .card-mc-val {
-      font-family: var(--font-mono);
       font-size: 13.5px;
       font-weight: 700;
       color: #f1f5f9;
@@ -1336,260 +1293,6 @@
       text-overflow: ellipsis;
       line-height: 1.4;
       margin: 0;
-    }
-    /* Stitch 2-Box Command Metrics */
-    .card-command-boxes {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-top: 4px;
-    }
-    .card-cmd-box {
-      background: rgba(15, 22, 34, 0.7);
-      border: 1px solid rgba(255, 255, 255, 0.07);
-      border-radius: 8px;
-      padding: 7px 9px;
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      overflow: hidden;
-    }
-    .card-cmd-lbl {
-      font-size: 9px;
-      font-weight: 700;
-      color: #64748b;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      font-family: var(--font-display);
-      line-height: 1.1;
-    }
-    .card-cmd-val {
-      font-size: 12.5px;
-      font-weight: 700;
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      color: #f1f5f9;
-      display: flex;
-      align-items: baseline;
-      gap: 4px;
-      overflow: hidden;
-      white-space: nowrap;
-    }
-    .card-cmd-ath {
-      font-size: 10.5px;
-      color: #38bdf8;
-      font-weight: 600;
-    }
-    .card-cmd-delta {
-      font-size: 11px;
-      font-weight: 700;
-    }
-    /* Inline Bonding Progress Bar */
-    .card-bonding-wrap {
-      margin-top: 6px;
-      padding-top: 6px;
-      border-top: 1px solid rgba(255, 255, 255, 0.07);
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-    .card-bonding-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 9.5px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-    }
-    .card-bonding-lbl {
-      color: #94a3b8;
-      text-transform: uppercase;
-      font-family: var(--font-display);
-    }
-    .card-bonding-pct {
-      color: #f59e0b;
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-    }
-    .card-bonding-pct.text-migrated {
-      color: #38bdf8;
-    }
-    .card-bonding-track {
-      width: 100%;
-      height: 5px;
-      background: rgba(255, 255, 255, 0.08);
-      border-radius: 9999px;
-      overflow: hidden;
-      position: relative;
-    }
-    .card-bonding-fill {
-      height: 100%;
-      background: linear-gradient(90deg, #f59e0b 0%, #10b981 100%);
-      border-radius: 9999px;
-      transition: width 0.3s ease;
-      box-shadow: 0 0 8px rgba(16, 185, 129, 0.35);
-    }
-    .card-bonding-fill.fill-migrated {
-      background: linear-gradient(90deg, #0284c7 0%, #38bdf8 100%);
-      box-shadow: 0 0 8px rgba(56, 189, 248, 0.4);
-    }
-    /* Table Inline Bonding */
-    .table-bonding-wrap {
-      display: inline-flex;
-      flex-direction: column;
-      gap: 3px;
-      min-width: 82px;
-      vertical-align: middle;
-    }
-    .badge-bonding-mini {
-      display: inline-flex;
-      align-items: center;
-      gap: 3px;
-      font-size: 10.5px;
-      font-weight: 700;
-      color: #f59e0b;
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-    }
-    .table-bonding-track {
-      width: 100%;
-      height: 4px;
-      background: rgba(255, 255, 255, 0.1);
-      border-radius: 9999px;
-      overflow: hidden;
-    }
-    .table-bonding-fill {
-      height: 100%;
-      background: linear-gradient(90deg, #f59e0b, #10b981);
-      border-radius: 9999px;
-    }
-    /* Live Whale & Dev Activity Radar Feed Strip */
-    .radar-alert-strip {
-      background: rgba(14, 20, 30, 0.75);
-      backdrop-filter: blur(8px);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 10px;
-      padding: 6px 12px;
-      margin-bottom: 14px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      overflow-x: auto;
-    }
-    .radar-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: rgba(239, 68, 68, 0.15);
-      border: 1px solid rgba(239, 68, 68, 0.35);
-      color: #ef4444;
-      font-size: 10.5px;
-      font-weight: 800;
-      letter-spacing: 0.05em;
-      padding: 3px 9px;
-      border-radius: 9999px;
-      white-space: nowrap;
-      flex-shrink: 0;
-      font-family: var(--font-display);
-    }
-    .radar-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #ef4444;
-      box-shadow: 0 0 6px #ef4444;
-      animation: pulse 1.5s infinite;
-    }
-    .radar-feed-items {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      overflow-x: auto;
-      flex: 1;
-    }
-    .radar-item-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.07);
-      border-radius: 6px;
-      padding: 3px 10px;
-      color: #cbd5e1;
-      font-size: 11px;
-      white-space: nowrap;
-      cursor: pointer;
-      transition: all 0.15s ease;
-      font-family: var(--font-body);
-    }
-    .radar-item-btn:hover {
-      background: rgba(255, 255, 255, 0.1);
-      border-color: rgba(255, 255, 255, 0.2);
-      color: #fff;
-    }
-    .radar-item-tag {
-      font-size: 9.5px;
-      font-weight: 800;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      font-family: var(--font-display);
-    }
-    .radar-tag-whale { color: #00FFA3; }
-    .radar-tag-migrated { color: #38bdf8; }
-    .radar-tag-gainer { color: #f59e0b; }
-    .radar-tag-live { color: #ef4444; }
-    .radar-item-val {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      font-weight: 600;
-      color: #fff;
-    }
-    .radar-item-time {
-      font-size: 10px;
-      color: #64748b;
-    }
-    /* Quick Buy SOL Presets */
-    .sol-preset-group {
-      display: inline-flex;
-      align-items: center;
-      gap: 2px;
-      background: rgba(11, 15, 22, 0.85);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 8px;
-      padding: 2px 5px;
-    }
-    .sol-preset-lbl {
-      font-size: 10px;
-      font-weight: 700;
-      color: #64748b;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      font-family: var(--font-display);
-      margin-right: 2px;
-      margin-left: 2px;
-    }
-    .sol-preset-pill {
-      background: transparent;
-      border: none;
-      color: var(--text-muted);
-      padding: 3px 6px;
-      border-radius: 4px;
-      font-size: 11px;
-      font-weight: 600;
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-    .sol-preset-pill:hover {
-      color: #fff;
-      background: rgba(255, 255, 255, 0.06);
-    }
-    .sol-preset-pill.active {
-      background: #00ffa3;
-      color: #051a0e;
-      font-weight: 700;
-      box-shadow: 0 0 8px rgba(0, 255, 163, 0.35);
     }
     .card-metrics-row {
       display: flex;
@@ -2797,14 +2500,6 @@
               <option value="50000">&gt; $50,000</option>
             </select>
           </div>
-
-          <div class="sol-preset-group" title="Quick-Buy Default SOL Size">
-            <span class="sol-preset-lbl">SOL:</span>
-            <button type="button" class="sol-preset-pill" data-amount="0.1" onclick="setQuickBuySol('0.1')">0.1</button>
-            <button type="button" class="sol-preset-pill active" data-amount="0.5" onclick="setQuickBuySol('0.5')">0.5</button>
-            <button type="button" class="sol-preset-pill" data-amount="1.0" onclick="setQuickBuySol('1.0')">1.0</button>
-            <button type="button" class="sol-preset-pill" data-amount="2.0" onclick="setQuickBuySol('2.0')">2.0</button>
-          </div>
         </div>
 
         <div class="filter-actions">
@@ -2985,15 +2680,6 @@
           </button>
         </div>
       </div>
-    </div>
-
-    <!-- Live Whale & Activity Radar Strip -->
-    <div class="radar-alert-strip" id="radarAlertStrip" style="display:none;">
-      <div class="radar-badge">
-        <span class="radar-dot"></span>
-        <span>LIVE RADAR</span>
-      </div>
-      <div class="radar-feed-items" id="radarFeedItems"></div>
     </div>
 
     <!-- Container for dynamic render (Grid or Table) -->
@@ -3301,99 +2987,6 @@
     let cachedCoins = [];
     let pageSize = localStorage.getItem('pump_page_size') || '25';
     let currentPage = 1;
-    let quickBuySolAmount = localStorage.getItem('pump_quick_buy_sol') || '0.5';
-
-    function setQuickBuySol(amt) {
-      quickBuySolAmount = amt;
-      localStorage.setItem('pump_quick_buy_sol', amt);
-      document.querySelectorAll('.sol-preset-pill').forEach(btn => {
-        btn.classList.toggle('active', btn.getAttribute('data-amount') === amt);
-      });
-      renderCurrentView();
-    }
-
-    function updateRadarFeed(coins) {
-      const strip = document.getElementById('radarAlertStrip');
-      const feed = document.getElementById('radarFeedItems');
-      if (!strip || !feed || !coins || coins.length === 0) {
-        if (strip) strip.style.display = 'none';
-        return;
-      }
-
-      const items = [];
-      // 1. Top Gainer
-      const gainers = [...coins].filter(c => (c.gain_since_start_pct || 0) > 0).sort((a, b) => (b.gain_since_start_pct || 0) - (a.gain_since_start_pct || 0));
-      if (gainers.length > 0) {
-        const g = gainers[0];
-        items.push({
-          tag: 'TOP GAINER',
-          tagClass: 'radar-tag-gainer',
-          text: `$${escapeHtml(g.symbol)} +${g.gain_since_start_pct}%`,
-          time: timeAgo(g.created_timestamp),
-          mint: g.mint,
-          stream: g.livestream_title || g.name,
-          playlist: g.playlist_url,
-          isLive: g.is_currently_live === 1
-        });
-      }
-      // 2. Whale Volume
-      const topVol = [...coins].sort((a, b) => (getVolumeForTf(b, currentTf) || 0) - (getVolumeForTf(a, currentTf) || 0))[0];
-      if (topVol && getVolumeForTf(topVol, currentTf) > 0) {
-        items.push({
-          tag: 'WHALE VOL',
-          tagClass: 'radar-tag-whale',
-          text: `$${escapeHtml(topVol.symbol)} ${formatUsd(getVolumeForTf(topVol, currentTf))}`,
-          time: timeAgo(topVol.first_seen_live_at || topVol.created_timestamp),
-          mint: topVol.mint,
-          stream: topVol.livestream_title || topVol.name,
-          playlist: topVol.playlist_url,
-          isLive: topVol.is_currently_live === 1
-        });
-      }
-      // 3. Migrated
-      const migrated = coins.find(c => c.is_migrated === 1 || (c.market_cap_usd >= 69000));
-      if (migrated) {
-        items.push({
-          tag: 'MIGRATED',
-          tagClass: 'radar-tag-migrated',
-          text: `$${escapeHtml(migrated.symbol)} Raydium Pool`,
-          time: timeAgo(migrated.created_timestamp),
-          mint: migrated.mint,
-          stream: migrated.livestream_title || migrated.name,
-          playlist: migrated.playlist_url,
-          isLive: migrated.is_currently_live === 1
-        });
-      }
-      // 4. Newest Live Stream
-      const liveStreams = coins.filter(c => c.is_currently_live === 1).sort((a, b) => (b.created_timestamp || 0) - (a.created_timestamp || 0));
-      if (liveStreams.length > 0) {
-        const nl = liveStreams[0];
-        items.push({
-          tag: 'NEW STREAM',
-          tagClass: 'radar-tag-live',
-          text: `$${escapeHtml(nl.symbol)} (${nl.num_participants || 0} live)`,
-          time: timeAgo(nl.created_timestamp),
-          mint: nl.mint,
-          stream: nl.livestream_title || nl.name,
-          playlist: nl.playlist_url,
-          isLive: true
-        });
-      }
-
-      if (items.length === 0) {
-        strip.style.display = 'none';
-        return;
-      }
-
-      feed.innerHTML = items.map(it => `
-        <button type="button" class="radar-item-btn" onclick="${it.isLive ? `playStream('${it.playlist || ''}', '${escapeHtml(it.stream)}', '${it.mint}')` : `window.open('https://gmgn.ai/sol/token/${it.mint}', '_blank')`}" title="Click to view stream or token">
-          <span class="radar-item-tag ${it.tagClass}">${it.tag}</span>
-          <span class="radar-item-val">${it.text}</span>
-          <span class="radar-item-time">${it.time}</span>
-        </button>
-      `).join('');
-      strip.style.display = 'flex';
-    }
 
     // Wallet State & Solana Connection
     let currentWallet = localStorage.getItem('pump_wallet_address') || '';
@@ -4975,7 +4568,6 @@
         updateSavedBadges();
 
         cachedCoins = coinsData.rows || [];
-        updateRadarFeed(cachedCoins);
         renderCurrentView();
       } catch (err) {
         console.error('Fetch error:', err);
@@ -5080,10 +4672,6 @@
       const container = document.getElementById('contentContainer');
       const filtered = getFilteredCoins();
 
-      if (cachedCoins && cachedCoins.length > 0) {
-        updateRadarFeed(cachedCoins);
-      }
-
       if (!filtered || filtered.length === 0) {
         let emptyTitle = 'No coins found';
         let emptyDesc = 'No coins match the current filter or search criteria.';
@@ -5146,7 +4734,6 @@
             const isLive = c.is_currently_live === 1;
             const isSaved = isCoinSaved(c.mint);
             const isMigrated = c.is_migrated === 1 || (c.market_cap_usd >= 69000) || (c.ath_market_cap >= 69000);
-            const bondingPct = Math.min(100, Math.max(1, Math.round(((c.market_cap_usd || 0) / 69000) * 100)));
             const athVal = Math.max(c.ath_market_cap || 0, c.market_cap_usd || 0);
             const gainPct = c.gain_since_start_pct || 0;
             const gainClass = gainPct > 0 ? 'gain-positive' : (gainPct < 0 ? 'gain-negative' : 'gain-neutral');
@@ -5176,7 +4763,7 @@
                       ${(colConfig.status && isLive) ? `<span class="stitch-viewers-pill">👁 ${c.num_participants || 0}</span>` : ''}
                       ${colConfig.migrated ? (isMigrated
                         ? `<span class="stitch-badge-migrated" title="Migrated to Raydium">🎓 Migrated</span>`
-                        : `<span class="stitch-badge-bonding" title="On Pump Bonding Curve">💊 Bonding ${bondingPct}%</span>`
+                        : `<span class="stitch-badge-bonding" title="On Pump Bonding Curve">💊 Bonding</span>`
                       ) : ''}
                     </div>
                     <button class="card-star-btn ${isSaved ? 'saved' : ''}" onclick="event.stopPropagation(); toggleSaveCoin('${c.mint}')" title="${isSaved ? 'Remove from Saved' : 'Add to Saved'}">${isSaved ? '★' : '☆'}</button>
@@ -5195,16 +4782,14 @@
                       <div class="card-token-text">
                         <span class="coin-name-gmgn" title="${escapeHtml(c.name)}">${escapeHtml(c.name)}</span>
                         <span class="coin-ticker-gmgn">$${escapeHtml(c.symbol)}</span>
-                        <div class="card-mint-sub">
-                          <span>${c.mint.slice(0, 4)}...${c.mint.slice(-4)}</span>
-                          <button class="copy-mint-btn" onclick="event.stopPropagation(); copyMint('${c.mint}', this)" title="Copy Mint">📋</button>
-                        </div>
                       </div>
                     </div>
-                    <div class="card-metric-age-wrap" style="text-align:right;">
-                      <span class="card-metric-age" title="${durationText}">${timeAgo(c.created_timestamp)}</span>
-                      <span class="card-metric-exact" style="display:block; font-size:9.5px; color:#64748b; font-variant-numeric:tabular-nums; margin-top:1px;" title="${formatFullTimestamp(c.created_timestamp)}">${formatExactDateTime(c.created_timestamp)}</span>
-                    </div>
+                    ${colConfig.vol ? `
+                      <div class="card-vol-box" title="${currentTf.toUpperCase()} Volume">
+                        <span class="card-vol-lbl">${currentTf.toUpperCase()} VOL</span>
+                        <span class="card-vol-val ${getVolColorClass(vol)}">${formatUsd(vol)}</span>
+                      </div>
+                    ` : ''}
                   </div>
 
                   ${colConfig.stream && streamDesc ? `
@@ -5213,40 +4798,32 @@
                     </p>
                   ` : ''}
 
-                  <!-- Dual Command Metric Boxes -->
-                  <div class="card-command-boxes">
-                    ${(colConfig.mcap || colConfig.ath) ? `
-                      <div class="card-cmd-box" title="Market Cap: ${formatUsd(c.market_cap_usd)} (ATH: ${formatUsd(athVal)})">
-                        <span class="card-cmd-lbl">MC / ATH</span>
-                        <div class="card-cmd-val">
-                          <span>${formatUsd(c.market_cap_usd)}</span>
-                          ${colConfig.ath ? `<span class="card-cmd-ath">/ ${formatUsd(athVal)}</span>` : ''}
+                  <div class="card-metrics-row">
+                    <div class="card-metrics-group">
+                      ${(colConfig.mcap || colConfig.ath) ? `
+                        <div class="card-metric-item" title="Market Cap: ${formatUsd(c.market_cap_usd)} (ATH: ${formatUsd(athVal)})">
+                          ${colConfig.mcap ? `
+                            <span class="card-metric-lbl">MC</span>
+                            <span class="card-metric-val" style="color:#f1f5f9;">${formatUsd(c.market_cap_usd)}</span>
+                            ${colConfig.ath ? `<span style="font-size:9.5px; color:#38bdf8; font-weight:700; line-height:1; margin-top:2px;">ATH ${formatUsd(athVal)}</span>` : ''}
+                          ` : `
+                            <span class="card-metric-lbl">ATH</span>
+                            <span class="card-metric-val" style="color:#38bdf8;">${formatUsd(athVal)}</span>
+                          `}
                         </div>
-                      </div>
-                    ` : ''}
-                    ${(colConfig.vol || colConfig.gain) ? `
-                      <div class="card-cmd-box" title="${currentTf.toUpperCase()} Volume: ${formatUsd(vol)} (Gain: ${gainSign}${gainPct}%)">
-                        <span class="card-cmd-lbl">${currentTf.toUpperCase()} VOL / DELTA</span>
-                        <div class="card-cmd-val">
-                          <span class="${getVolColorClass(vol)}">${formatUsd(vol)}</span>
-                          ${colConfig.gain ? `<span class="card-cmd-delta ${gainClass}">${gainSign}${gainPct}%</span>` : ''}
+                      ` : ''}
+                      ${colConfig.gain ? `
+                        <div class="card-metric-item" title="Since Start Gain / Change">
+                          <span class="card-metric-lbl">CHANGE</span>
+                          <span class="card-metric-val ${gainClass}">${gainSign}${gainPct}%</span>
                         </div>
-                      </div>
-                    ` : ''}
-                  </div>
-
-                  <!-- Inline Bonding Curve Progress -->
-                  ${colConfig.migrated ? `
-                    <div class="card-bonding-wrap" title="Bonding curve progress: ${isMigrated ? '100% (Migrated)' : `${bondingPct}% (${formatUsd(c.market_cap_usd)} / $69K)`}">
-                      <div class="card-bonding-header">
-                        <span class="card-bonding-lbl">${isMigrated ? '🎓 RAYDIUM MIGRATED' : '💊 BONDING CURVE'}</span>
-                        <span class="card-bonding-pct ${isMigrated ? 'text-migrated' : ''}">${isMigrated ? '100%' : `${bondingPct}%`}</span>
-                      </div>
-                      <div class="card-bonding-track">
-                        <div class="card-bonding-fill ${isMigrated ? 'fill-migrated' : ''}" style="width: ${isMigrated ? 100 : bondingPct}%;"></div>
-                      </div>
+                      ` : ''}
                     </div>
-                  ` : ''}
+                    <div class="card-metric-age-wrap" style="text-align:right;">
+                      <span class="card-metric-age" title="${durationText}">${timeAgo(c.created_timestamp)}</span>
+                      <span class="card-metric-exact" style="display:block; font-size:9.5px; color:#64748b; font-variant-numeric:tabular-nums; margin-top:1px;" title="${formatFullTimestamp(c.created_timestamp)}">${formatExactDateTime(c.created_timestamp)}</span>
+                    </div>
+                  </div>
 
                   ${colConfig.actions ? `
                     <div class="card-footer-row">
@@ -5269,18 +4846,11 @@
                         ${c.social_website ? `<a href="${c.social_website}" target="_blank" class="gmgn-action-btn" title="Website" onclick="event.stopPropagation()">🌐</a>` : ''}
                         ${c.social_twitter ? `<a href="${c.social_twitter}" target="_blank" class="gmgn-action-btn" title="Twitter / X" onclick="event.stopPropagation()">𝕏</a>` : ''}
                       </div>
-                      <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="card-buy-btn" title="Instant Buy on GMGN (${quickBuySolAmount} SOL)" onclick="event.stopPropagation()">
-                        ⚡ Buy ${quickBuySolAmount} SOL
+                      <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="card-buy-btn" title="Instant Buy on GMGN" onclick="event.stopPropagation()">
+                        ⚡ Buy
                       </a>
                     </div>
                   ` : ''}
-                </div>
-              </div>
-            `;
-          }).join('')}
-        </div>
-      `;
-    }
                 </div>
               </div>
             `;
@@ -5614,11 +5184,11 @@
                 <div class="table-token-info">
                   <div style="display:flex; align-items:center; gap:6px;">
                     <button class="star-btn-tbl ${isSaved ? 'saved' : ''}" onclick="event.stopPropagation(); toggleSaveCoin('${c.mint}')" title="${isSaved ? 'Remove from Saved' : 'Add to Saved'}">${isSaved ? '★' : '☆'}</button>
-                    <span style="font-family:var(--font-display); font-weight:700; color:#fff; font-size:13px;">${escapeHtml(c.name)}</span>
-                    <span class="coin-ticker" style="font-family:var(--font-mono); font-size:11.5px; color:#38bdf8;">$${escapeHtml(c.symbol)}</span>
+                    <span style="font-weight:700; color:#fff; font-size:13px;">${escapeHtml(c.name)}</span>
+                    <span class="coin-ticker">$${escapeHtml(c.symbol)}</span>
                   </div>
                   <div class="token-sub-row">
-                    <div class="mint-row" style="font-family:var(--font-mono);">
+                    <div class="mint-row">
                       <span>${c.mint.slice(0, 4)}...${c.mint.slice(-4)}</span>
                       <button class="copy-mint-btn" onclick="copyMint('${c.mint}', this)" title="Copy Mint">📋</button>
                     </div>
@@ -5636,7 +5206,7 @@
                         <button class="tbl-action-btn" onclick="event.stopPropagation(); openCoinListsModal('${c.mint}', '${escapeHtml(c.name)}', '${escapeHtml(c.symbol)}')" title="Add to Custom List">
                           📑
                         </button>
-                        <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="tbl-buy-btn" title="Instant Buy on GMGN (${quickBuySolAmount} SOL)">
+                        <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="tbl-buy-btn" title="Instant Buy on GMGN">
                           ⚡ Buy
                         </a>
                       </div>
@@ -5655,39 +5225,33 @@
             </td>
           `;
         case 'mcap':
-          return `<td data-col="mcap" style="font-family: var(--font-mono); font-weight:700; color:#fff; font-size:13px; font-variant-numeric:tabular-nums;">${formatUsd(c.market_cap_usd)}</td>`;
+          return `<td data-col="mcap" style="font-weight:700; color:#fff; font-size:13px; font-variant-numeric:tabular-nums;">${formatUsd(c.market_cap_usd)}</td>`;
         case 'ath':
           const rowAth = Math.max(c.ath_market_cap || 0, c.market_cap_usd || 0);
-          return `<td data-col="ath" style="font-family: var(--font-mono); font-weight:700; color:#38bdf8; font-size:13px; font-variant-numeric:tabular-nums;" title="All-Time High Market Cap">${formatUsd(rowAth)}</td>`;
+          return `<td data-col="ath" style="font-weight:700; color:#38bdf8; font-size:13px; font-variant-numeric:tabular-nums;" title="All-Time High Market Cap">${formatUsd(rowAth)}</td>`;
         case 'migrated':
           const rowIsMig = c.is_migrated === 1 || (c.market_cap_usd >= 69000) || (c.ath_market_cap >= 69000);
-          const rowBondingPct = Math.min(100, Math.max(1, Math.round(((c.market_cap_usd || 0) / 69000) * 100)));
           return `
             <td data-col="migrated">
               ${rowIsMig
                 ? `<span class="badge-migrated" title="Graduated & migrated to Raydium">🎓 Migrated</span>`
-                : `<div class="table-bonding-wrap" title="Bonding curve progress: ${rowBondingPct}% (${formatUsd(c.market_cap_usd)} / $69K)">
-                     <div style="display:flex; justify-content:space-between; align-items:center;">
-                       <span class="badge-bonding-mini">💊 ${rowBondingPct}%</span>
-                     </div>
-                     <div class="table-bonding-track"><div class="table-bonding-fill" style="width:${rowBondingPct}%;"></div></div>
-                   </div>`
+                : `<span class="badge-bonding" title="Still on Pump.fun bonding curve">💊 Bonding</span>`
               }
             </td>
           `;
         case 'vol':
-          return `<td data-col="vol" class="${getVolColorClass(vol)}" style="font-family: var(--font-mono); font-weight:700; font-size:13px; font-variant-numeric:tabular-nums;">${formatUsd(vol)}</td>`;
+          return `<td data-col="vol" class="${getVolColorClass(vol)}" style="font-weight:700; font-size:13px; font-variant-numeric:tabular-nums;">${formatUsd(vol)}</td>`;
         case 'gain':
-          return `<td data-col="gain"><span class="gain-badge ${gainBadgeClass}" style="font-family: var(--font-mono); font-variant-numeric:tabular-nums;">${gainSign}${gainPct}%</span></td>`;
+          return `<td data-col="gain"><span class="gain-badge ${gainBadgeClass}">${gainSign}${gainPct}%</span></td>`;
         case 'created':
           return `
-            <td data-col="created" style="font-family: var(--font-mono); font-size:12px; font-variant-numeric:tabular-nums; line-height:1.35; padding-top:6px; padding-bottom:6px;">
+            <td data-col="created" style="font-size:12px; font-variant-numeric:tabular-nums; line-height:1.35; padding-top:6px; padding-bottom:6px;">
               <div style="font-weight:600; color:var(--text-primary, #f1f5f9);">${timeAgo(c.created_timestamp)}</div>
               <div class="exact-date-sub" title="${formatFullTimestamp(c.created_timestamp)}">${formatExactDateTime(c.created_timestamp)}</div>
             </td>
           `;
         case 'duration':
-          return `<td data-col="duration" style="font-family: var(--font-mono); font-size:12px; font-variant-numeric:tabular-nums;">${durationHtml}</td>`;
+          return `<td data-col="duration" style="font-size:12px; font-variant-numeric:tabular-nums;">${durationHtml}</td>`;
         default:
           return '';
       }
@@ -5994,11 +5558,6 @@
     document.getElementById('btnViewGrid').classList.toggle('active', currentView === 'grid');
     document.getElementById('btnViewList').classList.toggle('active', currentView === 'list');
     document.getElementById('btnViewSplit').classList.toggle('active', currentView === 'split');
-
-    // Set initial SOL quick-buy preset state
-    document.querySelectorAll('.sol-preset-pill').forEach(btn => {
-      btn.classList.toggle('active', btn.getAttribute('data-amount') === quickBuySolAmount);
-    });
 
     renderDrawerColumns();
     renderSavedFilterPresets();
