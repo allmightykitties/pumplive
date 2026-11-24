@@ -572,6 +572,8 @@ export function getAnalytics(timeframe = 'all') {
 
   const hourlyLaunches = Array(24).fill(0);
   const hourlyVolume = Array(24).fill(0);
+  const hourlyMcapSum = Array(24).fill(0);
+  const hourlyTopTokens = Array(24).fill(null);
 
   const mcapTiers = {
     '< $5K': 0,
@@ -613,6 +615,15 @@ export function getAnalytics(timeframe = 'all') {
         const h = d.getUTCHours();
         hourlyLaunches[h]++;
         hourlyVolume[h] += vol;
+        hourlyMcapSum[h] += (c.market_cap_usd || 0);
+        if (!hourlyTopTokens[h] || vol > (hourlyTopTokens[h].volume || 0)) {
+          hourlyTopTokens[h] = {
+            symbol: c.symbol || 'UNKNOWN',
+            name: c.name || '',
+            mint: c.mint || '',
+            volume: Math.round(vol * 100) / 100
+          };
+        }
       }
     }
 
@@ -653,6 +664,45 @@ export function getAnalytics(timeframe = 'all') {
     }
   }
 
+  const hourlyAvgMcap = hourlyLaunches.map((count, h) => count > 0 ? Math.round(hourlyMcapSum[h] / count) : 0);
+  const hourlyVolPerCoin = hourlyLaunches.map((count, h) => count > 0 ? Math.round(hourlyVolume[h] / count) : 0);
+
+  const peakHoursRanking = Array.from({ length: 24 }, (_, h) => ({
+    hour: h,
+    hour_label: `${String(h).padStart(2, '0')}:00 UTC`,
+    volume: Math.round(hourlyVolume[h] * 100) / 100,
+    launches: hourlyLaunches[h],
+    avg_mcap: hourlyAvgMcap[h],
+    vol_per_coin: hourlyVolPerCoin[h],
+    top_token: hourlyTopTokens[h] || null
+  })).sort((a, b) => b.volume - a.volume);
+
+  const sessionDefs = [
+    { id: 'us_night', name: 'US Evening / Night', flag: '🇺🇸', hours: [20, 21, 22, 23, 0, 1], range: '20:00 - 02:00 UTC' },
+    { id: 'asia_morning', name: 'Asia Morning / DeGen', flag: '🌏', hours: [2, 3, 4, 5, 6, 7], range: '02:00 - 08:00 UTC' },
+    { id: 'europe_day', name: 'Europe London Day', flag: '🇪🇺', hours: [8, 9, 10, 11, 12, 13], range: '08:00 - 14:00 UTC' },
+    { id: 'us_day', name: 'US Day / Open', flag: '🌎', hours: [14, 15, 16, 17, 18, 19], range: '14:00 - 20:00 UTC' }
+  ];
+
+  const tradingSessions = sessionDefs.map(s => {
+    let sVol = 0;
+    let sLaunches = 0;
+    s.hours.forEach(h => {
+      sVol += hourlyVolume[h];
+      sLaunches += hourlyLaunches[h];
+    });
+    const pct = totalVolume24h > 0 ? Number(((sVol / totalVolume24h) * 100).toFixed(1)) : 0;
+    return {
+      id: s.id,
+      name: s.name,
+      flag: s.flag,
+      range: s.range,
+      volume: Math.round(sVol * 100) / 100,
+      launches: sLaunches,
+      volume_pct: pct
+    };
+  });
+
   const sortedByVol = [...coins].sort((a, b) => (b.volume_24h_usd || 0) - (a.volume_24h_usd || 0)).slice(0, 10);
   const sortedByGain = [...coins].sort((a, b) => (b.gain_pct || 0) - (a.gain_pct || 0)).slice(0, 10);
   const topMigrated = [...coins].filter(c => c.is_migrated === 1 || (c.market_cap_usd || 0) >= 69000).sort((a, b) => (b.volume_24h_usd || 0) - (a.volume_24h_usd || 0)).slice(0, 10);
@@ -675,6 +725,11 @@ export function getAnalytics(timeframe = 'all') {
     },
     hourly_launches: hourlyLaunches,
     hourly_volume: hourlyVolume.map(v => Math.round(v * 100) / 100),
+    hourly_avg_mcap: hourlyAvgMcap,
+    hourly_vol_per_coin: hourlyVolPerCoin,
+    hourly_top_tokens: hourlyTopTokens,
+    peak_hours_ranking: peakHoursRanking,
+    trading_sessions: tradingSessions,
     migration_breakdown: {
       migrated: migratedCount,
       bonding_live: bondingLiveCount,

@@ -934,28 +934,176 @@
       color: #000;
     }
 
+    /* Interactive Timeline Hero Section */
+    .analytics-interactive-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+    }
+    .analytics-interactive-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+    .analytics-interactive-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .analytics-btn-pill-group {
+      display: flex;
+      background: #0b0e14;
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .analytics-pill-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      padding: 5px 11px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .analytics-pill-btn:hover { color: #fff; }
+    .analytics-pill-btn.active {
+      background: #1e2638;
+      color: #00FFA3;
+    }
+    .analytics-metric-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #131926;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #38bdf8;
+    }
+    .analytics-interactive-canvas-box {
+      position: relative;
+      width: 100%;
+      height: 320px;
+    }
+
+    /* Peak Volume & Timing Intelligence Cards */
+    .analytics-timing-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1.35fr 1fr;
+      gap: 14px;
+    }
+    .analytics-timing-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .analytics-timing-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .analytics-peak-rank-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      border-radius: 8px;
+      font-size: 12px;
+    }
+    .analytics-session-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 6px 8px;
+      background: rgba(255, 255, 255, 0.015);
+      border-radius: 6px;
+    }
+    .analytics-session-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+    }
+    .analytics-session-progress {
+      height: 5px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+    }
+    .analytics-session-bar {
+      height: 100%;
+      border-radius: 9999px;
+      transition: width 0.3s;
+    }
+    .analytics-advisory-box {
+      padding: 10px 12px;
+      background: rgba(0, 255, 163, 0.05);
+      border: 1px solid rgba(0, 255, 163, 0.2);
+      border-radius: 8px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+    .analytics-advisory-box strong {
+      color: #00FFA3;
+    }
+
     /* Light Theme Analytics Overrides */
     body.light-theme .analytics-header-bar,
     body.light-theme .analytics-kpi-card,
     body.light-theme .analytics-chart-card,
-    body.light-theme .analytics-table-card {
+    body.light-theme .analytics-table-card,
+    body.light-theme .analytics-interactive-card,
+    body.light-theme .analytics-timing-card {
       background: #ffffff !important;
       border-color: #e2e8f0 !important;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04) !important;
     }
     body.light-theme .analytics-title-group h2,
     body.light-theme .analytics-kpi-value,
     body.light-theme .analytics-chart-head h3,
-    body.light-theme .analytics-lb-name {
+    body.light-theme .analytics-lb-name,
+    body.light-theme .analytics-timing-title {
       color: #0f172a !important;
     }
-    body.light-theme .analytics-tf-group {
+    body.light-theme .analytics-tf-group,
+    body.light-theme .analytics-btn-pill-group {
       background: #e2e8f0 !important;
       border-color: #cbd5e1 !important;
     }
-    body.light-theme .analytics-tf-btn {
+    body.light-theme .analytics-tf-btn,
+    body.light-theme .analytics-pill-btn {
       color: #475569 !important;
     }
-    body.light-theme .analytics-tf-btn.active {
+    body.light-theme .analytics-tf-btn.active,
+    body.light-theme .analytics-pill-btn.active {
       background: #cbd5e1 !important;
       color: #0f172a !important;
     }
@@ -964,15 +1112,31 @@
       border-color: #cbd5e1 !important;
       color: #0f172a !important;
     }
-    body.light-theme .analytics-dur-row {
+    body.light-theme .analytics-dur-row,
+    body.light-theme .analytics-peak-rank-item,
+    body.light-theme .analytics-session-row {
       background: #f8fafc !important;
       border-color: #e2e8f0 !important;
     }
     body.light-theme .analytics-dur-label {
       color: #0f172a !important;
     }
-    body.light-theme .analytics-dur-bar-bg {
+    body.light-theme .analytics-dur-bar-bg,
+    body.light-theme .analytics-session-progress {
       background: #e2e8f0 !important;
+    }
+    body.light-theme .analytics-metric-badge {
+      background: #f1f5f9 !important;
+      border-color: #cbd5e1 !important;
+      color: #0284c7 !important;
+    }
+    body.light-theme .analytics-advisory-box {
+      background: rgba(16, 185, 129, 0.06) !important;
+      border-color: rgba(16, 185, 129, 0.25) !important;
+      color: #334155 !important;
+    }
+    body.light-theme .analytics-advisory-box strong {
+      color: #059669 !important;
     }
     body.light-theme .analytics-lb-tab.active {
       background: #e2e8f0 !important;
@@ -990,6 +1154,9 @@
         grid-template-columns: 1fr;
       }
       .analytics-bottom-grid {
+        grid-template-columns: 1fr;
+      }
+      .analytics-timing-grid {
         grid-template-columns: 1fr;
       }
     }
@@ -6645,6 +6812,99 @@
     let lastAnalyticsData = null;
     let analyticsActiveCharts = {};
     let analyticsActiveLbTab = 'volume';
+    let analyticsTimelineMetric = 'volume'; // 'volume' | 'launches' | 'avg_mcap' | 'vol_per_coin'
+    let analyticsTimelineType = 'line'; // 'line' | 'bar'
+    let analyticsTimelineTz = 'utc'; // 'utc' | 'local'
+
+    function setTimelineMetric(metric) {
+      analyticsTimelineMetric = metric;
+      document.querySelectorAll('[data-timeline-metric]').forEach(b => {
+        b.classList.toggle('active', b.dataset.timelineMetric === metric);
+      });
+      if (lastAnalyticsData) renderInteractiveTimelineChart(lastAnalyticsData);
+    }
+
+    function setTimelineType(type) {
+      analyticsTimelineType = type;
+      document.querySelectorAll('[data-timeline-type]').forEach(b => {
+        b.classList.toggle('active', b.dataset.timelineType === type);
+      });
+      if (lastAnalyticsData) renderInteractiveTimelineChart(lastAnalyticsData);
+    }
+
+    function setTimelineTz(tz) {
+      analyticsTimelineTz = tz;
+      document.querySelectorAll('[data-timeline-tz]').forEach(b => {
+        b.classList.toggle('active', b.dataset.timelineTz === tz);
+      });
+      if (lastAnalyticsData) {
+        renderInteractiveTimelineChart(lastAnalyticsData);
+        const peakListEl = document.getElementById('peakHoursRankingList');
+        if (peakListEl) peakListEl.innerHTML = renderPeakHoursHtml(lastAnalyticsData.peak_hours_ranking, tz);
+      }
+    }
+
+    function formatTimelineHourLabel(hUtc, tz) {
+      if (tz === 'local') {
+        const d = new Date();
+        d.setUTCHours(hUtc, 0, 0, 0);
+        return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      }
+      return `${String(hUtc).padStart(2, '0')}:00 UTC`;
+    }
+
+    function renderPeakHoursHtml(ranking, tz) {
+      if (!ranking || ranking.length === 0) return `<div style="color:var(--text-muted); font-size:12px;">No peak data</div>`;
+      const medals = ['🥇', '🥈', '🥉'];
+      return ranking.slice(0, 3).map((item, i) => {
+        const timeLbl = formatTimelineHourLabel(item.hour, tz);
+        const tokenBadge = item.top_token ? `<span style="color:#00ffa3; font-weight:700;">$${escapeHtml(item.top_token.symbol)}</span> (${formatUsd(item.top_token.volume)})` : 'None';
+        return `
+          <div class="analytics-peak-rank-item">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span style="font-size:14px;">${medals[i] || '#' + (i + 1)}</span>
+              <div>
+                <div style="font-weight:700; color:var(--text); font-size:12.5px;">${timeLbl}</div>
+                <div style="font-size:10.5px; color:var(--text-muted);">Top: ${tokenBadge}</div>
+              </div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-family:ui-monospace, monospace; font-weight:800; color:#38bdf8; font-size:12.5px;">${formatUsd(item.volume)}</div>
+              <div style="font-size:10.5px; color:var(--text-muted);">${item.launches} launches</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderTradingSessionsHtml(sessions, totalVol) {
+      if (!sessions || sessions.length === 0) return `<div style="color:var(--text-muted); font-size:12px;">No session data</div>`;
+      const colors = ['#38BDF8', '#00FFA3', '#F59E0B', '#8B5CF6'];
+      return sessions.map((s, i) => {
+        const barColor = colors[i % colors.length];
+        return `
+          <div class="analytics-session-row">
+            <div class="analytics-session-meta">
+              <span style="font-weight:700; color:var(--text);">${s.flag} ${escapeHtml(s.name)}</span>
+              <span style="font-family:ui-monospace, monospace; font-weight:700; color:${barColor};">${formatUsd(s.volume)} <span style="color:var(--text-muted); font-weight:normal;">(${s.volume_pct}%)</span></span>
+            </div>
+            <div class="analytics-session-progress">
+              <div class="analytics-session-bar" style="width:${Math.min(100, Math.max(2, s.volume_pct))}%; background:${barColor};"></div>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--text-muted);">
+              <span>${escapeHtml(s.range)}</span>
+              <span>${s.launches} launches</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function getSessionsTopShare(sessions) {
+      if (!sessions || sessions.length < 2) return 80;
+      const top2 = (sessions[0]?.volume_pct || 0) + (sessions[1]?.volume_pct || 0);
+      return Math.round(top2);
+    }
 
     async function loadAnalyticsData() {
       try {
@@ -6781,6 +7041,112 @@
             </div>
           </div>
 
+          <!-- Interactive Time-Series Chart (CoinMarketCap / TradingView Style Hero) -->
+          <div class="analytics-interactive-card">
+            <div class="analytics-interactive-head">
+              <div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span style="font-size:16px;">📈</span>
+                  <h3 style="font-size:16px; font-weight:800; color:var(--text); margin:0;">
+                    Interactive Liquidity & Volume Time-Series
+                  </h3>
+                  <span style="font-size:10.5px; font-weight:700; background:rgba(0,255,163,0.12); color:#00ffa3; border:1px solid rgba(0,255,163,0.3); padding:2px 7px; border-radius:9999px;">
+                    LIVE 24H CLOCK
+                  </span>
+                </div>
+                <p style="font-size:12px; color:var(--text-muted); margin:4px 0 0 0;">
+                  Hover across hours to inspect volume, launches, average market cap, and peak tokens in real-time
+                </p>
+              </div>
+
+              <!-- Interactive Controls Toolbar -->
+              <div class="analytics-interactive-toolbar">
+                <!-- Metric Selector Pills -->
+                <div class="analytics-btn-pill-group" title="Select data metric to plot">
+                  <button class="analytics-pill-btn ${analyticsTimelineMetric === 'volume' ? 'active' : ''}" data-timeline-metric="volume" onclick="setTimelineMetric('volume')">
+                    Volume ($)
+                  </button>
+                  <button class="analytics-pill-btn ${analyticsTimelineMetric === 'launches' ? 'active' : ''}" data-timeline-metric="launches" onclick="setTimelineMetric('launches')">
+                    Launches (#)
+                  </button>
+                  <button class="analytics-pill-btn ${analyticsTimelineMetric === 'avg_mcap' ? 'active' : ''}" data-timeline-metric="avg_mcap" onclick="setTimelineMetric('avg_mcap')">
+                    Avg MCAP ($)
+                  </button>
+                  <button class="analytics-pill-btn ${analyticsTimelineMetric === 'vol_per_coin' ? 'active' : ''}" data-timeline-metric="vol_per_coin" onclick="setTimelineMetric('vol_per_coin')">
+                    Vol / Token ($)
+                  </button>
+                </div>
+
+                <!-- Chart Type (Area Curve vs Bar Histogram) -->
+                <div class="analytics-btn-pill-group" title="Chart display style">
+                  <button class="analytics-pill-btn ${analyticsTimelineType === 'line' ? 'active' : ''}" data-timeline-type="line" onclick="setTimelineType('line')" title="Smooth Area Curve">
+                    📈 Area
+                  </button>
+                  <button class="analytics-pill-btn ${analyticsTimelineType === 'bar' ? 'active' : ''}" data-timeline-type="bar" onclick="setTimelineType('bar')" title="Bar Histogram">
+                    📊 Bar
+                  </button>
+                </div>
+
+                <!-- Timezone Selector (UTC vs Local) -->
+                <div class="analytics-btn-pill-group" title="Switch between UTC and your local timezone">
+                  <button class="analytics-pill-btn ${analyticsTimelineTz === 'utc' ? 'active' : ''}" data-timeline-tz="utc" onclick="setTimelineTz('utc')">
+                    🌐 UTC
+                  </button>
+                  <button class="analytics-pill-btn ${analyticsTimelineTz === 'local' ? 'active' : ''}" data-timeline-tz="local" onclick="setTimelineTz('local')">
+                    🕒 Local
+                  </button>
+                </div>
+
+                <!-- Floating Peak / Live Value Badge -->
+                <div id="interactiveValueBadge" class="analytics-metric-badge">
+                  Peak: ...
+                </div>
+              </div>
+            </div>
+
+            <div class="analytics-interactive-canvas-box">
+              <canvas id="chartTimelineInteractive"></canvas>
+            </div>
+          </div>
+
+          <!-- Peak Volume & Timing Intelligence Cards (Direct Answer to When Coins Get Most Volume) -->
+          <div class="analytics-timing-grid">
+            <!-- 1. Top Peak Volume Windows -->
+            <div class="analytics-timing-card">
+              <div class="analytics-timing-title">
+                <span>🔥 Peak Volume Windows</span>
+                <span style="font-size:10.5px; color:#00ffa3; font-weight:600;">Ranked</span>
+              </div>
+              <div id="peakHoursRankingList" style="display:flex; flex-direction:column; gap:8px;">
+                ${renderPeakHoursHtml(data.peak_hours_ranking, analyticsTimelineTz)}
+              </div>
+            </div>
+
+            <!-- 2. Global Trading Sessions -->
+            <div class="analytics-timing-card">
+              <div class="analytics-timing-title">
+                <span>🌍 Global Trading Sessions Liquidity</span>
+                <span style="font-size:10.5px; color:var(--text-muted); font-weight:600;">24H Share</span>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                ${renderTradingSessionsHtml(data.trading_sessions, sum.total_volume_24h)}
+              </div>
+            </div>
+
+            <!-- 3. Launch Window Strategy Advisory -->
+            <div class="analytics-timing-card">
+              <div class="analytics-timing-title">
+                <span>💡 Timing Strategy Advisory</span>
+                <span style="font-size:10.5px; color:#38bdf8; font-weight:600;">Optimal</span>
+              </div>
+              <div class="analytics-advisory-box">
+                <div><strong>Liquidity Peak:</strong> ${peakVolHourFormatted} generates the highest trading volume (${formatUsd(sum.peak_volume_usd)}), making it the prime window for high-slippage liquidity.</div>
+                <div style="margin-top:6px;"><strong>Launch Window:</strong> US Evening (20-02 UTC) & Asia DeGen (02-08 UTC) hold <strong>${getSessionsTopShare(data.trading_sessions)}%</strong> of 24h liquidity.</div>
+                <div style="margin-top:6px;"><strong>Alpha Tip:</strong> Launching during session transitions captures overlapping global trader order books.</div>
+              </div>
+            </div>
+          </div>
+
           <!-- Charts Row 1: Hourly Launches & Migration Status -->
           <div class="analytics-charts-grid">
             <div class="analytics-chart-card">
@@ -6892,6 +7258,9 @@
         setTimeout(() => renderAnalyticsCharts(data), 200);
         return;
       }
+
+      // Render Hero Interactive Timeline Chart
+      renderInteractiveTimelineChart(data);
 
       const isLight = document.body.classList.contains('light-theme');
       const textColor = isLight ? '#475569' : '#94a3b8';
@@ -7097,6 +7466,184 @@
           }
         });
       }
+    }
+
+    function renderInteractiveTimelineChart(data) {
+      const canvas = document.getElementById('chartTimelineInteractive');
+      if (!canvas || typeof Chart === 'undefined') return;
+
+      if (analyticsActiveCharts.timelineInteractive) {
+        analyticsActiveCharts.timelineInteractive.destroy();
+      }
+
+      const isLight = document.body.classList.contains('light-theme');
+      const textColor = isLight ? '#475569' : '#94a3b8';
+      const gridColor = isLight ? 'rgba(0, 0, 0, 0.05)' : 'rgba(255, 255, 255, 0.06)';
+      const tooltipBg = isLight ? '#ffffff' : '#0f172a';
+      const tooltipText = isLight ? '#0f172a' : '#ffffff';
+      const tooltipBorder = isLight ? '#cbd5e1' : '#334155';
+
+      const labels = Array.from({ length: 24 }, (_, h) => formatTimelineHourLabel(h, analyticsTimelineTz));
+
+      let datasetValues = [];
+      let datasetLabel = '';
+      let isCurrency = true;
+      let primaryColor = '#38bdf8';
+      let gradientStart = 'rgba(56, 189, 248, 0.38)';
+      let gradientEnd = 'rgba(56, 189, 248, 0.00)';
+
+      if (analyticsTimelineMetric === 'launches') {
+        datasetValues = data.hourly_launches;
+        datasetLabel = 'Token Launches (#)';
+        isCurrency = false;
+        primaryColor = '#00FFA3';
+        gradientStart = 'rgba(0, 255, 163, 0.35)';
+        gradientEnd = 'rgba(0, 255, 163, 0.00)';
+      } else if (analyticsTimelineMetric === 'avg_mcap') {
+        datasetValues = data.hourly_avg_mcap || Array(24).fill(0);
+        datasetLabel = 'Average Market Cap ($)';
+        isCurrency = true;
+        primaryColor = '#a855f7';
+        gradientStart = 'rgba(168, 85, 247, 0.35)';
+        gradientEnd = 'rgba(168, 85, 247, 0.00)';
+      } else if (analyticsTimelineMetric === 'vol_per_coin') {
+        datasetValues = data.hourly_vol_per_coin || Array(24).fill(0);
+        datasetLabel = 'Volume per Token ($)';
+        isCurrency = true;
+        primaryColor = '#f59e0b';
+        gradientStart = 'rgba(245, 158, 11, 0.35)';
+        gradientEnd = 'rgba(245, 158, 11, 0.00)';
+      } else {
+        datasetValues = data.hourly_volume;
+        datasetLabel = 'Trading Volume ($)';
+        isCurrency = true;
+        primaryColor = '#38bdf8';
+        gradientStart = 'rgba(56, 189, 248, 0.40)';
+        gradientEnd = 'rgba(56, 189, 248, 0.00)';
+      }
+
+      // Compute peak value and hour for the badge
+      let peakVal = 0;
+      let peakIdx = 0;
+      datasetValues.forEach((v, idx) => {
+        if (v > peakVal) {
+          peakVal = v;
+          peakIdx = idx;
+        }
+      });
+
+      const badgeEl = document.getElementById('interactiveValueBadge');
+      const formatVal = (v) => isCurrency ? formatUsd(v) : `${v.toLocaleString()} launches`;
+      const resetBadge = () => {
+        if (badgeEl) {
+          badgeEl.innerHTML = `<span style="color:var(--text-muted); font-size:11px; font-weight:normal;">Peak:</span> ${formatVal(peakVal)} <span style="font-size:10.5px; opacity:0.8;">@ ${formatTimelineHourLabel(peakIdx, analyticsTimelineTz)}</span>`;
+        }
+      };
+      resetBadge();
+
+      const ctx = canvas.getContext('2d');
+      const gradient = ctx.createLinearGradient(0, 0, 0, 300);
+      gradient.addColorStop(0, gradientStart);
+      gradient.addColorStop(1, gradientEnd);
+
+      const chartType = analyticsTimelineType === 'bar' ? 'bar' : 'line';
+
+      analyticsActiveCharts.timelineInteractive = new Chart(canvas, {
+        type: chartType,
+        data: {
+          labels: labels,
+          datasets: [{
+            label: datasetLabel,
+            data: datasetValues,
+            borderColor: primaryColor,
+            borderWidth: chartType === 'bar' ? 1 : 2.5,
+            backgroundColor: chartType === 'bar' ? primaryColor : gradient,
+            fill: chartType !== 'bar',
+            tension: 0.38,
+            pointRadius: chartType === 'bar' ? 0 : 2.5,
+            pointHoverRadius: 6,
+            pointBackgroundColor: primaryColor,
+            pointBorderColor: '#ffffff',
+            pointBorderWidth: 1.5,
+            borderRadius: chartType === 'bar' ? 4 : 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            mode: 'index',
+            intersect: false
+          },
+          onHover: (event, activeElements) => {
+            if (activeElements && activeElements.length > 0) {
+              const idx = activeElements[0].index;
+              const hoverVal = datasetValues[idx];
+              if (badgeEl) {
+                badgeEl.innerHTML = `<span style="color:${primaryColor}; font-weight:800;">${formatVal(hoverVal)}</span> <span style="font-size:10.5px; color:var(--text-muted);">@ ${formatTimelineHourLabel(idx, analyticsTimelineTz)}</span>`;
+              }
+            } else {
+              resetBadge();
+            }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: tooltipBg,
+              titleColor: tooltipText,
+              bodyColor: tooltipText,
+              borderColor: tooltipBorder,
+              borderWidth: 1,
+              padding: 12,
+              titleFont: { weight: 'bold', size: 13 },
+              callbacks: {
+                title: (items) => {
+                  if (!items || items.length === 0) return '';
+                  const h = items[0].dataIndex;
+                  return `${formatTimelineHourLabel(h, 'utc')} • ${formatTimelineHourLabel(h, 'local')} Local`;
+                },
+                label: (ctx) => ` ${datasetLabel}: ${formatVal(ctx.parsed.y)}`,
+                afterBody: (items) => {
+                  if (!items || items.length === 0) return [];
+                  const h = items[0].dataIndex;
+                  const vol = data.hourly_volume[h] || 0;
+                  const launches = data.hourly_launches[h] || 0;
+                  const topTok = data.hourly_top_tokens ? data.hourly_top_tokens[h] : null;
+                  const lines = [
+                    `Volume: ${formatUsd(vol)}`,
+                    `Launches: ${launches} tokens`
+                  ];
+                  if (topTok) {
+                    lines.push(`Top Coin: $${topTok.symbol} (${formatUsd(topTok.volume)})`);
+                  }
+                  return lines;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: {
+                color: textColor,
+                font: { size: 10 },
+                maxRotation: 0,
+                autoSkip: true,
+                maxTicksLimit: 12
+              }
+            },
+            y: {
+              beginAtZero: true,
+              grid: { color: gridColor },
+              ticks: {
+                color: textColor,
+                font: { size: 10 },
+                callback: (val) => isCurrency ? formatUsd(val) : val.toLocaleString()
+              }
+            }
+          }
+        }
+      });
     }
 
     function getLeaderboardHtml(data, tab) {

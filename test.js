@@ -246,6 +246,10 @@ const analyticsAll = getAnalytics('all');
 assert(analyticsAll && analyticsAll.summary, 'getAnalytics must return summary');
 assert(analyticsAll.hourly_launches && analyticsAll.hourly_launches.length === 24, 'hourly_launches must have 24 hours');
 assert(analyticsAll.hourly_volume && analyticsAll.hourly_volume.length === 24, 'hourly_volume must have 24 hours');
+assert(analyticsAll.hourly_avg_mcap && analyticsAll.hourly_avg_mcap.length === 24, 'hourly_avg_mcap must have 24 hours');
+assert(analyticsAll.hourly_vol_per_coin && analyticsAll.hourly_vol_per_coin.length === 24, 'hourly_vol_per_coin must have 24 hours');
+assert(Array.isArray(analyticsAll.peak_hours_ranking) && analyticsAll.peak_hours_ranking.length === 24, 'peak_hours_ranking must have 24 hours');
+assert(Array.isArray(analyticsAll.trading_sessions) && analyticsAll.trading_sessions.length === 4, 'trading_sessions must have 4 sessions');
 assert(analyticsAll.migration_breakdown && typeof analyticsAll.migration_breakdown.migrated === 'number', 'migration_breakdown must contain counts');
 assert(analyticsAll.mcap_tiers && typeof analyticsAll.mcap_tiers['< $5K'] === 'number', 'mcap_tiers must contain brackets');
 assert(Array.isArray(analyticsAll.duration_stats), 'duration_stats must be an array');
@@ -260,11 +264,30 @@ assert(indexHtml.includes('function renderAnalyticsCharts'), 'index.html must de
 assert(indexHtml.includes('chart.min.js'), 'index.html must load Chart.js');
 console.log('✓ Test 16 Passed: Launch & Volume Analytics API, charts, and dashboard UI verified');
 
-// 17. Test Locked Header & Footer Terminal Viewport App Shell Layout
+// 17. Test Interactive CoinMarketCap-Style Time-Series Chart & Peak Timing Intelligence
+assert(indexHtml.includes('id="chartTimelineInteractive"'), 'index.html must contain chartTimelineInteractive canvas');
+assert(indexHtml.includes('function renderInteractiveTimelineChart'), 'index.html must define renderInteractiveTimelineChart');
+assert(indexHtml.includes('function setTimelineMetric'), 'index.html must define setTimelineMetric');
+assert(indexHtml.includes('function setTimelineType'), 'index.html must define setTimelineType');
+assert(indexHtml.includes('function setTimelineTz'), 'index.html must define setTimelineTz');
+assert(indexHtml.includes('class="analytics-interactive-card"'), 'index.html must include analytics-interactive-card container');
+assert(indexHtml.includes('class="analytics-timing-grid"'), 'index.html must include analytics-timing-grid container');
+assert(indexHtml.includes('id="peakHoursRankingList"'), 'index.html must include peakHoursRankingList container');
+assert(indexHtml.includes('data-timeline-metric="volume"'), 'index.html must have Volume metric selector button');
+assert(indexHtml.includes('data-timeline-metric="launches"'), 'index.html must have Launches metric selector button');
+assert(indexHtml.includes('data-timeline-metric="avg_mcap"'), 'index.html must have Avg MCAP metric selector button');
+assert(indexHtml.includes('data-timeline-metric="vol_per_coin"'), 'index.html must have Vol / Token metric selector button');
+assert(indexHtml.includes('data-timeline-type="line"'), 'index.html must have Area Curve type toggle');
+assert(indexHtml.includes('data-timeline-type="bar"'), 'index.html must have Bar Histogram type toggle');
+assert(indexHtml.includes('data-timeline-tz="utc"'), 'index.html must have UTC timezone toggle');
+assert(indexHtml.includes('data-timeline-tz="local"'), 'index.html must have Local timezone toggle');
+console.log('✓ Test 17 Passed: Interactive Time-Series Hero Chart, CMC controls, and Peak Timing Intelligence verified');
+
+// 18. Test Locked Header & Footer Terminal Viewport App Shell Layout
 assert(indexHtml.includes('class="bottom-dock"'), 'index.html must include bottom-dock container');
 assert(indexHtml.includes('id="paginationContainer"'), 'index.html must include paginationContainer');
 assert(indexHtml.includes('.data-table thead th'), 'index.html must style sticky table headers');
 assert(indexHtml.includes('#contentContainer'), 'index.html must include scrollable contentContainer');
-console.log('✓ Test 17 Passed: Locked header, locked bottom dock & scrollable data container verified');
+console.log('✓ Test 18 Passed: Locked header, locked bottom dock & scrollable data container verified');
 
 console.log('🎉 ALL EXTENDED TESTS PASSED!');
