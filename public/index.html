@@ -7899,20 +7899,6 @@
       }
     }
 
-          <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:8px; font-size:11.5px;">
-            <div><span style="color:var(--text-muted);">Launches:</span> <strong>${hourData.launches}</strong></div>
-            <div><span style="color:var(--text-muted);">Volume:</span> <strong style="color:#00ffa3;">${formatUsd(hourData.volume)}</strong></div>
-            <div><span style="color:var(--text-muted);">Vol/Coin:</span> <strong style="color:#f59e0b;">${formatUsd(hourData.vol_per_coin)}</strong></div>
-            <div><span style="color:var(--text-muted);">Graduation:</span> <strong style="color:#38bdf8;">${hourData.migration_rate}% (${hourData.migrated})</strong></div>
-          </div>
-
-          <div style="font-size:11.5px; color:var(--text-muted);">
-            Avg MCAP: <strong>${formatUsd(hourData.avg_mcap)}</strong> &bull; Top Performer: ${topTokenHtml}
-          </div>
-        `;
-      }
-    }
-
     function renderLaunchCalculatorHtml(data) {
       if (!data || !data.launch_calculator) return '';
       return `
@@ -8076,6 +8062,29 @@
       const peakVolHourFormatted = formatTimelineHourLabel(sum.peak_volume_hour);
       const avgDurationMins = sum.avg_duration_sec > 0 ? `${Math.round(sum.avg_duration_sec / 60)}m` : '0m';
 
+      // Dynamic KPI card labels & values based on selected timeframe
+      let tfLaunchesLabel = 'Total Launches Tracked';
+      let tfVolumeLabel = 'Total 24H Volume';
+      let displayedVol = sum.total_volume_24h;
+      let tfVolumeSub = `1H Vol: <strong>${formatUsd(sum.total_volume_1h)}</strong> &bull; Avg: <strong>${formatUsd(sum.total_launches > 0 ? sum.total_volume_24h / sum.total_launches : 0)}/coin</strong>`;
+
+      if (analyticsTimeframe === '24h') {
+        tfLaunchesLabel = '24H Launches Tracked';
+        tfVolumeLabel = 'Total 24H Volume';
+        displayedVol = sum.total_volume_24h;
+        tfVolumeSub = `1H Vol: <strong>${formatUsd(sum.total_volume_1h)}</strong> &bull; Avg: <strong>${formatUsd(sum.total_launches > 0 ? sum.total_volume_24h / sum.total_launches : 0)}/coin</strong>`;
+      } else if (analyticsTimeframe === '7d') {
+        tfLaunchesLabel = '7D Launches Tracked';
+        tfVolumeLabel = 'Total 7D Volume';
+        displayedVol = sum.total_volume_timeframe || sum.total_volume_24h;
+        tfVolumeSub = `24H Vol: <strong>${formatUsd(sum.total_volume_24h)}</strong> &bull; Avg: <strong>${formatUsd(sum.total_launches > 0 ? displayedVol / sum.total_launches : 0)}/coin</strong>`;
+      } else if (analyticsTimeframe === 'all') {
+        tfLaunchesLabel = 'All-Time Launches Tracked';
+        tfVolumeLabel = 'All-Time Tracked Volume';
+        displayedVol = sum.total_volume_24h;
+        tfVolumeSub = `Across all <strong>${sum.total_launches}</strong> coins &bull; Avg: <strong>${formatUsd(sum.total_launches > 0 ? sum.total_volume_24h / sum.total_launches : 0)}/coin</strong>`;
+      }
+
       container.innerHTML = `
         <div class="analytics-dashboard">
           <!-- Header Bar -->
@@ -8099,29 +8108,6 @@
               </button>
             </div>
           </div>
-
-          // Dynamic KPI card labels & values based on selected timeframe
-          let tfLaunchesLabel = 'Total Launches Tracked';
-          let tfVolumeLabel = 'Total 24H Volume';
-          let displayedVol = sum.total_volume_24h;
-          let tfVolumeSub = `1H Vol: <strong>${formatUsd(sum.total_volume_1h)}</strong> &bull; Avg: <strong>${formatUsd(sum.total_launches > 0 ? sum.total_volume_24h / sum.total_launches : 0)}/coin</strong>`;
-
-          if (analyticsTimeframe === '24h') {
-            tfLaunchesLabel = '24H Launches Tracked';
-            tfVolumeLabel = 'Total 24H Volume';
-            displayedVol = sum.total_volume_24h;
-            tfVolumeSub = `1H Vol: <strong>${formatUsd(sum.total_volume_1h)}</strong> &bull; Avg: <strong>${formatUsd(sum.total_launches > 0 ? sum.total_volume_24h / sum.total_launches : 0)}/coin</strong>`;
-          } else if (analyticsTimeframe === '7d') {
-            tfLaunchesLabel = '7D Launches Tracked';
-            tfVolumeLabel = 'Total 7D Volume';
-            displayedVol = sum.total_volume_timeframe || sum.total_volume_24h;
-            tfVolumeSub = `24H Vol: <strong>${formatUsd(sum.total_volume_24h)}</strong> &bull; Avg: <strong>${formatUsd(sum.total_launches > 0 ? displayedVol / sum.total_launches : 0)}/coin</strong>`;
-          } else if (analyticsTimeframe === 'all') {
-            tfLaunchesLabel = 'All-Time Launches Tracked';
-            tfVolumeLabel = 'All-Time Tracked Volume';
-            displayedVol = sum.total_volume_24h;
-            tfVolumeSub = `Across all <strong>${sum.total_launches}</strong> coins &bull; Avg: <strong>${formatUsd(sum.total_launches > 0 ? sum.total_volume_24h / sum.total_launches : 0)}/coin</strong>`;
-          }
 
           <!-- KPI Executive Overview -->
           <div class="analytics-kpi-grid">
