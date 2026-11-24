@@ -478,7 +478,11 @@ export function queryCoins({
       orderStr = 'num_participants DESC';
       break;
     case 'duration':
+    case 'duration_desc':
       orderStr = 'total_stream_duration_sec DESC';
+      break;
+    case 'duration_asc':
+      orderStr = 'total_stream_duration_sec ASC';
       break;
     case 'gain':
       orderStr = '(market_cap_usd - initial_mcap_usd) DESC';

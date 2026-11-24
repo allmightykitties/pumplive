@@ -215,4 +215,15 @@ assert(indexHtml.includes('stream: 260'), 'defaultColWidths must have stream >= 
 assert(indexHtml.includes('created: 165'), 'defaultColWidths must have created >= 165px for timestamps');
 console.log('✓ Test 13 Passed: Column text alignment settings and uncrushed spacious layout verified');
 
+// 14. Test Created & Duration Filter Popovers & Functions
+assert(indexHtml.includes('function setCreatedFilter'), 'index.html must define setCreatedFilter');
+assert(indexHtml.includes('function setDurationFilter'), 'index.html must define setDurationFilter');
+assert(indexHtml.includes('Filter Created / Age'), 'index.html must contain Created / Age popover header');
+assert(indexHtml.includes('Filter Stream Duration') || indexHtml.includes('Filter Duration'), 'index.html must contain Duration popover header');
+const durDescSort = queryCoins({ sort: 'duration_desc' });
+assert(Array.isArray(durDescSort.rows), 'duration_desc query must return array');
+const durAscSort = queryCoins({ sort: 'duration_asc' });
+assert(Array.isArray(durAscSort.rows), 'duration_asc query must return array');
+console.log('✓ Test 14 Passed: Created and duration column filter popovers & sort verified');
+
 console.log('🎉 ALL EXTENDED TESTS PASSED!');

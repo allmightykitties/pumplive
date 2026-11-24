@@ -723,6 +723,11 @@
       color: #e2e8f0;
       animation: popoverFadeIn 0.12s ease-out;
     }
+    th:last-child .col-popover,
+    th:nth-last-child(2) .col-popover {
+      left: auto;
+      right: 0;
+    }
     @keyframes popoverFadeIn {
       from { opacity: 0; transform: translateY(-4px); }
       to { opacity: 1; transform: translateY(0); }
@@ -2626,6 +2631,8 @@
               <option value="900">&gt; 15 mins</option>
               <option value="1800">&gt; 30 mins</option>
               <option value="3600">&gt; 1 hour</option>
+              <option value="7200">&gt; 2 hours</option>
+              <option value="14400">&gt; 4 hours</option>
             </select>
           </div>
 
@@ -2633,6 +2640,9 @@
             <label>Created / Age:</label>
             <select id="filterAge" onchange="applyMetricFilters()">
               <option value="0">Any Age</option>
+              <option value="300">&lt; 5 mins old</option>
+              <option value="900">&lt; 15 mins old</option>
+              <option value="1800">&lt; 30 mins old</option>
               <option value="3600">&lt; 1 hour old</option>
               <option value="21600">&lt; 6 hours old</option>
               <option value="86400">&lt; 24 hours old</option>
@@ -4300,9 +4310,9 @@
       } else if (col === 'gain') {
         newSort = (select.value === 'gain') ? 'newest' : 'gain';
       } else if (col === 'created') {
-        newSort = (select.value === 'newest') ? 'oldest' : 'newest';
+        newSort = (select.value === 'newest' || select.value === 'created_desc') ? 'oldest' : 'newest';
       } else if (col === 'duration') {
-        newSort = (select.value === 'duration') ? 'newest' : 'duration';
+        newSort = (select.value === 'duration' || select.value === 'duration_desc') ? 'duration_asc' : 'duration';
       } else if (col === 'status') {
         newSort = (select.value === 'recent_live') ? 'ended' : 'recent_live';
       }
@@ -4332,10 +4342,13 @@
       }
       if (col === 'gain' && current === 'gain') return ' ▼';
       if (col === 'created') {
-        if (current === 'newest') return ' ▼';
-        if (current === 'oldest') return ' ▲';
+        if (current === 'newest' || current === 'created_desc') return ' ▼';
+        if (current === 'oldest' || current === 'created_asc') return ' ▲';
       }
-      if (col === 'duration' && current === 'duration') return ' ▼';
+      if (col === 'duration') {
+        if (current === 'duration' || current === 'duration_desc') return ' ▼';
+        if (current === 'duration_asc') return ' ▲';
+      }
       return '';
     }
 
@@ -4405,6 +4418,20 @@
     function setMigrationFilter(val) {
       const el = document.getElementById('filterMigration');
       if (el) el.value = val;
+      closeAllColFilters();
+      applyMetricFilters();
+    }
+
+    function setCreatedFilter(val) {
+      const el = document.getElementById('filterAge');
+      if (el) el.value = String(val);
+      closeAllColFilters();
+      applyMetricFilters();
+    }
+
+    function setDurationFilter(val) {
+      const el = document.getElementById('filterDuration');
+      if (el) el.value = String(val);
       closeAllColFilters();
       applyMetricFilters();
     }
@@ -4832,7 +4859,7 @@
       `;
     }
 
-    function renderColHeader(colKey, activeVol, activeMcap, activeGain, activeAth = 0, activeMigration = 'all') {
+    function renderColHeader(colKey, activeVol, activeMcap, activeGain, activeAth = 0, activeMigration = 'all', activeAge = 0, activeDuration = 0) {
       const w = colWidths[colKey] || defaultColWidths[colKey] || 120;
       const resizerHtml = `<div class="col-resizer" data-col="${colKey}" title="Drag to adjust column width • Double-click to reset"></div>`;
 
@@ -5058,20 +5085,72 @@
           `;
         case 'created':
           return `
-            <th class="sortable-th col-draggable th-resizable" data-col="created" onclick="toggleSort('created')" style="width:${w}px; min-width:${w}px; " title="Drag handle to reorder • Click to sort by Age / Created">
+            <th class="th-col-header col-draggable th-resizable" data-col="created" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
-                <span>CREATED${getSortIndicator('created')}</span>
+                <span class="col-title-btn" onclick="toggleSort('created')" title="Click to sort by Age / Created (Newest / Oldest)">
+                  CREATED<span class="sort-indicator">${getSortIndicator('created')}</span>
+                </span>
+                <button class="col-filter-btn ${activeAge > 0 ? 'active' : ''}" onclick="toggleColPopover(this, event)" title="Filter Created / Age">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
+                  ${activeAge > 0 ? `<span class="col-filter-dot"></span>` : ''}
+                </button>
+                <div class="col-popover" style="display: none;" onclick="event.stopPropagation()">
+                  <div class="col-popover-header">
+                    <span>Filter Created / Age</span>
+                    <button class="col-popover-close" onclick="closeAllColFilters()">&times;</button>
+                  </div>
+                  <div class="col-popover-list">
+                    <button class="col-popover-item ${activeAge === 0 ? 'selected' : ''}" onclick="setCreatedFilter(0)">All Ages</button>
+                    <button class="col-popover-item ${activeAge === 300 ? 'selected' : ''}" onclick="setCreatedFilter(300)">⚡ &lt; 5 mins old</button>
+                    <button class="col-popover-item ${activeAge === 900 ? 'selected' : ''}" onclick="setCreatedFilter(900)">⚡ &lt; 15 mins old</button>
+                    <button class="col-popover-item ${activeAge === 1800 ? 'selected' : ''}" onclick="setCreatedFilter(1800)">⚡ &lt; 30 mins old</button>
+                    <button class="col-popover-item ${activeAge === 3600 ? 'selected' : ''}" onclick="setCreatedFilter(3600)">🕐 &lt; 1 hour old</button>
+                    <button class="col-popover-item ${activeAge === 21600 ? 'selected' : ''}" onclick="setCreatedFilter(21600)">🕕 &lt; 6 hours old</button>
+                    <button class="col-popover-item ${activeAge === 86400 ? 'selected' : ''}" onclick="setCreatedFilter(86400)">📅 &lt; 24 hours old</button>
+                    <button class="col-popover-item ${activeAge === 604800 ? 'selected' : ''}" onclick="setCreatedFilter(604800)">📆 &lt; 7 days old</button>
+                    <div class="col-popover-divider"></div>
+                    <div class="col-popover-section-label">Quick Sort</div>
+                    <button class="col-popover-item" onclick="setSort('created_desc')">▼ Newest Created First</button>
+                    <button class="col-popover-item" onclick="setSort('created_asc')">▲ Oldest Created First</button>
+                  </div>
+                </div>
               </div>
               ${resizerHtml}
             </th>
           `;
         case 'duration':
           return `
-            <th class="sortable-th col-draggable th-resizable" data-col="duration" onclick="toggleSort('duration')" style="width:${w}px; min-width:${w}px; " title="Drag handle to reorder • Click to sort by Duration">
+            <th class="th-col-header col-draggable th-resizable" data-col="duration" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
-                <span>DURATION${getSortIndicator('duration')}</span>
+                <span class="col-title-btn" onclick="toggleSort('duration')" title="Click to sort by Stream Duration (Longest / Shortest)">
+                  DURATION<span class="sort-indicator">${getSortIndicator('duration')}</span>
+                </span>
+                <button class="col-filter-btn ${activeDuration > 0 ? 'active' : ''}" onclick="toggleColPopover(this, event)" title="Filter Stream Duration">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
+                  ${activeDuration > 0 ? `<span class="col-filter-dot"></span>` : ''}
+                </button>
+                <div class="col-popover" style="display: none;" onclick="event.stopPropagation()">
+                  <div class="col-popover-header">
+                    <span>Filter Duration</span>
+                    <button class="col-popover-close" onclick="closeAllColFilters()">&times;</button>
+                  </div>
+                  <div class="col-popover-list">
+                    <button class="col-popover-item ${activeDuration === 0 ? 'selected' : ''}" onclick="setDurationFilter(0)">Any Duration</button>
+                    <button class="col-popover-item ${activeDuration === 120 ? 'selected' : ''}" onclick="setDurationFilter(120)">&gt; 2 mins</button>
+                    <button class="col-popover-item ${activeDuration === 300 ? 'selected' : ''}" onclick="setDurationFilter(300)">&gt; 5 mins</button>
+                    <button class="col-popover-item ${activeDuration === 900 ? 'selected' : ''}" onclick="setDurationFilter(900)">&gt; 15 mins</button>
+                    <button class="col-popover-item ${activeDuration === 1800 ? 'selected' : ''}" onclick="setDurationFilter(1800)">&gt; 30 mins</button>
+                    <button class="col-popover-item ${activeDuration === 3600 ? 'selected' : ''}" onclick="setDurationFilter(3600)">&gt; 1 hour</button>
+                    <button class="col-popover-item ${activeDuration === 7200 ? 'selected' : ''}" onclick="setDurationFilter(7200)">&gt; 2 hours</button>
+                    <button class="col-popover-item ${activeDuration === 14400 ? 'selected' : ''}" onclick="setDurationFilter(14400)">&gt; 4 hours</button>
+                    <div class="col-popover-divider"></div>
+                    <div class="col-popover-section-label">Quick Sort</div>
+                    <button class="col-popover-item" onclick="setSort('duration')">▼ Longest Stream First</button>
+                    <button class="col-popover-item" onclick="setSort('duration_asc')">▲ Shortest Stream First</button>
+                  </div>
+                </div>
               </div>
               ${resizerHtml}
             </th>
@@ -5212,6 +5291,8 @@
       const activeGain = document.getElementById('filterGain')?.value || 'all';
       const activeAth = parseFloat(document.getElementById('filterMinAth')?.value || 0);
       const activeMigration = document.getElementById('filterMigration')?.value || 'all';
+      const activeAge = parseInt(document.getElementById('filterAge')?.value || 0, 10);
+      const activeDuration = parseInt(document.getElementById('filterDuration')?.value || 0, 10);
       const visibleCols = colOrder.filter(k => colConfig[k] !== false);
 
       return `
@@ -5221,7 +5302,7 @@
           </colgroup>
           <thead>
             <tr>
-              ${visibleCols.map(colKey => renderColHeader(colKey, activeVol, activeMcap, activeGain, activeAth, activeMigration)).join('')}
+              ${visibleCols.map(colKey => renderColHeader(colKey, activeVol, activeMcap, activeGain, activeAth, activeMigration, activeAge, activeDuration)).join('')}
             </tr>
           </thead>
           <tbody>
