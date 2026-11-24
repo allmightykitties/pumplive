@@ -3,7 +3,7 @@ import { readFileSync, existsSync, statSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
-import { queryCoins, getStats, getCoinByMint } from './db.js';
+import { queryCoins, getStats, getCoinByMint, getAnalytics } from './db.js';
 import { startTracker, stopTracker, trackerStats } from './tracker.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -118,6 +118,13 @@ const server = createServer((req, res) => {
       sol_change_24h: solPriceCache.change24h,
       tracker: trackerStats
     });
+  }
+
+  // API: Get Launch & Volume Analytics
+  if (pathname === '/api/analytics') {
+    const timeframe = parsedUrl.searchParams.get('timeframe') || 'all';
+    const analytics = getAnalytics(timeframe);
+    return sendJson(res, 200, analytics);
   }
 
   // API: Single coin lookup

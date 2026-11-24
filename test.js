@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { processLiveCoinsBatch, updateDexDataForCoins, queryCoins, getStats } from './db.js';
+import { processLiveCoinsBatch, updateDexDataForCoins, queryCoins, getStats, getAnalytics } from './db.js';
 
 console.log('🧪 Starting extended self-check verification...');
 
@@ -236,5 +236,24 @@ assert(indexHtml.includes('function updateThemeUI'), 'index.html must define upd
 assert(indexHtml.includes('html.light-theme') && indexHtml.includes('body.light-theme'), 'index.html must define light-theme styles');
 assert(indexHtml.includes('/icons/logo.png'), 'Brand identity logo must remain preserved');
 console.log('✓ Test 15 Passed: Rearranged telemetry capsule, action buttons & Dark/Light mode verified');
+
+// 16. Test Launch & Volume Analytics Hub (API and UI Integration)
+const analyticsAll = getAnalytics('all');
+assert(analyticsAll && analyticsAll.summary, 'getAnalytics must return summary');
+assert(analyticsAll.hourly_launches && analyticsAll.hourly_launches.length === 24, 'hourly_launches must have 24 hours');
+assert(analyticsAll.hourly_volume && analyticsAll.hourly_volume.length === 24, 'hourly_volume must have 24 hours');
+assert(analyticsAll.migration_breakdown && typeof analyticsAll.migration_breakdown.migrated === 'number', 'migration_breakdown must contain counts');
+assert(analyticsAll.mcap_tiers && typeof analyticsAll.mcap_tiers['< $5K'] === 'number', 'mcap_tiers must contain brackets');
+assert(Array.isArray(analyticsAll.duration_stats), 'duration_stats must be an array');
+assert(Array.isArray(analyticsAll.leaderboard.top_volume), 'top_volume leaderboard must be an array');
+
+const analytics24h = getAnalytics('24h');
+assert(analytics24h && analytics24h.summary, 'getAnalytics(24h) must return summary');
+
+assert(indexHtml.includes('id="btnViewAnalytics"'), 'index.html must include Analytics view button');
+assert(indexHtml.includes('function renderAnalyticsView'), 'index.html must define renderAnalyticsView');
+assert(indexHtml.includes('function renderAnalyticsCharts'), 'index.html must define renderAnalyticsCharts');
+assert(indexHtml.includes('chart.min.js'), 'index.html must load Chart.js');
+console.log('✓ Test 16 Passed: Launch & Volume Analytics API, charts, and dashboard UI verified');
 
 console.log('🎉 ALL EXTENDED TESTS PASSED!');

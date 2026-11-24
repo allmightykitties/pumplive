@@ -26,6 +26,7 @@
       } catch (e) {}
     })();
   </script>
+  <script src="/js/chart.min.js"></script>
   <style>
     :root {
       --bg: #0b0e14;
@@ -400,6 +401,396 @@
       .telemetry-item {
         font-size: 11px;
         gap: 4px;
+      }
+    }
+
+    /* Analytics Dashboard Styles */
+    .analytics-dashboard {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      width: 100%;
+      margin-bottom: 24px;
+    }
+    .analytics-header-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 16px 20px;
+    }
+    .analytics-title-group h2 {
+      font-size: 19px;
+      font-weight: 800;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+    }
+    .analytics-title-group p {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+    .analytics-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .analytics-tf-group {
+      display: flex;
+      background: #0b0e14;
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .analytics-tf-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.15s;
+    }
+    .analytics-tf-btn:hover { color: #fff; }
+    .analytics-tf-btn.active {
+      background: #1e2638;
+      color: #00FFA3;
+    }
+    .analytics-refresh-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #131926;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #f1f5f9;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .analytics-refresh-btn:hover {
+      background: #1e2638;
+      border-color: rgba(0, 255, 163, 0.4);
+      color: #00FFA3;
+    }
+
+    /* KPI Grid */
+    .analytics-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+    .analytics-kpi-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+    .analytics-kpi-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(0, 255, 163, 0.3);
+    }
+    .analytics-kpi-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, #00FFA3, #3B82F6);
+      opacity: 0.6;
+    }
+    .analytics-kpi-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .analytics-kpi-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+    .analytics-kpi-icon {
+      font-size: 16px;
+    }
+    .analytics-kpi-value {
+      font-size: 24px;
+      font-weight: 800;
+      color: #ffffff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .analytics-kpi-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.3;
+    }
+
+    /* Charts Grid */
+    .analytics-charts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+    .analytics-chart-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .analytics-chart-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+    .analytics-chart-head h3 {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: #ffffff;
+      margin: 0;
+    }
+    .analytics-chart-head p {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    .analytics-canvas-box {
+      position: relative;
+      width: 100%;
+      height: 240px;
+    }
+
+    /* Bottom Section */
+    .analytics-bottom-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.3fr;
+      gap: 16px;
+    }
+    .analytics-table-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .analytics-dur-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      font-size: 12px;
+    }
+    .analytics-dur-label {
+      font-weight: 600;
+      color: #e2e8f0;
+      width: 85px;
+    }
+    .analytics-dur-count {
+      color: var(--text-muted);
+      font-size: 11px;
+    }
+    .analytics-dur-bar-bg {
+      flex: 1;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 9999px;
+      margin: 0 12px;
+      overflow: hidden;
+    }
+    .analytics-dur-bar-fill {
+      height: 100%;
+      background: #00FFA3;
+      border-radius: 9999px;
+    }
+    .analytics-dur-vol {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 700;
+      color: #00FFA3;
+      width: 75px;
+      text-align: right;
+    }
+
+    /* Leaderboard */
+    .analytics-leaderboard-tabs {
+      display: flex;
+      gap: 6px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding-bottom: 8px;
+    }
+    .analytics-lb-tab {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .analytics-lb-tab.active {
+      background: #1e2638;
+      color: #00FFA3;
+    }
+    .analytics-lb-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-radius: 8px;
+      transition: background 0.15s;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+    }
+    .analytics-lb-row:hover {
+      background: rgba(255, 255, 255, 0.04);
+    }
+    .analytics-lb-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .analytics-lb-rank {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      width: 16px;
+    }
+    .analytics-lb-thumb {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+    .analytics-lb-name {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+    .analytics-lb-symbol {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .analytics-lb-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .analytics-lb-vol {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #00FFA3;
+      text-align: right;
+    }
+    .analytics-lb-buy-btn {
+      background: rgba(0, 255, 163, 0.12);
+      border: 1px solid rgba(0, 255, 163, 0.35);
+      color: #00FFA3;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 10.5px;
+      font-weight: 700;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      transition: all 0.15s;
+    }
+    .analytics-lb-buy-btn:hover {
+      background: #00FFA3;
+      color: #000;
+    }
+
+    /* Light Theme Analytics Overrides */
+    body.light-theme .analytics-header-bar,
+    body.light-theme .analytics-kpi-card,
+    body.light-theme .analytics-chart-card,
+    body.light-theme .analytics-table-card {
+      background: #ffffff !important;
+      border-color: #e2e8f0 !important;
+    }
+    body.light-theme .analytics-title-group h2,
+    body.light-theme .analytics-kpi-value,
+    body.light-theme .analytics-chart-head h3,
+    body.light-theme .analytics-lb-name {
+      color: #0f172a !important;
+    }
+    body.light-theme .analytics-tf-group {
+      background: #e2e8f0 !important;
+      border-color: #cbd5e1 !important;
+    }
+    body.light-theme .analytics-tf-btn {
+      color: #475569 !important;
+    }
+    body.light-theme .analytics-tf-btn.active {
+      background: #cbd5e1 !important;
+      color: #0f172a !important;
+    }
+    body.light-theme .analytics-refresh-btn {
+      background: #f8fafc !important;
+      border-color: #cbd5e1 !important;
+      color: #0f172a !important;
+    }
+    body.light-theme .analytics-dur-row {
+      background: #f8fafc !important;
+      border-color: #e2e8f0 !important;
+    }
+    body.light-theme .analytics-dur-label {
+      color: #0f172a !important;
+    }
+    body.light-theme .analytics-dur-bar-bg {
+      background: #e2e8f0 !important;
+    }
+    body.light-theme .analytics-lb-tab.active {
+      background: #e2e8f0 !important;
+      color: #0f172a !important;
+    }
+    body.light-theme .analytics-lb-row:hover {
+      background: #f8fafc !important;
+    }
+
+    @media (max-width: 1024px) {
+      .analytics-kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .analytics-charts-grid {
+        grid-template-columns: 1fr;
+      }
+      .analytics-bottom-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    @media (max-width: 640px) {
+      .analytics-kpi-grid {
+        grid-template-columns: 1fr;
       }
     }
     .container {
@@ -2715,6 +3106,9 @@
           <button class="view-btn" id="btnViewSplit" onclick="setViewMode('split')">
             ⫴ Dual Columns
           </button>
+          <button class="view-btn" id="btnViewAnalytics" onclick="setViewMode('analytics')" title="Launch and Volume Analytics Dashboard">
+            📊 Analytics
+          </button>
         </div>
       </div>
 
@@ -3316,6 +3710,9 @@
         } else {
           icon.innerHTML = '<circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>';
         }
+      }
+      if (typeof currentView !== 'undefined' && currentView === 'analytics' && typeof lastAnalyticsData !== 'undefined' && lastAnalyticsData) {
+        renderAnalyticsCharts(lastAnalyticsData);
       }
     }
 
@@ -4167,9 +4564,14 @@
     function setViewMode(mode) {
       currentView = mode;
       localStorage.setItem('pump_tracker_view', mode);
-      document.getElementById('btnViewGrid').classList.toggle('active', mode === 'grid');
-      document.getElementById('btnViewList').classList.toggle('active', mode === 'list');
-      document.getElementById('btnViewSplit').classList.toggle('active', mode === 'split');
+      const bGrid = document.getElementById('btnViewGrid');
+      const bList = document.getElementById('btnViewList');
+      const bSplit = document.getElementById('btnViewSplit');
+      const bAnalytics = document.getElementById('btnViewAnalytics');
+      if (bGrid) bGrid.classList.toggle('active', mode === 'grid');
+      if (bList) bList.classList.toggle('active', mode === 'list');
+      if (bSplit) bSplit.classList.toggle('active', mode === 'split');
+      if (bAnalytics) bAnalytics.classList.toggle('active', mode === 'analytics');
       renderCurrentView();
     }
 
@@ -4962,6 +5364,10 @@
 
     function renderCurrentView() {
       const container = document.getElementById('contentContainer');
+      if (currentView === 'analytics') {
+        renderAnalyticsView(container);
+        return;
+      }
       const filtered = getFilteredCoins();
 
       if (!filtered || filtered.length === 0) {
@@ -5846,10 +6252,529 @@
         .replace(/'/g, '&#39;');
     }
 
+    // ==========================================
+    // Analytics Dashboard Implementation
+    // ==========================================
+    let analyticsTimeframe = 'all';
+    let lastAnalyticsData = null;
+    let analyticsActiveCharts = {};
+    let analyticsActiveLbTab = 'volume';
+
+    async function loadAnalyticsData() {
+      try {
+        const res = await fetch(`/api/analytics?timeframe=${analyticsTimeframe}`);
+        if (!res.ok) throw new Error('Analytics fetch error');
+        lastAnalyticsData = await res.json();
+        return lastAnalyticsData;
+      } catch (err) {
+        console.error('Failed to load analytics:', err);
+        return null;
+      }
+    }
+
+    function setAnalyticsTimeframe(tf) {
+      analyticsTimeframe = tf;
+      document.querySelectorAll('.analytics-tf-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.tf === tf);
+      });
+      loadAnalyticsData().then(data => {
+        if (data && currentView === 'analytics') renderAnalyticsDashboardContent(data);
+      });
+    }
+
+    function switchAnalyticsLbTab(tab) {
+      analyticsActiveLbTab = tab;
+      document.querySelectorAll('.analytics-lb-tab').forEach(b => {
+        b.classList.toggle('active', b.dataset.tab === tab);
+      });
+      if (lastAnalyticsData) {
+        const body = document.getElementById('analyticsLeaderboardBody');
+        if (body) body.innerHTML = getLeaderboardHtml(lastAnalyticsData, tab);
+      }
+    }
+
+    async function refreshAnalyticsData() {
+      const btn = document.querySelector('.analytics-refresh-btn');
+      if (btn) btn.innerHTML = '<span>↻</span> Refreshing...';
+      const data = await loadAnalyticsData();
+      if (data && currentView === 'analytics') renderAnalyticsDashboardContent(data);
+    }
+
+    async function renderAnalyticsView(container) {
+      if (!lastAnalyticsData) {
+        container.innerHTML = `
+          <div style="text-align:center; padding: 60px 20px; color:var(--text-muted);">
+            <div class="spinner" style="margin: 0 auto 16px;"></div>
+            <div style="font-size:15px; font-weight:600; color:var(--text);">Loading Launch & Volume Analytics Dashboard...</div>
+            <div style="font-size:12px; margin-top:4px;">Aggregating 24/7 coin launch distributions and liquidity metrics</div>
+          </div>
+        `;
+        const data = await loadAnalyticsData();
+        if (!data) {
+          container.innerHTML = `<div class="empty-state"><h3>Unable to load analytics</h3><p>Please refresh the page to retry.</p></div>`;
+          return;
+        }
+      }
+      renderAnalyticsDashboardContent(lastAnalyticsData);
+    }
+
+    function renderAnalyticsDashboardContent(data) {
+      const container = document.getElementById('contentContainer');
+      if (!container || currentView !== 'analytics') return;
+
+      const sum = data.summary;
+      const peakHourFormatted = `${String(sum.peak_launch_hour).padStart(2, '0')}:00 UTC`;
+      const peakVolHourFormatted = `${String(sum.peak_volume_hour).padStart(2, '0')}:00 UTC`;
+      const avgDurationMins = sum.avg_duration_sec > 0 ? `${Math.round(sum.avg_duration_sec / 60)}m` : '0m';
+
+      container.innerHTML = `
+        <div class="analytics-dashboard">
+          <!-- Header Bar -->
+          <div class="analytics-header-bar">
+            <div class="analytics-title-group">
+              <h2><span>📊</span> Token Launch & Volume Analytics Hub</h2>
+              <p>Real-time statistical intelligence across all livestream coin launches, hourly activity windows, and migration trajectories</p>
+            </div>
+            <div class="analytics-controls">
+              <div class="analytics-tf-group">
+                <button class="analytics-tf-btn ${analyticsTimeframe === '24h' ? 'active' : ''}" data-tf="24h" onclick="setAnalyticsTimeframe('24h')">24H</button>
+                <button class="analytics-tf-btn ${analyticsTimeframe === '7d' ? 'active' : ''}" data-tf="7d" onclick="setAnalyticsTimeframe('7d')">7D</button>
+                <button class="analytics-tf-btn ${analyticsTimeframe === 'all' ? 'active' : ''}" data-tf="all" onclick="setAnalyticsTimeframe('all')">All Time</button>
+              </div>
+              <button class="analytics-refresh-btn" onclick="refreshAnalyticsData()" title="Reload real-time analytics">
+                <span>↻</span> Refresh
+              </button>
+            </div>
+          </div>
+
+          <!-- KPI Executive Overview -->
+          <div class="analytics-kpi-grid">
+            <div class="analytics-kpi-card">
+              <div class="analytics-kpi-header">
+                <span class="analytics-kpi-label">Total Launches Tracked</span>
+                <span class="analytics-kpi-icon">🚀</span>
+              </div>
+              <div class="analytics-kpi-value">${sum.total_launches.toLocaleString()}</div>
+              <div class="analytics-kpi-sub">
+                <span style="color:#ef4444;">● ${sum.bonding_live_count} Live</span> &bull; 
+                <span style="color:#00ffa3;">⚡ ${sum.migrated_count} Migrated</span>
+              </div>
+            </div>
+
+            <div class="analytics-kpi-card">
+              <div class="analytics-kpi-header">
+                <span class="analytics-kpi-label">Total 24H Volume</span>
+                <span class="analytics-kpi-icon">💰</span>
+              </div>
+              <div class="analytics-kpi-value" style="color:#00ffa3;">${formatUsd(sum.total_volume_24h)}</div>
+              <div class="analytics-kpi-sub">
+                1H Vol: <strong>${formatUsd(sum.total_volume_1h)}</strong> &bull; Avg: <strong>${formatUsd(sum.total_launches > 0 ? sum.total_volume_24h / sum.total_launches : 0)}/coin</strong>
+              </div>
+            </div>
+
+            <div class="analytics-kpi-card">
+              <div class="analytics-kpi-header">
+                <span class="analytics-kpi-label">Peak Launch Window</span>
+                <span class="analytics-kpi-icon">⏰</span>
+              </div>
+              <div class="analytics-kpi-value" style="color:#38bdf8;">${peakHourFormatted}</div>
+              <div class="analytics-kpi-sub">
+                <strong>${sum.peak_launch_count}</strong> coin launches (${sum.total_launches > 0 ? Math.round((sum.peak_launch_count / sum.total_launches) * 100) : 0}% of all launches)
+              </div>
+            </div>
+
+            <div class="analytics-kpi-card">
+              <div class="analytics-kpi-header">
+                <span class="analytics-kpi-label">Raydium Migration Rate</span>
+                <span class="analytics-kpi-icon">⚡</span>
+              </div>
+              <div class="analytics-kpi-value" style="color:#f59e0b;">${sum.migration_rate_pct}%</div>
+              <div class="analytics-kpi-sub">
+                <strong>${sum.migrated_count}</strong> completed curves &bull; Avg stream: <strong>${avgDurationMins}</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Charts Row 1: Hourly Launches & Migration Status -->
+          <div class="analytics-charts-grid">
+            <div class="analytics-chart-card">
+              <div class="analytics-chart-head">
+                <div>
+                  <h3>Hourly Launch Distribution (24-Hour Clock)</h3>
+                  <p>When token creators launch coins throughout the 24 hours of the day (UTC)</p>
+                </div>
+                <span style="font-size:11px; font-weight:700; color:#00ffa3; background:rgba(0,255,163,0.1); padding:2px 8px; border-radius:4px;">
+                  Peak: ${peakHourFormatted}
+                </span>
+              </div>
+              <div class="analytics-canvas-box">
+                <canvas id="chartHourlyLaunches"></canvas>
+              </div>
+            </div>
+
+            <div class="analytics-chart-card">
+              <div class="analytics-chart-head">
+                <div>
+                  <h3>Launch Status & Liquidity Migration</h3>
+                  <p>Ratio of tokens migrating to Raydium DEX vs remaining in bonding curve</p>
+                </div>
+                <span style="font-size:11px; font-weight:700; color:#f59e0b; background:rgba(245,158,11,0.1); padding:2px 8px; border-radius:4px;">
+                  ${sum.migrated_count} Graduated
+                </span>
+              </div>
+              <div class="analytics-canvas-box">
+                <canvas id="chartMigrationDonut"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Charts Row 2: Hourly Trading Volume & Market Cap Tiers -->
+          <div class="analytics-charts-grid">
+            <div class="analytics-chart-card">
+              <div class="analytics-chart-head">
+                <div>
+                  <h3>Hourly Trading Volume Distribution</h3>
+                  <p>Aggregated USD trading volume across the day — reveals peak liquidity windows</p>
+                </div>
+                <span style="font-size:11px; font-weight:700; color:#00ffa3; background:rgba(0,255,163,0.1); padding:2px 8px; border-radius:4px;">
+                  Peak Vol: ${peakVolHourFormatted} (${formatUsd(sum.peak_volume_usd)})
+                </span>
+              </div>
+              <div class="analytics-canvas-box">
+                <canvas id="chartHourlyVolume"></canvas>
+              </div>
+            </div>
+
+            <div class="analytics-chart-card">
+              <div class="analytics-chart-head">
+                <div>
+                  <h3>Market Cap Tier Distribution</h3>
+                  <p>Number of launches currently situated in each market capitalization tier</p>
+                </div>
+                <span style="font-size:11px; font-weight:700; color:#38bdf8; background:rgba(56,189,248,0.1); padding:2px 8px; border-radius:4px;">
+                  ${sum.total_launches} Tokens
+                </span>
+              </div>
+              <div class="analytics-canvas-box">
+                <canvas id="chartMcapTiers"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Row: Stream Duration Performance & Leaderboard -->
+          <div class="analytics-bottom-grid">
+            <!-- Stream Duration Breakdown -->
+            <div class="analytics-table-card">
+              <div class="analytics-chart-head">
+                <div>
+                  <h3>Stream Duration vs Success</h3>
+                  <p>Livestream broadcast duration bracket distribution & trading volume</p>
+                </div>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                ${renderDurationStatsHtml(data.duration_stats, sum.total_launches)}
+              </div>
+            </div>
+
+            <!-- Top Token Launches Leaderboard -->
+            <div class="analytics-table-card">
+              <div class="analytics-chart-head" style="margin-bottom: -4px;">
+                <div>
+                  <h3>Top Launch Performance Leaderboard</h3>
+                  <p>Highest volume and top gaining tokens discovered on PumpLive</p>
+                </div>
+              </div>
+              <div class="analytics-leaderboard-tabs">
+                <button class="analytics-lb-tab ${analyticsActiveLbTab === 'volume' ? 'active' : ''}" data-tab="volume" onclick="switchAnalyticsLbTab('volume')">🔥 Highest Volume</button>
+                <button class="analytics-lb-tab ${analyticsActiveLbTab === 'gainers' ? 'active' : ''}" data-tab="gainers" onclick="switchAnalyticsLbTab('gainers')">🚀 Top Gainers</button>
+                <button class="analytics-lb-tab ${analyticsActiveLbTab === 'migrated' ? 'active' : ''}" data-tab="migrated" onclick="switchAnalyticsLbTab('migrated')">⚡ Migrated Raydium</button>
+              </div>
+              <div id="analyticsLeaderboardBody" style="display:flex; flex-direction:column; gap:2px;">
+                ${getLeaderboardHtml(data, analyticsActiveLbTab)}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Render Chart.js Canvas Charts
+      renderAnalyticsCharts(data);
+    }
+
+    function renderAnalyticsCharts(data) {
+      if (typeof Chart === 'undefined') {
+        setTimeout(() => renderAnalyticsCharts(data), 200);
+        return;
+      }
+
+      const isLight = document.body.classList.contains('light-theme');
+      const textColor = isLight ? '#475569' : '#94a3b8';
+      const gridColor = isLight ? 'rgba(0, 0, 0, 0.05)' : 'rgba(255, 255, 255, 0.06)';
+      const tooltipBg = isLight ? '#ffffff' : '#0f172a';
+      const tooltipText = isLight ? '#0f172a' : '#ffffff';
+      const tooltipBorder = isLight ? '#cbd5e1' : '#334155';
+
+      // 1. Hourly Launches Chart
+      const ctxLaunches = document.getElementById('chartHourlyLaunches');
+      if (ctxLaunches) {
+        if (analyticsActiveCharts.hourlyLaunches) analyticsActiveCharts.hourlyLaunches.destroy();
+        const peak = data.summary.peak_launch_hour;
+        const bgColors = data.hourly_launches.map((_, i) => i === peak ? '#00FFA3' : 'rgba(0, 255, 163, 0.45)');
+        const borderColors = data.hourly_launches.map((_, i) => i === peak ? '#00FFA3' : 'rgba(0, 255, 163, 0.8)');
+
+        analyticsActiveCharts.hourlyLaunches = new Chart(ctxLaunches, {
+          type: 'bar',
+          data: {
+            labels: Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, '0')}:00`),
+            datasets: [{
+              label: 'Token Launches',
+              data: data.hourly_launches,
+              backgroundColor: bgColors,
+              borderColor: borderColors,
+              borderWidth: 1,
+              borderRadius: 4
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: tooltipBg,
+                titleColor: tooltipText,
+                bodyColor: tooltipText,
+                borderColor: tooltipBorder,
+                borderWidth: 1,
+                callbacks: {
+                  label: (ctx) => ` ${ctx.parsed.y} launches (${Math.round((ctx.parsed.y / Math.max(1, data.summary.total_launches)) * 100)}% of total)`
+                }
+              }
+            },
+            scales: {
+              x: {
+                grid: { display: false },
+                ticks: { color: textColor, font: { size: 10 } }
+              },
+              y: {
+                beginAtZero: true,
+                grid: { color: gridColor },
+                ticks: { color: textColor, font: { size: 10 } }
+              }
+            }
+          }
+        });
+      }
+
+      // 2. Migration Status Donut Chart
+      const ctxDonut = document.getElementById('chartMigrationDonut');
+      if (ctxDonut) {
+        if (analyticsActiveCharts.migrationDonut) analyticsActiveCharts.migrationDonut.destroy();
+        const mb = data.migration_breakdown;
+        analyticsActiveCharts.migrationDonut = new Chart(ctxDonut, {
+          type: 'doughnut',
+          data: {
+            labels: ['Migrated (Raydium)', 'Active in Curve', 'Ended in Curve'],
+            datasets: [{
+              data: [mb.migrated, mb.bonding_live, mb.bonding_ended],
+              backgroundColor: ['#00FFA3', '#3B82F6', '#8B5CF6'],
+              borderColor: isLight ? '#ffffff' : '#121722',
+              borderWidth: 2,
+              hoverOffset: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: {
+                position: 'bottom',
+                labels: { color: textColor, font: { size: 11 }, padding: 14 }
+              },
+              tooltip: {
+                backgroundColor: tooltipBg,
+                titleColor: tooltipText,
+                bodyColor: tooltipText,
+                borderColor: tooltipBorder,
+                borderWidth: 1,
+                callbacks: {
+                  label: (ctx) => ` ${ctx.label}: ${ctx.parsed} tokens (${Math.round((ctx.parsed / Math.max(1, data.summary.total_launches)) * 100)}%)`
+                }
+              }
+            },
+            cutout: '68%'
+          }
+        });
+      }
+
+      // 3. Hourly Volume Chart
+      const ctxVolume = document.getElementById('chartHourlyVolume');
+      if (ctxVolume) {
+        if (analyticsActiveCharts.hourlyVolume) analyticsActiveCharts.hourlyVolume.destroy();
+        const peakV = data.summary.peak_volume_hour;
+        const bgColorsV = data.hourly_volume.map((_, i) => i === peakV ? '#38BDF8' : 'rgba(56, 189, 248, 0.45)');
+        const borderColorsV = data.hourly_volume.map((_, i) => i === peakV ? '#38BDF8' : 'rgba(56, 189, 248, 0.8)');
+
+        analyticsActiveCharts.hourlyVolume = new Chart(ctxVolume, {
+          type: 'bar',
+          data: {
+            labels: Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, '0')}:00`),
+            datasets: [{
+              label: 'Trading Volume (USD)',
+              data: data.hourly_volume,
+              backgroundColor: bgColorsV,
+              borderColor: borderColorsV,
+              borderWidth: 1,
+              borderRadius: 4
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: tooltipBg,
+                titleColor: tooltipText,
+                bodyColor: tooltipText,
+                borderColor: tooltipBorder,
+                borderWidth: 1,
+                callbacks: {
+                  label: (ctx) => ` Volume: ${formatUsd(ctx.parsed.y)}`
+                }
+              }
+            },
+            scales: {
+              x: {
+                grid: { display: false },
+                ticks: { color: textColor, font: { size: 10 } }
+              },
+              y: {
+                beginAtZero: true,
+                grid: { color: gridColor },
+                ticks: {
+                  color: textColor,
+                  font: { size: 10 },
+                  callback: (val) => formatUsd(val)
+                }
+              }
+            }
+          }
+        });
+      }
+
+      // 4. Market Cap Tiers Chart
+      const ctxMcap = document.getElementById('chartMcapTiers');
+      if (ctxMcap) {
+        if (analyticsActiveCharts.mcapTiers) analyticsActiveCharts.mcapTiers.destroy();
+        const tierLabels = Object.keys(data.mcap_tiers);
+        const tierValues = Object.values(data.mcap_tiers);
+
+        analyticsActiveCharts.mcapTiers = new Chart(ctxMcap, {
+          type: 'bar',
+          data: {
+            labels: tierLabels,
+            datasets: [{
+              label: 'Tokens in Bracket',
+              data: tierValues,
+              backgroundColor: ['#94A3B8', '#3B82F6', '#8B5CF6', '#F59E0B', '#10B981', '#00FFA3'],
+              borderRadius: 4
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: tooltipBg,
+                titleColor: tooltipText,
+                bodyColor: tooltipText,
+                borderColor: tooltipBorder,
+                borderWidth: 1,
+                callbacks: {
+                  label: (ctx) => ` ${ctx.parsed.y} tokens (${Math.round((ctx.parsed.y / Math.max(1, data.summary.total_launches)) * 100)}%)`
+                }
+              }
+            },
+            scales: {
+              x: {
+                grid: { display: false },
+                ticks: { color: textColor, font: { size: 10 } }
+              },
+              y: {
+                beginAtZero: true,
+                grid: { color: gridColor },
+                ticks: { color: textColor, font: { size: 10 } }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    function getLeaderboardHtml(data, tab) {
+      const list = tab === 'gainers'
+        ? data.leaderboard.top_gainers
+        : (tab === 'migrated' ? data.leaderboard.top_migrated : data.leaderboard.top_volume);
+
+      if (!list || list.length === 0) {
+        return `<div style="text-align:center; padding:20px; color:var(--text-muted); font-size:12px;">No tokens in this category</div>`;
+      }
+
+      return list.slice(0, 6).map((c, i) => {
+        const img = c.image_uri || '/favicon.png';
+        const gainSign = (c.gain_pct || 0) >= 0 ? '+' : '';
+        const gainCls = (c.gain_pct || 0) >= 0 ? 'text-green' : 'text-red';
+        const photonUrl = `https://photon-sol.tinyastro.io/en/r/@pumplivetracker/${c.mint}`;
+        return `
+          <div class="analytics-lb-row">
+            <div class="analytics-lb-left">
+              <span class="analytics-lb-rank">#${i + 1}</span>
+              <img src="${escapeHtml(img)}" class="analytics-lb-thumb" onerror="this.src='/favicon.png'" alt="">
+              <div>
+                <div class="analytics-lb-name">${escapeHtml(c.name || 'Unknown')}</div>
+                <div class="analytics-lb-symbol">$${escapeHtml(c.symbol || '')} &bull; ${formatUsd(c.market_cap_usd || 0)}</div>
+              </div>
+            </div>
+            <div class="analytics-lb-right">
+              <div>
+                <div class="analytics-lb-vol">${formatUsd(c.volume_24h_usd || 0)}</div>
+                <div style="font-size:10.5px; text-align:right;" class="${gainCls}">${gainSign}${c.gain_pct || 0}%</div>
+              </div>
+              <a href="${photonUrl}" target="_blank" rel="noopener" class="analytics-lb-buy-btn" title="Trade on Photon">
+                ⚡ Buy
+              </a>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderDurationStatsHtml(durationStats, totalLaunches) {
+      if (!durationStats || durationStats.length === 0) return '';
+      const maxCount = Math.max(...durationStats.map(d => d.count), 1);
+      return durationStats.map(d => {
+        const pct = Math.round((d.count / maxCount) * 100);
+        return `
+          <div class="analytics-dur-row">
+            <div class="analytics-dur-label">${d.bucket}</div>
+            <span class="analytics-dur-count">${d.count} coins</span>
+            <div class="analytics-dur-bar-bg">
+              <div class="analytics-dur-bar-fill" style="width: ${pct}%;"></div>
+            </div>
+            <div class="analytics-dur-vol">${d.avg_volume > 0 ? formatUsd(d.avg_volume) : '$0'} avg</div>
+          </div>
+        `;
+      }).join('');
+    }
+
     // Set initial view button state
     document.getElementById('btnViewGrid').classList.toggle('active', currentView === 'grid');
     document.getElementById('btnViewList').classList.toggle('active', currentView === 'list');
     document.getElementById('btnViewSplit').classList.toggle('active', currentView === 'split');
+    const bAnalyticsInit = document.getElementById('btnViewAnalytics');
+    if (bAnalyticsInit) bAnalyticsInit.classList.toggle('active', currentView === 'analytics');
 
     renderDrawerColumns();
     renderSavedFilterPresets();

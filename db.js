@@ -535,3 +535,162 @@ export function getStats() {
 export function getCoinByMint(mint) {
   return db.prepare('SELECT * FROM coins WHERE mint = ?').get(mint);
 }
+
+export function getAnalytics(timeframe = 'all') {
+  let whereClause = 'WHERE 1=1';
+  const now = Date.now();
+  if (timeframe === '24h') {
+    const cutoff = now - 24 * 3600 * 1000;
+    whereClause += ` AND (created_timestamp >= ${cutoff} OR (created_timestamp < 10000000000 AND created_timestamp * 1000 >= ${cutoff}))`;
+  } else if (timeframe === '7d') {
+    const cutoff = now - 7 * 24 * 3600 * 1000;
+    whereClause += ` AND (created_timestamp >= ${cutoff} OR (created_timestamp < 10000000000 AND created_timestamp * 1000 >= ${cutoff}))`;
+  }
+
+  const coins = db.prepare(`
+    SELECT
+      mint, name, symbol, image_uri, created_timestamp, is_currently_live,
+      is_migrated, market_cap_usd, ath_market_cap, volume_24h_usd,
+      volume_1h_usd, total_stream_duration_sec, num_participants, peak_participants,
+      initial_mcap_usd,
+      CASE
+        WHEN initial_mcap_usd > 0 THEN ROUND(((market_cap_usd - initial_mcap_usd) / initial_mcap_usd) * 100, 2)
+        ELSE 0
+      END as gain_pct
+    FROM coins
+    ${whereClause}
+  `).all();
+
+  const totalCoins = coins.length;
+  let totalVolume24h = 0;
+  let totalVolume1h = 0;
+  let migratedCount = 0;
+  let bondingLiveCount = 0;
+  let bondingEndedCount = 0;
+  let totalDurationSec = 0;
+  let durationCoinsCount = 0;
+
+  const hourlyLaunches = Array(24).fill(0);
+  const hourlyVolume = Array(24).fill(0);
+
+  const mcapTiers = {
+    '< $5K': 0,
+    '$5K - $10K': 0,
+    '$10K - $25K': 0,
+    '$25K - $50K': 0,
+    '$50K - $100K': 0,
+    '> $100K': 0
+  };
+
+  const durationBuckets = {
+    '< 5m': { count: 0, totalVol: 0 },
+    '5m - 15m': { count: 0, totalVol: 0 },
+    '15m - 30m': { count: 0, totalVol: 0 },
+    '30m - 1h': { count: 0, totalVol: 0 },
+    '1h - 3h': { count: 0, totalVol: 0 },
+    '> 3h': { count: 0, totalVol: 0 }
+  };
+
+  for (const c of coins) {
+    const vol = c.volume_24h_usd || 0;
+    totalVolume24h += vol;
+    totalVolume1h += (c.volume_1h_usd || 0);
+
+    const isMigrated = (c.is_migrated === 1 || (c.market_cap_usd || 0) >= 69000 || (c.ath_market_cap || 0) >= 69000);
+    if (isMigrated) {
+      migratedCount++;
+    } else if (c.is_currently_live === 1) {
+      bondingLiveCount++;
+    } else {
+      bondingEndedCount++;
+    }
+
+    let ts = c.created_timestamp;
+    if (ts) {
+      if (ts < 10000000000) ts *= 1000;
+      const d = new Date(ts);
+      if (!isNaN(d.getTime())) {
+        const h = d.getUTCHours();
+        hourlyLaunches[h]++;
+        hourlyVolume[h] += vol;
+      }
+    }
+
+    const mc = c.market_cap_usd || 0;
+    if (mc < 5000) mcapTiers['< $5K']++;
+    else if (mc < 10000) mcapTiers['$5K - $10K']++;
+    else if (mc < 25000) mcapTiers['$10K - $25K']++;
+    else if (mc < 50000) mcapTiers['$25K - $50K']++;
+    else if (mc < 100000) mcapTiers['$50K - $100K']++;
+    else mcapTiers['> $100K']++;
+
+    const dur = c.total_stream_duration_sec || 0;
+    if (dur > 0) {
+      totalDurationSec += dur;
+      durationCoinsCount++;
+      if (dur < 300) { durationBuckets['< 5m'].count++; durationBuckets['< 5m'].totalVol += vol; }
+      else if (dur < 900) { durationBuckets['5m - 15m'].count++; durationBuckets['5m - 15m'].totalVol += vol; }
+      else if (dur < 1800) { durationBuckets['15m - 30m'].count++; durationBuckets['15m - 30m'].totalVol += vol; }
+      else if (dur < 3600) { durationBuckets['30m - 1h'].count++; durationBuckets['30m - 1h'].totalVol += vol; }
+      else if (dur < 10800) { durationBuckets['1h - 3h'].count++; durationBuckets['1h - 3h'].totalVol += vol; }
+      else { durationBuckets['> 3h'].count++; durationBuckets['> 3h'].totalVol += vol; }
+    }
+  }
+
+  let peakLaunchHour = 0;
+  let peakLaunchCount = 0;
+  let peakVolHour = 0;
+  let peakVolAmount = 0;
+
+  for (let h = 0; h < 24; h++) {
+    if (hourlyLaunches[h] > peakLaunchCount) {
+      peakLaunchCount = hourlyLaunches[h];
+      peakLaunchHour = h;
+    }
+    if (hourlyVolume[h] > peakVolAmount) {
+      peakVolAmount = hourlyVolume[h];
+      peakVolHour = h;
+    }
+  }
+
+  const sortedByVol = [...coins].sort((a, b) => (b.volume_24h_usd || 0) - (a.volume_24h_usd || 0)).slice(0, 10);
+  const sortedByGain = [...coins].sort((a, b) => (b.gain_pct || 0) - (a.gain_pct || 0)).slice(0, 10);
+  const topMigrated = [...coins].filter(c => c.is_migrated === 1 || (c.market_cap_usd || 0) >= 69000).sort((a, b) => (b.volume_24h_usd || 0) - (a.volume_24h_usd || 0)).slice(0, 10);
+
+  return {
+    timeframe,
+    summary: {
+      total_launches: totalCoins,
+      total_volume_24h: Math.round(totalVolume24h * 100) / 100,
+      total_volume_1h: Math.round(totalVolume1h * 100) / 100,
+      migrated_count: migratedCount,
+      bonding_live_count: bondingLiveCount,
+      bonding_ended_count: bondingEndedCount,
+      migration_rate_pct: totalCoins > 0 ? Number(((migratedCount / totalCoins) * 100).toFixed(1)) : 0,
+      peak_launch_hour: peakLaunchHour,
+      peak_launch_count: peakLaunchCount,
+      peak_volume_hour: peakVolHour,
+      peak_volume_usd: Math.round(peakVolAmount * 100) / 100,
+      avg_duration_sec: durationCoinsCount > 0 ? Math.round(totalDurationSec / durationCoinsCount) : 0
+    },
+    hourly_launches: hourlyLaunches,
+    hourly_volume: hourlyVolume.map(v => Math.round(v * 100) / 100),
+    migration_breakdown: {
+      migrated: migratedCount,
+      bonding_live: bondingLiveCount,
+      bonding_ended: bondingEndedCount
+    },
+    mcap_tiers: mcapTiers,
+    duration_stats: Object.entries(durationBuckets).map(([bucket, data]) => ({
+      bucket,
+      count: data.count,
+      total_volume: Math.round(data.totalVol * 100) / 100,
+      avg_volume: data.count > 0 ? Math.round(data.totalVol / data.count) : 0
+    })),
+    leaderboard: {
+      top_volume: sortedByVol,
+      top_gainers: sortedByGain,
+      top_migrated: topMigrated
+    }
+  };
+}
