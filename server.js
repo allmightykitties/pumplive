@@ -162,6 +162,16 @@ if (process.env.NODE_ENV !== 'test') {
   startTracker();
 }
 
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(`\n[Server Error] Port ${PORT} is already in use by another process.`);
+    console.error(`To free port ${PORT}, run: kill $(lsof -t -i :${PORT})`);
+    console.error(`Or start on a different port: PORT=${Number(PORT) + 1} npm start\n`);
+    process.exit(1);
+  }
+  throw err;
+});
+
 server.listen(PORT, HOST, () => {
   console.log(`[Server] Pump Live & Ended Coins Tracker running on http://${HOST}:${PORT}`);
 });
@@ -170,6 +180,7 @@ server.listen(PORT, HOST, () => {
 const secondaryPort = PORT === 8080 ? 3000 : 8080;
 try {
   const secondaryServer = createServer(server.listeners('request')[0]);
+  secondaryServer.on('error', () => {});
   secondaryServer.listen(secondaryPort, HOST, () => {
     console.log(`[Server] Secondary listener active on http://${HOST}:${secondaryPort}`);
   });
