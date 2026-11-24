@@ -226,16 +226,20 @@ const durAscSort = queryCoins({ sort: 'duration_asc' });
 assert(Array.isArray(durAscSort.rows), 'duration_asc query must return array');
 console.log('✓ Test 14 Passed: Created and duration column filter popovers & sort verified');
 
-// 15. Test Rearranged Header Telemetry Capsule & Light/Dark Theme System
+// 15. Test Rearranged Header Telemetry Capsule & Light/Dark Theme System & Solana Logo / Wallet Connect
 assert(indexHtml.includes('class="telemetry-capsule"'), 'index.html must include telemetry-capsule');
+assert(indexHtml.includes('src="/icons/sol.png"'), 'index.html must include Solana logo in telemetry capsule');
+assert(indexHtml.includes('class="telemetry-sol-icon"'), 'index.html must style telemetry-sol-icon');
 assert(indexHtml.includes('id="theme-toggle-btn"'), 'index.html must include theme-toggle-btn');
-assert(indexHtml.includes('id="open-alerts-btn"'), 'index.html must include open-alerts-btn');
-assert(indexHtml.includes('id="headerAlertsCount"'), 'index.html must include headerAlertsCount');
+assert(!indexHtml.includes('id="open-alerts-btn"'), 'Alert button should be removed from header for now');
 assert(indexHtml.includes('function toggleTheme'), 'index.html must define toggleTheme');
 assert(indexHtml.includes('function updateThemeUI'), 'index.html must define updateThemeUI');
 assert(indexHtml.includes('html.light-theme') && indexHtml.includes('body.light-theme'), 'index.html must define light-theme styles');
+assert(indexHtml.includes('body.light-theme .table-container'), 'index.html must style table-container in light theme');
+assert(indexHtml.includes('connectSolanaProvider'), 'index.html must define connectSolanaProvider');
+assert(indexHtml.includes('Connect Wallet'), 'index.html must feature Connect Wallet label');
 assert(indexHtml.includes('/icons/logo.png'), 'Brand identity logo must remain preserved');
-console.log('✓ Test 15 Passed: Rearranged telemetry capsule, action buttons & Dark/Light mode verified');
+console.log('✓ Test 15 Passed: Telemetry capsule with SOL logo, action buttons (alerts removed), Solana wallet connect & full light/dark theme verified');
 
 // 16. Test Launch & Volume Analytics Hub (API and UI Integration)
 const analyticsAll = getAnalytics('all');
