@@ -302,4 +302,32 @@ assert(indexHtml.includes('function updateMarketStatusUI'), 'index.html must def
 assert(indexHtml.includes('function toggleMarketStatusPopover'), 'index.html must define toggleMarketStatusPopover');
 console.log('✓ Test 19 Passed: Header Fear & Greed Index, Altcoin Season slider, and interactive Market Status popover verified');
 
+// 20. Test Settings Timezone Selection & Global Timezone Formatting
+assert(indexHtml.includes('id="settingTimezone"'), 'index.html must include settingTimezone select element');
+assert(indexHtml.includes('function populateTimezoneOptions'), 'index.html must define populateTimezoneOptions');
+assert(indexHtml.includes('const majorTimezones ='), 'index.html must define majorTimezones list');
+assert(indexHtml.includes('America/New_York') && indexHtml.includes('Asia/Dubai') && indexHtml.includes('Europe/London'), 'index.html must list key financial timezones');
+
+// Verify timezone date-time formatting helper with custom timezones
+function testTzFormat(ts, timeFormat, timezone) {
+  const d = new Date(ts);
+  const is12h = timeFormat === '12h';
+  const tz = timezone === 'utc' ? 'UTC' : (timezone === 'local' ? undefined : timezone);
+  return d.toLocaleTimeString('en-US', {
+    hour: is12h ? 'numeric' : '2-digit',
+    minute: '2-digit',
+    hour12: is12h,
+    timeZone: tz
+  });
+}
+
+const sampleTs = 1732449600000; // 12:00:00 UTC
+const nyTime = testTzFormat(sampleTs, '12h', 'America/New_York');
+const dubaiTime = testTzFormat(sampleTs, '12h', 'Asia/Dubai');
+const utcTime = testTzFormat(sampleTs, '24h', 'utc');
+assert(nyTime.includes('AM') || nyTime.includes('PM'), 'NY time should format correctly');
+assert(dubaiTime.includes('4:00') || dubaiTime.includes('04:00'), 'Dubai time should be UTC+4');
+assert(utcTime.includes('12:00'), 'UTC time should format to 12:00');
+console.log('✓ Test 20 Passed: Timezone selection in Settings modal and multi-timezone formatting verified');
+
 console.log('🎉 ALL EXTENDED TESTS PASSED!');

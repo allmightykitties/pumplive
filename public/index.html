@@ -4355,12 +4355,15 @@
                 </select>
               </div>
 
-              <div class="filter-field">
+              <div class="filter-field" style="grid-column: span 2;">
                 <label>Timezone:</label>
-                <select id="settingTimezone" onchange="updateDateTimeSetting('timezone', this.value)">
-                  <option value="local">Local Time (Browser)</option>
-                  <option value="utc">UTC</option>
+                <select id="settingTimezone" onchange="updateDateTimeSetting('timezone', this.value)" style="width:100%; max-width:100%;">
+                  <option value="local">🌐 Local Browser Time</option>
+                  <option value="utc">⏱️ UTC (Universal Coordinated Time)</option>
                 </select>
+                <span style="font-size:11px; color:var(--text-muted); margin-top:3px; display:block;">
+                  Select any global timezone (e.g. New York, London, Dubai, Tokyo, UTC) to display on all timestamps and charts.
+                </span>
               </div>
 
               <div class="filter-field">
@@ -5204,6 +5207,77 @@
       }
     } catch (e) {}
 
+    const majorTimezones = [
+      { id: 'America/New_York', name: 'New York / Eastern Time (ET, UTC-5)' },
+      { id: 'America/Chicago', name: 'Chicago / Central Time (CT, UTC-6)' },
+      { id: 'America/Denver', name: 'Denver / Mountain Time (MT, UTC-7)' },
+      { id: 'America/Los_Angeles', name: 'Los Angeles / Pacific Time (PT, UTC-8)' },
+      { id: 'America/Toronto', name: 'Toronto / Canada (UTC-5)' },
+      { id: 'America/Sao_Paulo', name: 'São Paulo / Brazil (UTC-3)' },
+      { id: 'America/Buenos_Aires', name: 'Buenos Aires / Argentina (UTC-3)' },
+      { id: 'Europe/London', name: 'London / UK (GMT/BST, UTC+0)' },
+      { id: 'Europe/Berlin', name: 'Berlin / Frankfurt / Germany (CET, UTC+1)' },
+      { id: 'Europe/Paris', name: 'Paris / France (CET, UTC+1)' },
+      { id: 'Europe/Amsterdam', name: 'Amsterdam / Netherlands (CET, UTC+1)' },
+      { id: 'Europe/Zurich', name: 'Zurich / Switzerland (CET, UTC+1)' },
+      { id: 'Europe/Athens', name: 'Athens / Greece (EET, UTC+2)' },
+      { id: 'Africa/Johannesburg', name: 'Johannesburg / South Africa (UTC+2)' },
+      { id: 'Asia/Dubai', name: 'Dubai / UAE (GST, UTC+4)' },
+      { id: 'Asia/Riyadh', name: 'Riyadh / Saudi Arabia (UTC+3)' },
+      { id: 'Asia/Kolkata', name: 'Mumbai / Delhi / India (IST, UTC+5:30)' },
+      { id: 'Asia/Bangkok', name: 'Bangkok / Thailand (UTC+7)' },
+      { id: 'Asia/Singapore', name: 'Singapore (SGT, UTC+8)' },
+      { id: 'Asia/Hong_Kong', name: 'Hong Kong (HKT, UTC+8)' },
+      { id: 'Asia/Shanghai', name: 'Shanghai / Beijing (CST, UTC+8)' },
+      { id: 'Asia/Seoul', name: 'Seoul / South Korea (KST, UTC+9)' },
+      { id: 'Asia/Tokyo', name: 'Tokyo / Japan (JST, UTC+9)' },
+      { id: 'Australia/Sydney', name: 'Sydney / Melbourne / Australia (AEST, UTC+10)' },
+      { id: 'Australia/Perth', name: 'Perth / Western Australia (UTC+8)' },
+      { id: 'Pacific/Auckland', name: 'Auckland / New Zealand (NZST, UTC+12)' },
+      { id: 'Pacific/Honolulu', name: 'Honolulu / Hawaii (HST, UTC-10)' }
+    ];
+
+    function populateTimezoneOptions() {
+      const tzSel = document.getElementById('settingTimezone');
+      if (!tzSel) return;
+
+      let detectedZone = 'Unknown';
+      try {
+        detectedZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local';
+      } catch (e) {}
+
+      let allZones = [];
+      try {
+        if (typeof Intl !== 'undefined' && typeof Intl.supportedValuesOf === 'function') {
+          allZones = Intl.supportedValuesOf('timeZone');
+        }
+      } catch (e) {}
+
+      const majorIds = new Set(majorTimezones.map(t => t.id));
+      const otherZones = allZones.filter(z => !majorIds.has(z) && z !== 'UTC');
+
+      let html = `
+        <optgroup label="Default & Standards">
+          <option value="local">🌐 Local Browser Time (Detected: ${detectedZone})</option>
+          <option value="utc">⏱️ UTC (Universal Coordinated Time)</option>
+        </optgroup>
+        <optgroup label="Major Crypto & Financial Hubs">
+          ${majorTimezones.map(tz => `<option value="${tz.id}">${tz.name}</option>`).join('')}
+        </optgroup>
+      `;
+
+      if (otherZones.length > 0) {
+        html += `
+          <optgroup label="All Global Timezones (A-Z)">
+            ${otherZones.map(z => `<option value="${z}">${z.replace(/_/g, ' ')}</option>`).join('')}
+          </optgroup>
+        `;
+      }
+
+      tzSel.innerHTML = html;
+      tzSel.value = dateTimeConfig.timezone || 'local';
+    }
+
     function updateDateTimeSetting(key, val) {
       dateTimeConfig[key] = val;
       try {
@@ -5211,6 +5285,9 @@
       } catch (e) {}
       updateDateTimeUI();
       renderCurrentView();
+      if (lastAnalyticsData && currentView === 'analytics') {
+        renderAnalyticsCharts(lastAnalyticsData);
+      }
     }
 
     function toggleTimeFormat() {
@@ -5239,7 +5316,12 @@
       if (dfSel) dfSel.value = dateTimeConfig.dateFormat || 'compact';
 
       const tzSel = document.getElementById('settingTimezone');
-      if (tzSel) tzSel.value = dateTimeConfig.timezone || 'local';
+      if (tzSel) {
+        if (!tzSel.options || tzSel.options.length <= 2) {
+          populateTimezoneOptions();
+        }
+        tzSel.value = dateTimeConfig.timezone || 'local';
+      }
 
       const quickLbl = document.getElementById('drawerTimeQuickLabel');
       if (quickLbl) quickLbl.textContent = (dateTimeConfig.timeFormat || '12h').toUpperCase();
@@ -5397,62 +5479,85 @@
       if (isNaN(d.getTime())) return '--';
 
       const is12h = dateTimeConfig.timeFormat === '12h';
-      const tz = dateTimeConfig.timezone === 'utc' ? 'UTC' : undefined;
+      const tzVal = dateTimeConfig.timezone || 'local';
+      const tz = tzVal === 'utc' ? 'UTC' : (tzVal === 'local' ? undefined : tzVal);
       const df = dateTimeConfig.dateFormat || 'compact';
 
-      const timeStr = d.toLocaleTimeString('en-US', {
-        hour: is12h ? 'numeric' : '2-digit',
-        minute: '2-digit',
-        hour12: is12h,
-        timeZone: tz
-      });
-
-      let dateStr = '';
-      if (df === 'iso') {
-        const parts = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: tz }).formatToParts(d);
-        const m = parts.find(p => p.type === 'month')?.value;
-        const day = parts.find(p => p.type === 'day')?.value;
-        const y = parts.find(p => p.type === 'year')?.value;
-        dateStr = `${y}-${m}-${day}`;
-      } else if (df === 'eu') {
-        const parts = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: tz }).formatToParts(d);
-        const m = parts.find(p => p.type === 'month')?.value;
-        const day = parts.find(p => p.type === 'day')?.value;
-        const y = parts.find(p => p.type === 'year')?.value;
-        dateStr = `${day}/${m}/${y}`;
-      } else if (df === 'us') {
-        const parts = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: tz }).formatToParts(d);
-        const m = parts.find(p => p.type === 'month')?.value;
-        const day = parts.find(p => p.type === 'day')?.value;
-        const y = parts.find(p => p.type === 'year')?.value;
-        dateStr = `${m}/${day}/${y}`;
-      } else if (df === 'short') {
-        dateStr = d.toLocaleDateString('en-US', {
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric',
+      let timeStr = '';
+      try {
+        timeStr = d.toLocaleTimeString('en-US', {
+          hour: is12h ? 'numeric' : '2-digit',
+          minute: '2-digit',
+          hour12: is12h,
           timeZone: tz
         });
-      } else {
-        // 'compact' or 'time_only'
-        dateStr = d.toLocaleDateString('en-US', {
-          month: 'short',
-          day: 'numeric',
-          timeZone: tz
+      } catch (e) {
+        timeStr = d.toLocaleTimeString('en-US', {
+          hour: is12h ? 'numeric' : '2-digit',
+          minute: '2-digit',
+          hour12: is12h
         });
       }
 
-      const tzSuffix = dateTimeConfig.timezone === 'utc' ? ' UTC' : '';
+      let dateStr = '';
+      try {
+        if (df === 'iso') {
+          const parts = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: tz }).formatToParts(d);
+          const m = parts.find(p => p.type === 'month')?.value;
+          const day = parts.find(p => p.type === 'day')?.value;
+          const y = parts.find(p => p.type === 'year')?.value;
+          dateStr = `${y}-${m}-${day}`;
+        } else if (df === 'eu') {
+          const parts = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: tz }).formatToParts(d);
+          const m = parts.find(p => p.type === 'month')?.value;
+          const day = parts.find(p => p.type === 'day')?.value;
+          const y = parts.find(p => p.type === 'year')?.value;
+          dateStr = `${day}/${m}/${y}`;
+        } else if (df === 'us') {
+          const parts = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: tz }).formatToParts(d);
+          const m = parts.find(p => p.type === 'month')?.value;
+          const day = parts.find(p => p.type === 'day')?.value;
+          const y = parts.find(p => p.type === 'year')?.value;
+          dateStr = `${m}/${day}/${y}`;
+        } else if (df === 'short') {
+          dateStr = d.toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+            timeZone: tz
+          });
+        } else {
+          // 'compact' or 'time_only'
+          dateStr = d.toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            timeZone: tz
+          });
+        }
+      } catch (e) {
+        dateStr = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      }
+
+      let tzSuffix = '';
+      if (tzVal === 'utc') {
+        tzSuffix = ' UTC';
+      } else if (tzVal !== 'local') {
+        try {
+          const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'short' }).formatToParts(d);
+          const tzAbbr = parts.find(p => p.type === 'timeZoneName')?.value;
+          tzSuffix = tzAbbr ? ` ${tzAbbr}` : ` (${tzVal.split('/').pop().replace(/_/g, ' ')})`;
+        } catch (e) {
+          tzSuffix = ` (${tzVal.split('/').pop().replace(/_/g, ' ')})`;
+        }
+      }
+
       if (df === 'time_only') {
         return `${timeStr}${tzSuffix}`;
       }
-      if (df === 'iso') {
+      if (df === 'iso' || df === 'eu' || df === 'us') {
         return `${dateStr} ${timeStr}${tzSuffix}`;
       }
-      if (df === 'eu' || df === 'us') {
-        return `${dateStr} ${timeStr}${tzSuffix}`;
-      }
-      // Default / 'compact': exact time upfront, then date (e.g. "2:14 PM • Nov 24")
+      // Default / 'compact': exact time upfront, then date (e.g. "2:14 PM • Nov 24 EST")
       return `${timeStr} • ${dateStr}${tzSuffix}`;
     }
 
@@ -5463,7 +5568,13 @@
       const ms = num < 1e11 ? num * 1000 : num;
       const d = new Date(ms);
       if (isNaN(d.getTime())) return '';
-      return d.toLocaleString('en-US', { dateStyle: 'full', timeStyle: 'long' });
+      const tzVal = dateTimeConfig.timezone || 'local';
+      const tz = tzVal === 'utc' ? 'UTC' : (tzVal === 'local' ? undefined : tzVal);
+      try {
+        return d.toLocaleString('en-US', { dateStyle: 'full', timeStyle: 'long', timeZone: tz });
+      } catch (e) {
+        return d.toLocaleString('en-US', { dateStyle: 'full', timeStyle: 'long' });
+      }
     }
 
     function getVolumeForTf(coin, tf) {
@@ -7271,7 +7382,13 @@
       if (tz === 'local') {
         const d = new Date();
         d.setUTCHours(hUtc, 0, 0, 0);
-        return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        const tzVal = dateTimeConfig.timezone || 'local';
+        const tzTarget = tzVal === 'utc' ? 'UTC' : (tzVal === 'local' ? undefined : tzVal);
+        try {
+          return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: tzTarget });
+        } catch (e) {
+          return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        }
       }
       return `${String(hUtc).padStart(2, '0')}:00 UTC`;
     }
@@ -8136,6 +8253,7 @@
     renderSavedFilterPresets();
     updateFilterBadge();
     updateTextWrapUI();
+    populateTimezoneOptions();
     updateDateTimeUI();
     updateColAlignUI();
     updateWalletUI();
