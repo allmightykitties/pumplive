@@ -368,4 +368,25 @@ assert(updatedIndexHtml.includes('.analytics-heatmap-matrix'), 'index.html must 
 assert(updatedIndexHtml.includes('.analytics-grade-pill'), 'index.html must define .analytics-grade-pill styles');
 console.log('✓ Test 21 Passed: Launch Timing Strategy Analyzer, Multi-factor Scoring Algorithm & Interactive Calculator UI verified');
 
+// 22. Test 24H Volume Alignment and Dynamic Timeframe Labels
+const statsResult = getStats();
+const analytics24hCheck = getAnalytics('24h');
+const analytics7dCheck = getAnalytics('7d');
+assert(typeof statsResult.total_volume_24h === 'number', 'getStats must return numeric total_volume_24h');
+assert(typeof statsResult.all_time_volume_24h === 'number', 'getStats must return numeric all_time_volume_24h');
+assert(Math.abs(statsResult.total_volume_24h - analytics24hCheck.summary.total_volume_24h) < 0.1,
+  `getStats 24H volume (${statsResult.total_volume_24h}) must match getAnalytics(24h) volume (${analytics24hCheck.summary.total_volume_24h})`);
+assert(statsResult.all_time_volume_24h >= statsResult.total_volume_24h,
+  'All-time tracked volume must be greater than or equal to 24h volume');
+assert(typeof analytics7dCheck.summary.total_volume_timeframe === 'number',
+  'getAnalytics(7d) must return numeric total_volume_timeframe');
+
+const finalIndexHtml = fs.readFileSync('public/index.html', 'utf8');
+assert(finalIndexHtml.includes('id="telem-vol-item"'), 'index.html must have id="telem-vol-item"');
+assert(finalIndexHtml.includes('tfVolumeLabel'), 'index.html must dynamically determine tfVolumeLabel');
+assert(finalIndexHtml.includes('All-Time Tracked Volume'), 'index.html must show All-Time Tracked Volume when all is selected');
+assert(finalIndexHtml.includes('Total 7D Volume'), 'index.html must show Total 7D Volume when 7d is selected');
+assert(finalIndexHtml.includes('24H Launches Tracked'), 'index.html must show 24H Launches Tracked when 24h is selected');
+console.log('✓ Test 22 Passed: 24H Volume telemetry synchronization and dynamic Analytics Hub labels verified');
+
 console.log('🎉 ALL EXTENDED TESTS PASSED!');

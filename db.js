@@ -518,18 +518,22 @@ export function queryCoins({
 }
 
 export function getStats() {
+  const now = Date.now();
+  const cutoff24h = now - 24 * 3600 * 1000;
+
   const row = db.prepare(`
     SELECT
       COUNT(CASE WHEN is_currently_live = 1 THEN 1 END) as live_count,
       COUNT(CASE WHEN is_currently_live = 0 AND stream_ended_at IS NOT NULL THEN 1 END) as ended_count,
       COUNT(*) as total_tracked,
-      COALESCE(SUM(volume_24h_usd), 0) as total_volume_24h,
-      COALESCE(SUM(volume_1h_usd), 0) as total_volume_1h,
+      COALESCE(SUM(CASE WHEN created_timestamp >= ? OR (created_timestamp < 10000000000 AND created_timestamp * 1000 >= ?) THEN volume_24h_usd ELSE 0 END), 0) as total_volume_24h,
+      COALESCE(SUM(CASE WHEN created_timestamp >= ? OR (created_timestamp < 10000000000 AND created_timestamp * 1000 >= ?) THEN volume_1h_usd ELSE 0 END), 0) as total_volume_1h,
+      COALESCE(SUM(volume_24h_usd), 0) as all_time_volume_24h,
       COALESCE(MAX(peak_participants), 0) as max_peak_viewers
     FROM coins
-  `).get();
+  `).get(cutoff24h, cutoff24h, cutoff24h, cutoff24h);
 
-  return row || { live_count: 0, ended_count: 0, total_tracked: 0, total_volume_24h: 0, total_volume_1h: 0, max_peak_viewers: 0 };
+  return row || { live_count: 0, ended_count: 0, total_tracked: 0, total_volume_24h: 0, total_volume_1h: 0, all_time_volume_24h: 0, max_peak_viewers: 0 };
 }
 
 export function getCoinByMint(mint) {
@@ -563,6 +567,7 @@ export function getAnalytics(timeframe = 'all') {
 
   const totalCoins = coins.length;
   let totalVolume24h = 0;
+  let totalVolumeTimeframe = 0;
   let totalVolume1h = 0;
   let migratedCount = 0;
   let bondingLiveCount = 0;
@@ -596,7 +601,9 @@ export function getAnalytics(timeframe = 'all') {
 
   for (const c of coins) {
     const vol = c.volume_24h_usd || 0;
+    const volTf = timeframe === '7d' ? (c.volume_7d_usd || vol) : vol;
     totalVolume24h += vol;
+    totalVolumeTimeframe += volTf;
     totalVolume1h += (c.volume_1h_usd || 0);
 
     const isMigrated = (c.is_migrated === 1 || (c.market_cap_usd || 0) >= 69000 || (c.ath_market_cap || 0) >= 69000);
@@ -782,6 +789,7 @@ export function getAnalytics(timeframe = 'all') {
     summary: {
       total_launches: totalCoins,
       total_volume_24h: Math.round(totalVolume24h * 100) / 100,
+      total_volume_timeframe: Math.round(totalVolumeTimeframe * 100) / 100,
       total_volume_1h: Math.round(totalVolume1h * 100) / 100,
       migrated_count: migratedCount,
       bonding_live_count: bondingLiveCount,

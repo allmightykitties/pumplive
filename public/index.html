@@ -4002,7 +4002,7 @@
             <span id="stat-ended" style="display:none;">--</span>
           </div>
           <span class="telemetry-divider" aria-hidden="true"></span>
-          <div class="telemetry-item" title="24h Live Volume">
+          <div class="telemetry-item" id="telem-vol-item" title="24h Launch Volume">
             <span class="telemetry-label">24H VOL</span>
             <span class="telemetry-val text-green" id="stat-vol">--</span>
           </div>
@@ -6527,6 +6527,10 @@
         if (totalEl) totalEl.textContent = stats.total_tracked || 0;
         const volEl = document.getElementById('stat-vol');
         if (volEl) volEl.textContent = formatUsd(stats.total_volume_24h);
+        const telemVolItem = document.getElementById('telem-vol-item');
+        if (telemVolItem && stats.all_time_volume_24h) {
+          telemVolItem.title = `24H Launch Volume: ${formatUsd(stats.total_volume_24h)} | All Tracked Coins: ${formatUsd(stats.all_time_volume_24h)}`;
+        }
 
         // Update Fear & Greed Index + Altcoin Season
         if (stats.market_status) {
@@ -8096,11 +8100,34 @@
             </div>
           </div>
 
+          // Dynamic KPI card labels & values based on selected timeframe
+          let tfLaunchesLabel = 'Total Launches Tracked';
+          let tfVolumeLabel = 'Total 24H Volume';
+          let displayedVol = sum.total_volume_24h;
+          let tfVolumeSub = `1H Vol: <strong>${formatUsd(sum.total_volume_1h)}</strong> &bull; Avg: <strong>${formatUsd(sum.total_launches > 0 ? sum.total_volume_24h / sum.total_launches : 0)}/coin</strong>`;
+
+          if (analyticsTimeframe === '24h') {
+            tfLaunchesLabel = '24H Launches Tracked';
+            tfVolumeLabel = 'Total 24H Volume';
+            displayedVol = sum.total_volume_24h;
+            tfVolumeSub = `1H Vol: <strong>${formatUsd(sum.total_volume_1h)}</strong> &bull; Avg: <strong>${formatUsd(sum.total_launches > 0 ? sum.total_volume_24h / sum.total_launches : 0)}/coin</strong>`;
+          } else if (analyticsTimeframe === '7d') {
+            tfLaunchesLabel = '7D Launches Tracked';
+            tfVolumeLabel = 'Total 7D Volume';
+            displayedVol = sum.total_volume_timeframe || sum.total_volume_24h;
+            tfVolumeSub = `24H Vol: <strong>${formatUsd(sum.total_volume_24h)}</strong> &bull; Avg: <strong>${formatUsd(sum.total_launches > 0 ? displayedVol / sum.total_launches : 0)}/coin</strong>`;
+          } else if (analyticsTimeframe === 'all') {
+            tfLaunchesLabel = 'All-Time Launches Tracked';
+            tfVolumeLabel = 'All-Time Tracked Volume';
+            displayedVol = sum.total_volume_24h;
+            tfVolumeSub = `Across all <strong>${sum.total_launches}</strong> coins &bull; Avg: <strong>${formatUsd(sum.total_launches > 0 ? sum.total_volume_24h / sum.total_launches : 0)}/coin</strong>`;
+          }
+
           <!-- KPI Executive Overview -->
           <div class="analytics-kpi-grid">
             <div class="analytics-kpi-card">
               <div class="analytics-kpi-header">
-                <span class="analytics-kpi-label">Total Launches Tracked</span>
+                <span class="analytics-kpi-label">${tfLaunchesLabel}</span>
                 <span class="analytics-kpi-icon">🚀</span>
               </div>
               <div class="analytics-kpi-value">${sum.total_launches.toLocaleString()}</div>
@@ -8112,12 +8139,12 @@
 
             <div class="analytics-kpi-card">
               <div class="analytics-kpi-header">
-                <span class="analytics-kpi-label">Total 24H Volume</span>
+                <span class="analytics-kpi-label">${tfVolumeLabel}</span>
                 <span class="analytics-kpi-icon">💰</span>
               </div>
-              <div class="analytics-kpi-value" style="color:#00ffa3;">${formatUsd(sum.total_volume_24h)}</div>
+              <div class="analytics-kpi-value" style="color:#00ffa3;">${formatUsd(displayedVol)}</div>
               <div class="analytics-kpi-sub">
-                1H Vol: <strong>${formatUsd(sum.total_volume_1h)}</strong> &bull; Avg: <strong>${formatUsd(sum.total_launches > 0 ? sum.total_volume_24h / sum.total_launches : 0)}/coin</strong>
+                ${tfVolumeSub}
               </div>
             </div>
 
