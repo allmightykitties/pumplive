@@ -360,6 +360,9 @@ assert(updatedIndexHtml.includes('function setLaunchCalcStrategy'), 'index.html 
 assert(updatedIndexHtml.includes('function runLaunchCalculator'), 'index.html must define runLaunchCalculator');
 assert(updatedIndexHtml.includes('function selectMatrixHour'), 'index.html must define selectMatrixHour');
 assert(updatedIndexHtml.includes('function updateLaunchCalcUI'), 'index.html must define updateLaunchCalcUI');
+assert(updatedIndexHtml.includes('function getUserTimezoneLabel'), 'index.html must define getUserTimezoneLabel');
+assert(updatedIndexHtml.includes("analyticsTimelineTz = 'local'"), 'index.html must default analyticsTimelineTz to local/settings timezone');
+assert(updatedIndexHtml.includes('class="analytics-tz-badge-btn"'), 'index.html must include analytics-tz-badge-btn');
 assert(updatedIndexHtml.includes('.analytics-calc-card'), 'index.html must define .analytics-calc-card styles');
 assert(updatedIndexHtml.includes('.analytics-heatmap-matrix'), 'index.html must define .analytics-heatmap-matrix styles');
 assert(updatedIndexHtml.includes('.analytics-grade-pill'), 'index.html must define .analytics-grade-pill styles');

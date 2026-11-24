@@ -1256,6 +1256,32 @@
       height: 320px;
     }
 
+    .analytics-tz-badge-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 11.5px;
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .analytics-tz-badge-btn:hover {
+      border-color: #00FFA3;
+      color: #00FFA3;
+    }
+    .analytics-tz-badge-btn strong {
+      color: #38bdf8;
+    }
+    body.light-theme .analytics-tz-badge-btn {
+      background: #f8fafc !important;
+      border-color: #cbd5e1 !important;
+      color: #0f172a !important;
+    }
+
     /* Peak Volume & Timing Intelligence Cards */
     .analytics-timing-grid {
       display: grid;
@@ -5462,7 +5488,7 @@
       updateDateTimeUI();
       renderCurrentView();
       if (lastAnalyticsData && currentView === 'analytics') {
-        renderAnalyticsCharts(lastAnalyticsData);
+        renderAnalyticsDashboardContent(lastAnalyticsData);
       }
     }
 
@@ -7524,7 +7550,23 @@
     let analyticsActiveLbTab = 'volume';
     let analyticsTimelineMetric = 'volume'; // 'volume' | 'launches' | 'avg_mcap' | 'vol_per_coin'
     let analyticsTimelineType = 'line'; // 'line' | 'bar'
-    let analyticsTimelineTz = 'utc'; // 'utc' | 'local'
+    let analyticsTimelineTz = 'local'; // default to user's selected settings timezone, NOT compulsory UTC
+
+    function getUserTimezoneLabel() {
+      const tzVal = dateTimeConfig.timezone || 'local';
+      if (tzVal === 'local') {
+        try {
+          const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
+          const parts = detected.split('/');
+          return parts[parts.length - 1].replace(/_/g, ' ') || 'Local';
+        } catch (e) {
+          return 'Local';
+        }
+      }
+      if (tzVal === 'utc') return 'UTC';
+      const parts = tzVal.split('/');
+      return parts[parts.length - 1].replace(/_/g, ' ') || tzVal;
+    }
 
     function setTimelineMetric(metric) {
       analyticsTimelineMetric = metric;
@@ -7555,33 +7597,44 @@
       }
     }
 
-    function formatTimelineHourLabel(hUtc, tz) {
-      if (tz === 'local') {
-        const d = new Date();
-        d.setUTCHours(hUtc, 0, 0, 0);
-        const tzVal = dateTimeConfig.timezone || 'local';
-        const tzTarget = tzVal === 'utc' ? 'UTC' : (tzVal === 'local' ? undefined : tzVal);
-        try {
-          return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: tzTarget });
-        } catch (e) {
-          return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-        }
+    function formatTimelineHourLabel(hUtc, tz = analyticsTimelineTz) {
+      if (tz === 'utc') {
+        return `${String(hUtc).padStart(2, '0')}:00 UTC`;
       }
-      return `${String(hUtc).padStart(2, '0')}:00 UTC`;
+      const d = new Date();
+      d.setUTCHours(hUtc, 0, 0, 0);
+      const is12h = (dateTimeConfig.timeFormat || '12h') === '12h';
+      const tzVal = dateTimeConfig.timezone || 'local';
+      const tzTarget = tzVal === 'utc' ? 'UTC' : (tzVal === 'local' ? undefined : tzVal);
+      try {
+        return d.toLocaleTimeString([], {
+          hour: is12h ? 'numeric' : '2-digit',
+          minute: '2-digit',
+          hour12: is12h,
+          timeZone: tzTarget
+        });
+      } catch (e) {
+        return d.toLocaleTimeString([], {
+          hour: is12h ? 'numeric' : '2-digit',
+          minute: '2-digit',
+          hour12: is12h
+        });
+      }
     }
 
-    function renderPeakHoursHtml(ranking, tz) {
+    function renderPeakHoursHtml(ranking, tz = analyticsTimelineTz) {
       if (!ranking || ranking.length === 0) return `<div style="color:var(--text-muted); font-size:12px;">No peak data</div>`;
       const medals = ['🥇', '🥈', '🥉'];
       return ranking.slice(0, 3).map((item, i) => {
         const timeLbl = formatTimelineHourLabel(item.hour, tz);
+        const subLbl = tz === 'utc' ? '' : `<span style="font-size:10px; color:var(--text-muted); font-weight:normal;"> (${item.hour_label})</span>`;
         const tokenBadge = item.top_token ? `<span style="color:#00ffa3; font-weight:700;">$${escapeHtml(item.top_token.symbol)}</span> (${formatUsd(item.top_token.volume)})` : 'None';
         return `
           <div class="analytics-peak-rank-item">
             <div style="display:flex; align-items:center; gap:8px;">
               <span style="font-size:14px;">${medals[i] || '#' + (i + 1)}</span>
               <div>
-                <div style="font-weight:700; color:var(--text); font-size:12.5px;">${timeLbl}</div>
+                <div style="font-weight:700; color:var(--text); font-size:12.5px;">${timeLbl}${subLbl}</div>
                 <div style="font-size:10.5px; color:var(--text-muted);">Top: ${tokenBadge}</div>
               </div>
             </div>
@@ -7597,8 +7650,12 @@
     function renderTradingSessionsHtml(sessions, totalVol) {
       if (!sessions || sessions.length === 0) return `<div style="color:var(--text-muted); font-size:12px;">No session data</div>`;
       const colors = ['#38BDF8', '#00FFA3', '#F59E0B', '#8B5CF6'];
+      const userTzName = getUserTimezoneLabel();
       return sessions.map((s, i) => {
         const barColor = colors[i % colors.length];
+        const rangeDisplay = (analyticsTimelineTz === 'utc')
+          ? s.range
+          : `${formatTimelineHourLabel(s.hours[0])} - ${formatTimelineHourLabel(s.hours[s.hours.length - 1])} (${userTzName})`;
         return `
           <div class="analytics-session-row">
             <div class="analytics-session-meta">
@@ -7609,7 +7666,7 @@
               <div class="analytics-session-bar" style="width:${Math.min(100, Math.max(2, s.volume_pct))}%; background:${barColor};"></div>
             </div>
             <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--text-muted);">
-              <span>${escapeHtml(s.range)}</span>
+              <span>${escapeHtml(rangeDisplay)}</span>
               <span>${s.launches} launches</span>
             </div>
           </div>
@@ -7725,17 +7782,18 @@
 
       const resultBox = document.getElementById('launchCalcResultBox');
       if (resultBox) {
+        const userTzName = getUserTimezoneLabel();
+        const userHourStr = formatTimelineHourLabel(res.hourData.hour, 'local');
         const utcHourStr = formatTimelineHourLabel(res.hourData.hour, 'utc');
-        const localHourStr = formatTimelineHourLabel(res.hourData.hour, 'local');
         const gradeClass = `grade-${res.hourData.grade.toLowerCase().replace('+', '-plus')}`;
 
         resultBox.innerHTML = `
           <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px;">
             <div>
-              <div style="font-size:11px; font-weight:700; color:#38bdf8; text-transform:uppercase; letter-spacing:0.5px;">Recommended Target Window</div>
-              <div style="font-size:18px; font-weight:800; color:var(--text); margin-top:2px; display:flex; align-items:center; gap:8px;">
-                <span>${utcHourStr}</span>
-                <span style="font-size:13px; color:var(--text-muted); font-weight:normal;">(${localHourStr} Local)</span>
+              <div style="font-size:11px; font-weight:700; color:#38bdf8; text-transform:uppercase; letter-spacing:0.5px;">Recommended Target Window (${userTzName} Time)</div>
+              <div style="font-size:19px; font-weight:800; color:var(--text); margin-top:2px; display:flex; align-items:center; gap:8px;">
+                <span>${userHourStr}</span>
+                <span style="font-size:12px; color:var(--text-muted); font-weight:normal;">[${utcHourStr}]</span>
               </div>
             </div>
             <div style="text-align:right;">
@@ -7782,17 +7840,18 @@
       updateMatrixInspectorUI(res.recommendedHour);
     }
 
-    function renderHeatmapMatrixHtml(matrix, recommendedHour, selectedHour, tz) {
+    function renderHeatmapMatrixHtml(matrix, recommendedHour, selectedHour, tz = analyticsTimelineTz) {
       if (!matrix) return '';
       const activeInspectorHour = (selectedHour !== null) ? selectedHour : recommendedHour;
+      const userTzName = getUserTimezoneLabel();
       return matrix.map(item => {
         const isRec = item.hour === recommendedHour;
         const isAct = item.hour === activeInspectorHour;
         const gradeClass = `grade-${item.grade.toLowerCase().replace('+', '-plus')}`;
-        const hourLabel = formatTimelineHourLabel(item.hour, tz).replace(':00', '').replace(' UTC', '');
+        const hourLabel = formatTimelineHourLabel(item.hour, tz);
 
         return `
-          <div class="analytics-matrix-hour ${isAct ? 'active' : ''} ${isRec ? 'recommended' : ''}" data-hour="${item.hour}" onclick="selectMatrixHour(${item.hour})" title="Hour ${item.hour_label} - Grade ${item.grade} (${item.score}/100)">
+          <div class="analytics-matrix-hour ${isAct ? 'active' : ''} ${isRec ? 'recommended' : ''}" data-hour="${item.hour}" onclick="selectMatrixHour(${item.hour})" title="Hour ${hourLabel} (${userTzName}) • ${item.hour_label} - Grade ${item.grade} (${item.score}/100)">
             <div class="analytics-matrix-hour-lbl">${hourLabel}</div>
             <span class="analytics-grade-pill ${gradeClass}" style="padding:1px 4px; font-size:9.5px; margin-top:2px;">${item.grade}</span>
             <div class="analytics-matrix-score" style="color:var(--text-muted);">${item.score}</div>
@@ -7808,18 +7867,33 @@
       const hourData = matrix.find(m => m.hour === targetHour) || matrix[0];
       const inspectorEl = document.getElementById('launchHourInspector');
       if (inspectorEl && hourData) {
+        const userTzName = getUserTimezoneLabel();
+        const userStr = formatTimelineHourLabel(hourData.hour, 'local');
         const utcStr = formatTimelineHourLabel(hourData.hour, 'utc');
-        const localStr = formatTimelineHourLabel(hourData.hour, 'local');
         const gradeClass = `grade-${hourData.grade.toLowerCase().replace('+', '-plus')}`;
         const topTokenHtml = hourData.top_token ? `<strong style="color:#00ffa3;">$${escapeHtml(hourData.top_token.symbol)}</strong> (${formatUsd(hourData.top_token.volume)})` : 'None';
 
         inspectorEl.innerHTML = `
           <div style="display:flex; justify-content:space-between; align-items:center;">
             <div style="font-weight:700; color:var(--text); font-size:13px;">
-              <span>Hour ${utcStr}</span> &bull; <span style="color:var(--text-muted); font-size:11.5px;">${localStr} Local</span>
+              <span>Hour ${userStr} (${userTzName} Time)</span> &bull; <span style="color:var(--text-muted); font-size:11.5px;">${utcStr}</span>
             </div>
             <span class="analytics-grade-pill ${gradeClass}">${hourData.grade} (${hourData.score}/100)</span>
           </div>
+
+          <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:8px; font-size:11.5px;">
+            <div><span style="color:var(--text-muted);">Launches:</span> <strong>${hourData.launches}</strong></div>
+            <div><span style="color:var(--text-muted);">Volume:</span> <strong style="color:#00ffa3;">${formatUsd(hourData.volume)}</strong></div>
+            <div><span style="color:var(--text-muted);">Vol/Coin:</span> <strong style="color:#f59e0b;">${formatUsd(hourData.vol_per_coin)}</strong></div>
+            <div><span style="color:var(--text-muted);">Graduation:</span> <strong style="color:#38bdf8;">${hourData.migration_rate}% (${hourData.migrated})</strong></div>
+          </div>
+
+          <div style="font-size:11.5px; color:var(--text-muted);">
+            Avg MCAP: <strong>${formatUsd(hourData.avg_mcap)}</strong> &bull; Top Performer: ${topTokenHtml}
+          </div>
+        `;
+      }
+    }
 
           <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:8px; font-size:11.5px;">
             <div><span style="color:var(--text-muted);">Launches:</span> <strong>${hourData.launches}</strong></div>
@@ -7856,18 +7930,23 @@
             </div>
 
             <!-- Strategy Filter Pills -->
-            <div class="analytics-btn-pill-group" title="Select optimization strategy preset">
-              <button class="analytics-pill-btn analytics-calc-strategy-btn ${launchCalcStrategy === 'balanced' ? 'active' : ''}" data-calc-strat="balanced" onclick="setLaunchCalcStrategy('balanced')">
-                ⚖️ Balanced
-              </button>
-              <button class="analytics-pill-btn analytics-calc-strategy-btn ${launchCalcStrategy === 'volume' ? 'active' : ''}" data-calc-strat="volume" onclick="setLaunchCalcStrategy('volume')">
-                🐳 Max Volume
-              </button>
-              <button class="analytics-pill-btn analytics-calc-strategy-btn ${launchCalcStrategy === 'graduation' ? 'active' : ''}" data-calc-strat="graduation" onclick="setLaunchCalcStrategy('graduation')">
-                ⚡ Graduation
-              </button>
-              <button class="analytics-pill-btn analytics-calc-strategy-btn ${launchCalcStrategy === 'low_competition' ? 'active' : ''}" data-calc-strat="low_competition" onclick="setLaunchCalcStrategy('low_competition')">
-                👀 Low Dilution
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <div class="analytics-btn-pill-group" title="Select optimization strategy preset">
+                <button class="analytics-pill-btn analytics-calc-strategy-btn ${launchCalcStrategy === 'balanced' ? 'active' : ''}" data-calc-strat="balanced" onclick="setLaunchCalcStrategy('balanced')">
+                  ⚖️ Balanced
+                </button>
+                <button class="analytics-pill-btn analytics-calc-strategy-btn ${launchCalcStrategy === 'volume' ? 'active' : ''}" data-calc-strat="volume" onclick="setLaunchCalcStrategy('volume')">
+                  🐳 Max Volume
+                </button>
+                <button class="analytics-pill-btn analytics-calc-strategy-btn ${launchCalcStrategy === 'graduation' ? 'active' : ''}" data-calc-strat="graduation" onclick="setLaunchCalcStrategy('graduation')">
+                  ⚡ Graduation
+                </button>
+                <button class="analytics-pill-btn analytics-calc-strategy-btn ${launchCalcStrategy === 'low_competition' ? 'active' : ''}" data-calc-strat="low_competition" onclick="setLaunchCalcStrategy('low_competition')">
+                  👀 Low Dilution
+                </button>
+              </div>
+              <button class="analytics-pill-btn" onclick="openSettingsModal('datetime')" title="Select your preferred timezone in Settings" style="border: 1px dashed var(--card-border);">
+                🕒 ${getUserTimezoneLabel()} (Change Timezone)
               </button>
             </div>
           </div>
@@ -7908,7 +7987,7 @@
             <!-- Right Column: 24-Hour Matrix & Inspector -->
             <div style="display:flex; flex-direction:column; gap:12px;">
               <div style="display:flex; justify-content:space-between; align-items:center;">
-                <span style="font-size:12px; font-weight:700; color:var(--text);">24-Hour Launch Quality Heatmap</span>
+                <span style="font-size:12px; font-weight:700; color:var(--text);">24-Hour Launch Quality Heatmap (${getUserTimezoneLabel()} Time)</span>
                 <span style="font-size:11px; color:var(--text-muted);">Click any hour to inspect metrics</span>
               </div>
 
@@ -7988,8 +8067,9 @@
       if (!container || currentView !== 'analytics') return;
 
       const sum = data.summary;
-      const peakHourFormatted = `${String(sum.peak_launch_hour).padStart(2, '0')}:00 UTC`;
-      const peakVolHourFormatted = `${String(sum.peak_volume_hour).padStart(2, '0')}:00 UTC`;
+      const userTzName = getUserTimezoneLabel();
+      const peakHourFormatted = formatTimelineHourLabel(sum.peak_launch_hour);
+      const peakVolHourFormatted = formatTimelineHourLabel(sum.peak_volume_hour);
       const avgDurationMins = sum.avg_duration_sec > 0 ? `${Math.round(sum.avg_duration_sec / 60)}m` : '0m';
 
       container.innerHTML = `
@@ -8001,6 +8081,10 @@
               <p>Real-time statistical intelligence across all livestream coin launches, hourly activity windows, and migration trajectories</p>
             </div>
             <div class="analytics-controls">
+              <!-- Current Timezone Quick Switcher / Settings Button -->
+              <button class="analytics-tz-badge-btn" onclick="openSettingsModal('datetime')" title="Your selected timezone. Click to change.">
+                🕒 Timezone: <strong>${userTzName}</strong> <span style="font-size:10px; opacity:0.7;">▾</span>
+              </button>
               <div class="analytics-tf-group">
                 <button class="analytics-tf-btn ${analyticsTimeframe === '24h' ? 'active' : ''}" data-tf="24h" onclick="setAnalyticsTimeframe('24h')">24H</button>
                 <button class="analytics-tf-btn ${analyticsTimeframe === '7d' ? 'active' : ''}" data-tf="7d" onclick="setAnalyticsTimeframe('7d')">7D</button>
@@ -8042,9 +8126,9 @@
                 <span class="analytics-kpi-label">Peak Launch Window</span>
                 <span class="analytics-kpi-icon">⏰</span>
               </div>
-              <div class="analytics-kpi-value" style="color:#38bdf8;">${peakHourFormatted}</div>
+              <div class="analytics-kpi-value" style="color:#38bdf8;">${peakHourFormatted} <span style="font-size:12px; font-weight:normal; color:var(--text-muted);">(${userTzName})</span></div>
               <div class="analytics-kpi-sub">
-                <strong>${sum.peak_launch_count}</strong> coin launches (${sum.total_launches > 0 ? Math.round((sum.peak_launch_count / sum.total_launches) * 100) : 0}% of all launches)
+                <strong>${sum.peak_launch_count}</strong> coin launches (${sum.total_launches > 0 ? Math.round((sum.peak_launch_count / sum.total_launches) * 100) : 0}% of all launches) &bull; <span style="opacity:0.7;">${String(sum.peak_launch_hour).padStart(2,'0')}:00 UTC</span>
               </div>
             </div>
 
@@ -8106,15 +8190,18 @@
                   </button>
                 </div>
 
-                <!-- Timezone Selector (UTC vs Local) -->
-                <div class="analytics-btn-pill-group" title="Switch between UTC and your local timezone">
+                <!-- Timezone Selector (Your Settings Timezone vs UTC) -->
+                <div class="analytics-btn-pill-group" title="Switch between your selected settings timezone and UTC">
+                  <button class="analytics-pill-btn ${analyticsTimelineTz === 'local' ? 'active' : ''}" data-timeline-tz="local" onclick="setTimelineTz('local')">
+                    🕒 ${userTzName} Time
+                  </button>
                   <button class="analytics-pill-btn ${analyticsTimelineTz === 'utc' ? 'active' : ''}" data-timeline-tz="utc" onclick="setTimelineTz('utc')">
                     🌐 UTC
                   </button>
-                  <button class="analytics-pill-btn ${analyticsTimelineTz === 'local' ? 'active' : ''}" data-timeline-tz="local" onclick="setTimelineTz('local')">
-                    🕒 Local
-                  </button>
                 </div>
+                <button class="analytics-pill-btn" onclick="openSettingsModal('datetime')" title="Select your timezone in Settings" style="border: 1px dashed var(--card-border);">
+                  ⚙️ Change Timezone
+                </button>
 
                 <!-- Floating Peak / Live Value Badge -->
                 <div id="interactiveValueBadge" class="analytics-metric-badge">
@@ -8159,8 +8246,8 @@
                 <span style="font-size:10.5px; color:#38bdf8; font-weight:600;">Optimal</span>
               </div>
               <div class="analytics-advisory-box">
-                <div><strong>Liquidity Peak:</strong> ${peakVolHourFormatted} generates the highest trading volume (${formatUsd(sum.peak_volume_usd)}), making it the prime window for high-slippage liquidity.</div>
-                <div style="margin-top:6px;"><strong>Launch Window:</strong> US Evening (20-02 UTC) & Asia DeGen (02-08 UTC) hold <strong>${getSessionsTopShare(data.trading_sessions)}%</strong> of 24h liquidity.</div>
+                <div><strong>Liquidity Peak:</strong> ${peakVolHourFormatted} (${userTzName}) generates the highest trading volume (${formatUsd(sum.peak_volume_usd)}), making it the prime window for high-slippage liquidity.</div>
+                <div style="margin-top:6px;"><strong>Launch Window:</strong> US Evening & Asia DeGen hold <strong>${getSessionsTopShare(data.trading_sessions)}%</strong> of 24h liquidity.</div>
                 <div style="margin-top:6px;"><strong>Alpha Tip:</strong> Launching during session transitions captures overlapping global trader order books.</div>
               </div>
             </div>
@@ -8174,8 +8261,8 @@
             <div class="analytics-chart-card">
               <div class="analytics-chart-head">
                 <div>
-                  <h3>Hourly Launch Distribution (24-Hour Clock)</h3>
-                  <p>When token creators launch coins throughout the 24 hours of the day (UTC)</p>
+                  <h3>Hourly Launch Distribution</h3>
+                  <p>When token creators launch coins throughout the 24 hours of the day (${userTzName} Time)</p>
                 </div>
                 <span style="font-size:11px; font-weight:700; color:#00ffa3; background:rgba(0,255,163,0.1); padding:2px 8px; border-radius:4px;">
                   Peak: ${peakHourFormatted}
@@ -8208,7 +8295,7 @@
               <div class="analytics-chart-head">
                 <div>
                   <h3>Hourly Trading Volume Distribution</h3>
-                  <p>Aggregated USD trading volume across the day — reveals peak liquidity windows</p>
+                  <p>Aggregated USD trading volume across the day (${userTzName} Time)</p>
                 </div>
                 <span style="font-size:11px; font-weight:700; color:#00ffa3; background:rgba(0,255,163,0.1); padding:2px 8px; border-radius:4px;">
                   Peak Vol: ${peakVolHourFormatted} (${formatUsd(sum.peak_volume_usd)})
@@ -8303,7 +8390,7 @@
         analyticsActiveCharts.hourlyLaunches = new Chart(ctxLaunches, {
           type: 'bar',
           data: {
-            labels: Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, '0')}:00`),
+            labels: Array.from({ length: 24 }, (_, i) => formatTimelineHourLabel(i, analyticsTimelineTz)),
             datasets: [{
               label: 'Token Launches',
               data: data.hourly_launches,
@@ -8325,6 +8412,11 @@
                 borderColor: tooltipBorder,
                 borderWidth: 1,
                 callbacks: {
+                  title: (items) => {
+                    if (!items || items.length === 0) return '';
+                    const h = items[0].dataIndex;
+                    return `${formatTimelineHourLabel(h, 'local')} (${getUserTimezoneLabel()}) • ${formatTimelineHourLabel(h, 'utc')}`;
+                  },
                   label: (ctx) => ` ${ctx.parsed.y} launches (${Math.round((ctx.parsed.y / Math.max(1, data.summary.total_launches)) * 100)}% of total)`
                 }
               }
@@ -8396,7 +8488,7 @@
         analyticsActiveCharts.hourlyVolume = new Chart(ctxVolume, {
           type: 'bar',
           data: {
-            labels: Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, '0')}:00`),
+            labels: Array.from({ length: 24 }, (_, i) => formatTimelineHourLabel(i, analyticsTimelineTz)),
             datasets: [{
               label: 'Trading Volume (USD)',
               data: data.hourly_volume,
@@ -8418,6 +8510,11 @@
                 borderColor: tooltipBorder,
                 borderWidth: 1,
                 callbacks: {
+                  title: (items) => {
+                    if (!items || items.length === 0) return '';
+                    const h = items[0].dataIndex;
+                    return `${formatTimelineHourLabel(h, 'local')} (${getUserTimezoneLabel()}) • ${formatTimelineHourLabel(h, 'utc')}`;
+                  },
                   label: (ctx) => ` Volume: ${formatUsd(ctx.parsed.y)}`
                 }
               }
