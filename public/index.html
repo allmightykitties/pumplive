@@ -42,20 +42,25 @@
       --badge-bg: rgba(239, 68, 68, 0.15);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      height: 100dvh;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
     body {
       background: var(--bg);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      min-height: 100vh;
       display: flex;
       flex-direction: column;
     }
     header {
       background: #0f141f;
       border-bottom: 1px solid var(--card-border);
-      padding: 16px 24px;
-      position: sticky;
-      top: 0;
+      padding: 12px 24px;
+      flex-shrink: 0;
       z-index: 50;
     }
     .header-content {
@@ -996,19 +1001,60 @@
     .container {
       max-width: 100%;
       margin: 0;
-      padding: 12px 18px;
+      padding: 10px 18px 0 18px;
       flex: 1;
       width: 100%;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
     }
     .controls-wrapper {
       background: var(--card);
       border: 1px solid var(--card-border);
       border-radius: 12px;
       padding: 10px 14px;
-      margin-bottom: 14px;
+      margin-bottom: 10px;
       display: flex;
       flex-direction: column;
       gap: 10px;
+      flex-shrink: 0;
+      z-index: 30;
+    }
+    #contentContainer {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+    #contentContainer::-webkit-scrollbar,
+    .table-container::-webkit-scrollbar,
+    .split-col > div::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    #contentContainer::-webkit-scrollbar-track,
+    .table-container::-webkit-scrollbar-track,
+    .split-col > div::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    #contentContainer::-webkit-scrollbar-thumb,
+    .table-container::-webkit-scrollbar-thumb,
+    .split-col > div::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 3px;
+    }
+    #contentContainer::-webkit-scrollbar-thumb:hover,
+    .table-container::-webkit-scrollbar-thumb:hover,
+    .split-col > div::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.3);
+    }
+    body.light-theme #contentContainer::-webkit-scrollbar-thumb,
+    body.light-theme .table-container::-webkit-scrollbar-thumb {
+      background: rgba(0, 0, 0, 0.18);
     }
     .controls-row-top {
       display: flex;
@@ -2397,9 +2443,16 @@
       background: #111622;
       border: 1px solid var(--card-border);
       border-radius: 10px;
-      overflow-x: auto;
+      overflow: auto;
       box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
       width: 100%;
+      flex: 1;
+      min-height: 0;
+    }
+    .data-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 20;
     }
     .data-table {
       width: 100%;
@@ -2748,6 +2801,8 @@
       grid-template-columns: repeat(auto-fit, minmax(540px, 1fr));
       gap: 14px;
       width: 100%;
+      flex: 1;
+      min-height: 0;
     }
     .split-col {
       background: var(--card);
@@ -2756,6 +2811,8 @@
       overflow: hidden;
       display: flex;
       flex-direction: column;
+      min-height: 0;
+      height: 100%;
     }
     .split-header {
       background: #0d121c;
@@ -2827,12 +2884,59 @@
     }
     .empty-state h3 { color: #fff; margin-bottom: 8px; }
 
-    footer {
+    .bottom-dock {
+      flex-shrink: 0;
+      width: 100%;
+      background: var(--card);
       border-top: 1px solid var(--card-border);
-      padding: 16px;
+      z-index: 40;
+      box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.25);
+    }
+    .bottom-dock .pagination-bar {
+      margin-top: 0;
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      padding: 6px 18px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    footer {
+      border-top: none;
+      padding: 6px 16px;
       text-align: center;
-      font-size: 12px;
+      font-size: 11px;
       color: var(--text-muted);
+    }
+    body.light-theme .bottom-dock {
+      background: #ffffff !important;
+      border-top-color: #e2e8f0 !important;
+      box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.04) !important;
+    }
+    body.light-theme .bottom-dock .pagination-bar {
+      background: #ffffff !important;
+      border-bottom-color: #f1f5f9 !important;
+    }
+    body.light-theme footer {
+      color: #64748b !important;
+      border-top: none !important;
+    }
+
+    @media (max-height: 500px) {
+      html, body {
+        height: auto;
+        min-height: 100%;
+        overflow: visible;
+      }
+      .container {
+        overflow: visible;
+      }
+      #contentContainer {
+        overflow: visible;
+      }
+      .bottom-dock {
+        position: sticky;
+        bottom: 0;
+      }
     }
 
     /* Wallet & Login Button */
@@ -3525,6 +3629,14 @@
     </div>
   </main>
 
+  <!-- Bottom Dock: Locked Pagination & Footer -->
+  <div class="bottom-dock" id="bottomDock">
+    <div id="paginationContainer"></div>
+    <footer>
+      PumpLiveTracker • 24/7 Real-Time Livestreams & Token Tracker
+    </footer>
+  </div>
+
   <!-- Video Modal -->
   <div class="modal-overlay" id="videoModal" onclick="closeModal(event)">
     <div class="modal-content" onclick="event.stopPropagation()">
@@ -3814,10 +3926,6 @@
       </div>
     </div>
   </div>
-
-  <footer>
-    PumpLiveTracker • 24/7 Real-Time Livestreams & Token Tracker
-  </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
   <script>
@@ -5539,8 +5647,10 @@
     function goToPage(page) {
       currentPage = page;
       renderCurrentView();
-      const el = document.querySelector('.controls-row-bottom') || document.getElementById('contentContainer');
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const cc = document.getElementById('contentContainer');
+      if (cc) cc.scrollTop = 0;
+      const tc = document.querySelector('.table-container');
+      if (tc) tc.scrollTop = 0;
     }
 
     function setPageSize(val) {
@@ -5550,6 +5660,10 @@
       } catch (e) {}
       currentPage = 1;
       renderCurrentView();
+      const cc = document.getElementById('contentContainer');
+      if (cc) cc.scrollTop = 0;
+      const tc = document.querySelector('.table-container');
+      if (tc) tc.scrollTop = 0;
     }
 
     function getPaginationHtml(totalItems, startIndex, endIndex, totalPages) {
@@ -5630,7 +5744,10 @@
 
     function renderCurrentView() {
       const container = document.getElementById('contentContainer');
+      const pagContainer = document.getElementById('paginationContainer');
+
       if (currentView === 'analytics') {
+        if (pagContainer) pagContainer.innerHTML = '';
         renderAnalyticsView(container);
         return;
       }
@@ -5662,6 +5779,7 @@
             `}
           </div>
         `;
+        if (pagContainer) pagContainer.innerHTML = '';
         return;
       }
 
@@ -5688,7 +5806,9 @@
         renderGridView(container, pagedCoins);
       }
 
-      container.insertAdjacentHTML('beforeend', getPaginationHtml(totalItems, startIndex, endIndex, totalPages));
+      if (pagContainer) {
+        pagContainer.innerHTML = getPaginationHtml(totalItems, startIndex, endIndex, totalPages);
+      }
     }
 
     function renderGridView(container, coins) {
@@ -6489,7 +6609,7 @@
               <span>${leftTitle}</span>
               <span class="split-header-badge">${leftList.length} tokens</span>
             </div>
-            <div style="overflow-x: auto;">
+            <div class="table-container" style="flex:1; min-height:0; overflow:auto; border:none; border-radius:0; box-shadow:none;">
               ${getTableHtml(leftList)}
             </div>
           </div>
@@ -6498,7 +6618,7 @@
               <span>${rightTitle}</span>
               <span class="split-header-badge">${rightList.length} tokens</span>
             </div>
-            <div style="overflow-x: auto;">
+            <div class="table-container" style="flex:1; min-height:0; overflow:auto; border:none; border-radius:0; box-shadow:none;">
               ${getTableHtml(rightList)}
             </div>
           </div>

@@ -260,4 +260,11 @@ assert(indexHtml.includes('function renderAnalyticsCharts'), 'index.html must de
 assert(indexHtml.includes('chart.min.js'), 'index.html must load Chart.js');
 console.log('✓ Test 16 Passed: Launch & Volume Analytics API, charts, and dashboard UI verified');
 
+// 17. Test Locked Header & Footer Terminal Viewport App Shell Layout
+assert(indexHtml.includes('class="bottom-dock"'), 'index.html must include bottom-dock container');
+assert(indexHtml.includes('id="paginationContainer"'), 'index.html must include paginationContainer');
+assert(indexHtml.includes('.data-table thead th'), 'index.html must style sticky table headers');
+assert(indexHtml.includes('#contentContainer'), 'index.html must include scrollable contentContainer');
+console.log('✓ Test 17 Passed: Locked header, locked bottom dock & scrollable data container verified');
+
 console.log('🎉 ALL EXTENDED TESTS PASSED!');
