@@ -202,4 +202,17 @@ assert(indexHtml.includes('function closeSettingsModal'), 'index.html must defin
 assert(indexHtml.includes('function switchSettingsTab'), 'index.html must define switchSettingsTab');
 console.log('✓ Test 12 Passed: Settings modal, tabs, and dedicated filter drawer DOM structure verified');
 
+// 13. Test Column Alignment & Spacious Default Layout in index.html
+assert(indexHtml.includes('id="settingColAlign"'), 'index.html must include id="settingColAlign"');
+assert(indexHtml.includes('id="settingColAlignGeneral"'), 'index.html must include id="settingColAlignGeneral"');
+assert(indexHtml.includes('function setColAlign'), 'index.html must define setColAlign');
+assert(indexHtml.includes('function updateColAlignUI'), 'index.html must define updateColAlignUI');
+assert(indexHtml.includes('.data-table.col-align-center'), 'index.html must define .col-align-center styles');
+assert(indexHtml.includes('.data-table.col-align-left'), 'index.html must define .col-align-left styles');
+assert(indexHtml.includes('.data-table.col-align-right'), 'index.html must define .col-align-right styles');
+assert(indexHtml.includes('token: 340'), 'defaultColWidths must have token >= 340px to prevent crushed layout');
+assert(indexHtml.includes('stream: 260'), 'defaultColWidths must have stream >= 260px for legibility');
+assert(indexHtml.includes('created: 165'), 'defaultColWidths must have created >= 165px for timestamps');
+console.log('✓ Test 13 Passed: Column text alignment settings and uncrushed spacious layout verified');
+
 console.log('🎉 ALL EXTENDED TESTS PASSED!');

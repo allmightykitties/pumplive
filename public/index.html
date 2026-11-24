@@ -573,6 +573,68 @@
       gap: 8px;
     }
 
+    /* Column Alignment System (Centered by default, or Left / Right) */
+    .data-table.col-align-center th .col-header-flex {
+      justify-content: center;
+      width: 100%;
+    }
+    .data-table.col-align-center th[data-col="token"] .col-header-flex {
+      justify-content: flex-start;
+    }
+    .data-table.col-align-center td {
+      text-align: center;
+    }
+    .data-table.col-align-center td[data-col="token"] {
+      text-align: left;
+    }
+    .data-table.col-align-center td[data-col="status"] {
+      text-align: center;
+    }
+    .data-table.col-align-center .table-stream-title {
+      text-align: center;
+    }
+    .data-table.col-align-center .exact-date-sub {
+      text-align: center;
+    }
+
+    .data-table.col-align-left th .col-header-flex {
+      justify-content: flex-start;
+      width: 100%;
+    }
+    .data-table.col-align-left td {
+      text-align: left;
+    }
+    .data-table.col-align-left .table-stream-title {
+      text-align: left;
+    }
+    .data-table.col-align-left .exact-date-sub {
+      text-align: left;
+    }
+
+    .data-table.col-align-right th .col-header-flex {
+      justify-content: flex-end;
+      width: 100%;
+    }
+    .data-table.col-align-right th[data-col="token"] .col-header-flex,
+    .data-table.col-align-right th[data-col="status"] .col-header-flex {
+      justify-content: flex-start;
+    }
+    .data-table.col-align-right td {
+      text-align: right;
+    }
+    .data-table.col-align-right td[data-col="token"] {
+      text-align: left;
+    }
+    .data-table.col-align-right td[data-col="status"] {
+      text-align: center;
+    }
+    .data-table.col-align-right .table-stream-title {
+      text-align: right;
+    }
+    .data-table.col-align-right .exact-date-sub {
+      text-align: right;
+    }
+
     /* Table Column Header & Popover Filters */
     .col-header-flex {
       display: inline-flex;
@@ -2772,6 +2834,20 @@
               Wrap long stream descriptions and token names onto multiple lines instead of truncating them with ellipses.
             </p>
           </div>
+
+          <div class="settings-section-card">
+            <div class="settings-section-card-header">
+              <span class="filter-section-title">Column Content Alignment</span>
+              <select id="settingColAlign" onchange="setColAlign(this.value)" style="background:#07090d; border:1px solid var(--card-border); color:#fff; padding:6px 10px; border-radius:6px; font-size:12px; cursor:pointer;">
+                <option value="center">🎯 Centered (Default)</option>
+                <option value="left">⬅️ Left-aligned</option>
+                <option value="right">➡️ Right-aligned (Financial)</option>
+              </select>
+            </div>
+            <p style="font-size:12px; color:var(--text-muted); margin:0;">
+              Align numbers, metrics, badges, and timestamps in the center, left, or right of each table column.
+            </p>
+          </div>
         </div>
 
         <!-- Tab 2: Date & Time -->
@@ -2844,6 +2920,14 @@
                   <option value="list">Full Table (List View)</option>
                   <option value="grid">Card Grid View</option>
                   <option value="split">Dual Columns Split</option>
+                </select>
+              </div>
+              <div class="filter-field">
+                <label>Column Text Alignment:</label>
+                <select id="settingColAlignGeneral" onchange="setColAlign(this.value)">
+                  <option value="center">🎯 Centered (Default)</option>
+                  <option value="left">⬅️ Left-aligned</option>
+                  <option value="right">➡️ Right-aligned (Financial)</option>
                 </select>
               </div>
             </div>
@@ -3298,15 +3382,15 @@
     };
 
     const defaultColWidths = {
-      status: 110,
-      token: 280,
-      stream: 180,
-      vol: 120,
-      migrated: 120,
-      mcap: 120,
-      ath: 120,
-      gain: 115,
-      created: 140,
+      status: 120,
+      token: 340,
+      stream: 260,
+      vol: 130,
+      migrated: 130,
+      mcap: 130,
+      ath: 130,
+      gain: 120,
+      created: 165,
       duration: 150
     };
     let colWidths = { ...defaultColWidths };
@@ -3315,10 +3399,29 @@
       if (savedWidths) {
         colWidths = { ...defaultColWidths, ...JSON.parse(savedWidths) };
       }
-      if (colWidths.created < 130) {
-        colWidths.created = 140;
-      }
+      if (colWidths.token < 300) colWidths.token = 340;
+      if (colWidths.stream < 220) colWidths.stream = 260;
+      if (colWidths.created < 150) colWidths.created = 165;
+      if (colWidths.status < 110) colWidths.status = 120;
     } catch (e) {}
+
+    let colAlign = localStorage.getItem('pump_col_align') || 'center';
+
+    function setColAlign(align) {
+      colAlign = align;
+      try {
+        localStorage.setItem('pump_col_align', align);
+      } catch (e) {}
+      updateColAlignUI();
+      renderCurrentView();
+    }
+
+    function updateColAlignUI() {
+      const sel = document.getElementById('settingColAlign');
+      if (sel) sel.value = colAlign;
+      const selGeneral = document.getElementById('settingColAlignGeneral');
+      if (selGeneral) selGeneral.value = colAlign;
+    }
 
     function adjustColWidth(colKey, delta) {
       const cur = colWidths[colKey] || defaultColWidths[colKey] || 120;
@@ -3412,6 +3515,7 @@
         localStorage.removeItem('pump_col_widths');
         localStorage.removeItem('pump_datetime_config');
         localStorage.removeItem('pump_text_wrap');
+        localStorage.removeItem('pump_col_align');
       } catch (e) {}
       colConfig = { ...defaultCols };
       colOrder.length = 0;
@@ -3419,8 +3523,10 @@
       colWidths = { ...defaultColWidths };
       dateTimeConfig = { timeFormat: '12h', dateFormat: 'compact', timezone: 'local' };
       isTextWrap = false;
+      colAlign = 'center';
       updateTextWrapUI();
       updateDateTimeUI();
+      updateColAlignUI();
       renderDrawerColumns();
       renderCurrentView();
       alert('✓ All display and table settings have been reset to defaults.');
@@ -4719,7 +4825,7 @@
       switch (colKey) {
         case 'status':
           return `
-            <th class="sortable-th col-draggable th-resizable" data-col="status" onclick="toggleSort('status')" style="width:${w}px; min-width:${w}px; max-width:${w}px;" title="Drag handle to reorder • Click to sort by Status">
+            <th class="sortable-th col-draggable th-resizable" data-col="status" onclick="toggleSort('status')" style="width:${w}px; min-width:${w}px; " title="Drag handle to reorder • Click to sort by Status">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span>STATUS${getSortIndicator('status')}</span>
@@ -4729,7 +4835,7 @@
           `;
         case 'token':
           return `
-            <th class="col-draggable th-resizable" data-col="token" style="width:${w}px; min-width:${w}px; max-width:${w}px;" title="Drag handle to reorder column">
+            <th class="col-draggable th-resizable" data-col="token" style="width:${w}px; min-width:${w}px; " title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span>TOKEN</span>
@@ -4739,7 +4845,7 @@
           `;
         case 'stream':
           return `
-            <th class="col-draggable th-resizable" data-col="stream" style="width:${w}px; min-width:${w}px; max-width:${w}px;" title="Drag handle to reorder column">
+            <th class="col-draggable th-resizable" data-col="stream" style="width:${w}px; min-width:${w}px; " title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span>STREAM</span>
@@ -4749,7 +4855,7 @@
           `;
         case 'mcap':
           return `
-            <th class="th-col-header col-draggable th-resizable" data-col="mcap" style="width:${w}px; min-width:${w}px; max-width:${w}px; position: relative;" title="Drag handle to reorder column">
+            <th class="th-col-header col-draggable th-resizable" data-col="mcap" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span class="col-title-btn" onclick="toggleSort('mcap')" title="Click to sort by Market Cap (High / Low)">
@@ -4783,7 +4889,7 @@
           `;
         case 'ath':
           return `
-            <th class="th-col-header col-draggable th-resizable" data-col="ath" style="width:${w}px; min-width:${w}px; max-width:${w}px; position: relative;" title="Drag handle to reorder column">
+            <th class="th-col-header col-draggable th-resizable" data-col="ath" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span class="col-title-btn" onclick="toggleSort('ath')" title="Click to sort by ATH Market Cap (High / Low)">
@@ -4817,7 +4923,7 @@
           `;
         case 'migrated':
           return `
-            <th class="th-col-header col-draggable th-resizable" data-col="migrated" style="width:${w}px; min-width:${w}px; max-width:${w}px; position: relative;" title="Drag handle to reorder column">
+            <th class="th-col-header col-draggable th-resizable" data-col="migrated" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span class="col-title-btn" title="Migration Status">
@@ -4844,7 +4950,7 @@
           `;
         case 'vol':
           return `
-            <th class="th-col-header col-draggable th-resizable" data-col="vol" style="width:${w}px; min-width:${w}px; max-width:${w}px; position: relative;" title="Drag handle to reorder column">
+            <th class="th-col-header col-draggable th-resizable" data-col="vol" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span class="col-title-btn" onclick="toggleSort('vol')" title="Click to sort by volume (High / Low / Reset)">
@@ -4906,7 +5012,7 @@
           `;
         case 'gain':
           return `
-            <th class="th-col-header col-draggable th-resizable" data-col="gain" style="width:${w}px; min-width:${w}px; max-width:${w}px; position: relative;" title="Drag handle to reorder column">
+            <th class="th-col-header col-draggable th-resizable" data-col="gain" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span class="col-title-btn" onclick="toggleSort('gain')" title="Sort by Gain / Performance">
@@ -4938,7 +5044,7 @@
           `;
         case 'created':
           return `
-            <th class="sortable-th col-draggable th-resizable" data-col="created" onclick="toggleSort('created')" style="width:${w}px; min-width:${w}px; max-width:${w}px;" title="Drag handle to reorder • Click to sort by Age / Created">
+            <th class="sortable-th col-draggable th-resizable" data-col="created" onclick="toggleSort('created')" style="width:${w}px; min-width:${w}px; " title="Drag handle to reorder • Click to sort by Age / Created">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span>CREATED${getSortIndicator('created')}</span>
@@ -4948,7 +5054,7 @@
           `;
         case 'duration':
           return `
-            <th class="sortable-th col-draggable th-resizable" data-col="duration" onclick="toggleSort('duration')" style="width:${w}px; min-width:${w}px; max-width:${w}px;" title="Drag handle to reorder • Click to sort by Duration">
+            <th class="sortable-th col-draggable th-resizable" data-col="duration" onclick="toggleSort('duration')" style="width:${w}px; min-width:${w}px; " title="Drag handle to reorder • Click to sort by Duration">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span>DURATION${getSortIndicator('duration')}</span>
@@ -4965,7 +5071,7 @@
       switch (colKey) {
         case 'status':
           return `
-            <td>
+            <td data-col="status">
               ${isLive
                 ? `<span class="badge-live" onclick="playStream('${c.playlist_url || ''}', '${escapeHtml(c.livestream_title || c.name)}', '${c.mint}')" title="Click to watch live stream">
                      <span class="pulse-dot" style="background:#ff3b30; width:7px; height:7px; box-shadow:0 0 6px #ff3b30;"></span> LIVE (${c.num_participants || 0}) ▶
@@ -4979,7 +5085,7 @@
         case 'token':
           const isSaved = isCoinSaved(c.mint);
           return `
-            <td>
+            <td data-col="token">
               <div class="table-token-cell">
                 <img class="table-avatar" src="${avatar}" alt="${c.symbol}" onerror="if(this.src!=='${avatarFallback}'){this.src='${avatarFallback}';}else{this.src='/icons/pump.png';}">
                 <div class="table-token-info">
@@ -5019,21 +5125,21 @@
           `;
         case 'stream':
           return `
-            <td>
+            <td data-col="stream">
               <div class="table-stream-title ${isLive ? 'clickable' : ''}" ${isLive ? `onclick="playStream('${c.playlist_url || ''}', '${escapeHtml(c.livestream_title || c.name)}', '${c.mint}')"` : ''} style="${isLive ? 'cursor:pointer;' : ''}" title="${isLive ? 'Click to watch stream: ' : ''}${escapeHtml(c.livestream_title || '')}">
                 ${escapeHtml(c.livestream_title || 'Untitled Stream')}
               </div>
             </td>
           `;
         case 'mcap':
-          return `<td style="font-weight:700; color:#fff; font-size:13px; font-variant-numeric:tabular-nums;">${formatUsd(c.market_cap_usd)}</td>`;
+          return `<td data-col="mcap" style="font-weight:700; color:#fff; font-size:13px; font-variant-numeric:tabular-nums;">${formatUsd(c.market_cap_usd)}</td>`;
         case 'ath':
           const rowAth = Math.max(c.ath_market_cap || 0, c.market_cap_usd || 0);
-          return `<td style="font-weight:700; color:#38bdf8; font-size:13px; font-variant-numeric:tabular-nums;" title="All-Time High Market Cap">${formatUsd(rowAth)}</td>`;
+          return `<td data-col="ath" style="font-weight:700; color:#38bdf8; font-size:13px; font-variant-numeric:tabular-nums;" title="All-Time High Market Cap">${formatUsd(rowAth)}</td>`;
         case 'migrated':
           const rowIsMig = c.is_migrated === 1 || (c.market_cap_usd >= 69000) || (c.ath_market_cap >= 69000);
           return `
-            <td>
+            <td data-col="migrated">
               ${rowIsMig
                 ? `<span class="badge-migrated" title="Graduated & migrated to Raydium">🎓 Migrated</span>`
                 : `<span class="badge-bonding" title="Still on Pump.fun bonding curve">💊 Bonding</span>`
@@ -5041,18 +5147,18 @@
             </td>
           `;
         case 'vol':
-          return `<td class="${getVolColorClass(vol)}" style="font-weight:700; font-size:13px; font-variant-numeric:tabular-nums;">${formatUsd(vol)}</td>`;
+          return `<td data-col="vol" class="${getVolColorClass(vol)}" style="font-weight:700; font-size:13px; font-variant-numeric:tabular-nums;">${formatUsd(vol)}</td>`;
         case 'gain':
-          return `<td><span class="gain-badge ${gainBadgeClass}">${gainSign}${gainPct}%</span></td>`;
+          return `<td data-col="gain"><span class="gain-badge ${gainBadgeClass}">${gainSign}${gainPct}%</span></td>`;
         case 'created':
           return `
-            <td style="font-size:12px; font-variant-numeric:tabular-nums; line-height:1.35; padding-top:6px; padding-bottom:6px;">
+            <td data-col="created" style="font-size:12px; font-variant-numeric:tabular-nums; line-height:1.35; padding-top:6px; padding-bottom:6px;">
               <div style="font-weight:600; color:var(--text-primary, #f1f5f9);">${timeAgo(c.created_timestamp)}</div>
               <div class="exact-date-sub" title="${formatFullTimestamp(c.created_timestamp)}">${formatExactDateTime(c.created_timestamp)}</div>
             </td>
           `;
         case 'duration':
-          return `<td style="font-size:12px; font-variant-numeric:tabular-nums;">${durationHtml}</td>`;
+          return `<td data-col="duration" style="font-size:12px; font-variant-numeric:tabular-nums;">${durationHtml}</td>`;
         default:
           return '';
       }
@@ -5079,7 +5185,6 @@
       return `
         <tr class="${isLive ? 'table-row-live' : ''}">
           ${visibleCols.map(colKey => renderColCell(colKey, c, isLive, gainPct, gainBadgeClass, gainSign, avatar, avatarFallback, vol, durationHtml)).join('')}
-          <td class="td-filler"></td>
         </tr>
       `;
     }
@@ -5096,15 +5201,13 @@
       const visibleCols = colOrder.filter(k => colConfig[k] !== false);
 
       return `
-        <table class="data-table ${isTextWrap ? 'text-wrap' : ''}">
+        <table class="data-table col-align-${colAlign} ${isTextWrap ? 'text-wrap' : ''}">
           <colgroup>
             ${visibleCols.map(colKey => `<col data-col="${colKey}" style="width: ${colWidths[colKey] || defaultColWidths[colKey] || 120}px;">`).join('')}
-            <col class="col-filler" style="width: auto;">
           </colgroup>
           <thead>
             <tr>
               ${visibleCols.map(colKey => renderColHeader(colKey, activeVol, activeMcap, activeGain, activeAth, activeMigration)).join('')}
-              <th class="th-filler"></th>
             </tr>
           </thead>
           <tbody>
@@ -5366,6 +5469,7 @@
     updateFilterBadge();
     updateTextWrapUI();
     updateDateTimeUI();
+    updateColAlignUI();
     updateWalletUI();
     tryAutoConnectWallet();
     updateSavedBadges();
