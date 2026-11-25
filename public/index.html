@@ -6503,7 +6503,7 @@
       try {
         const apiStatus = (currentStatus === 'saved' || currentStatus.startsWith('list:')) ? 'all' : currentStatus;
         const [coinsRes, statsRes] = await Promise.all([
-          fetch(`/api/coins?status=${apiStatus}&sort=${sort}&timeframe=${currentTf}&search=${encodeURIComponent(search)}&limit=350`),
+          fetch(`/api/coins?status=${apiStatus}&sort=${sort}&timeframe=${currentTf}&search=${encodeURIComponent(search)}&limit=10000`),
           fetch('/api/stats')
         ]);
 

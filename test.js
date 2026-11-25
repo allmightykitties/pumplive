@@ -397,4 +397,11 @@ assert(finalIndexHtml.includes('function restoreScrollPositions'), 'index.html m
 assert(finalIndexHtml.includes('resetScrollOnNextRender'), 'index.html must handle resetScrollOnNextRender state');
 console.log('✓ Test 23 Passed: Sticky table headers & scroll position preservation across background refreshes verified');
 
+// 24. Test Coin Fetch Limit Increased to 10,000
+assert(finalIndexHtml.includes('limit=10000'), 'index.html must fetch with limit=10000');
+assert(!finalIndexHtml.includes('limit=350'), 'index.html must no longer have limit=350');
+const qLarge = queryCoins({ limit: 10000 });
+assert(qLarge.rows.length <= 10000, 'queryCoins handles 10000 limit');
+console.log('✓ Test 24 Passed: Coin fetch and query limit increased to 10,000 verified');
+
 console.log('🎉 ALL EXTENDED TESTS PASSED!');

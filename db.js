@@ -363,7 +363,7 @@ export function queryCoins({
   min_mcap = null,
   min_vol = null,
   migrated = 'all',
-  limit = 50,
+  limit = 10000,
   offset = 0
 } = {}) {
   let whereClauses = [];
@@ -511,7 +511,7 @@ export function queryCoins({
     LIMIT ? OFFSET ?
   `;
 
-  params.push(Math.min(limit, 500), Math.max(offset, 0));
+  params.push(Math.min(limit, 10000), Math.max(offset, 0));
   const rows = db.prepare(dataQuery).all(...params);
 
   return { total, rows };
