@@ -3070,10 +3070,18 @@
       flex: 1;
       min-height: 0;
     }
-    .data-table thead th {
+    .data-table thead {
       position: sticky;
       top: 0;
-      z-index: 20;
+      z-index: 30;
+    }
+    .data-table thead th,
+    .data-table th,
+    .data-table th.col-draggable,
+    .data-table th.th-resizable {
+      position: sticky !important;
+      top: 0 !important;
+      z-index: 30 !important;
     }
     .data-table {
       width: 100%;
@@ -3092,18 +3100,18 @@
       background: transparent !important;
     }
     .data-table th {
-      background: #0d121c;
+      background: #0d121c !important;
       color: #8191a6;
       font-size: 11px;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
       padding: 10px 14px;
-      border-bottom: 1px solid var(--card-border);
+      border-bottom: 2px solid var(--card-border);
       border-right: 1px solid rgba(255, 255, 255, 0.07);
       white-space: nowrap;
-      position: relative;
       box-sizing: border-box;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
     }
     .data-table th:last-child {
       border-right: none;
@@ -3111,7 +3119,6 @@
     /* Draggable & Reorderable Table Headers */
     .data-table th.col-draggable {
       user-select: none;
-      position: relative;
       transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
     }
     .col-drag-handle {
@@ -3145,7 +3152,6 @@
       background: rgba(56, 189, 248, 0.12) !important;
     }
     .th-resizable {
-      position: relative !important;
       box-sizing: border-box;
     }
     .col-resizer {
@@ -5801,6 +5807,7 @@
     function setTab(status) {
       currentStatus = status;
       currentPage = 1;
+      resetScrollOnNextRender = true;
       document.querySelectorAll('.tab-btn').forEach(b => {
         if (status.startsWith('list:')) {
           b.classList.toggle('active', b.id === 'listsDropdownBtn');
@@ -5832,6 +5839,7 @@
 
     function setViewMode(mode) {
       currentView = mode;
+      resetScrollOnNextRender = true;
       localStorage.setItem('pump_tracker_view', mode);
       const bGrid = document.getElementById('btnViewGrid');
       const bList = document.getElementById('btnViewList');
@@ -5841,11 +5849,12 @@
       if (bList) bList.classList.toggle('active', mode === 'list');
       if (bSplit) bSplit.classList.toggle('active', mode === 'split');
       if (bAnalytics) bAnalytics.classList.toggle('active', mode === 'analytics');
-      renderCurrentView();
+      renderCurrentView(false);
     }
 
     function onSearch() {
       currentPage = 1;
+      resetScrollOnNextRender = true;
       clearTimeout(searchTimeout);
       searchTimeout = setTimeout(fetchData, 250);
     }
@@ -6278,6 +6287,7 @@
 
       select.value = newSort;
       currentPage = 1;
+      resetScrollOnNextRender = true;
       fetchData();
     }
 
@@ -6400,6 +6410,7 @@
       if (select) {
         select.value = val;
         currentPage = 1;
+        resetScrollOnNextRender = true;
         closeAllColFilters();
         fetchData();
       }
@@ -6553,7 +6564,8 @@
 
     function goToPage(page) {
       currentPage = page;
-      renderCurrentView();
+      resetScrollOnNextRender = true;
+      renderCurrentView(false);
       const cc = document.getElementById('contentContainer');
       if (cc) cc.scrollTop = 0;
       const tc = document.querySelector('.table-container');
@@ -6566,7 +6578,8 @@
         localStorage.setItem('pump_page_size', val);
       } catch (e) {}
       currentPage = 1;
-      renderCurrentView();
+      resetScrollOnNextRender = true;
+      renderCurrentView(false);
       const cc = document.getElementById('contentContainer');
       if (cc) cc.scrollTop = 0;
       const tc = document.querySelector('.table-container');
@@ -6649,7 +6662,54 @@
       `;
     }
 
-    function renderCurrentView() {
+    let resetScrollOnNextRender = false;
+
+    function captureScrollPositions() {
+      if (resetScrollOnNextRender) {
+        resetScrollOnNextRender = false;
+        return null;
+      }
+      const cc = document.getElementById('contentContainer');
+      const tableContainers = document.querySelectorAll('.table-container');
+      const tables = [];
+      tableContainers.forEach(tc => {
+        tables.push({ top: tc.scrollTop, left: tc.scrollLeft });
+      });
+      return {
+        contentTop: cc ? cc.scrollTop : 0,
+        contentLeft: cc ? cc.scrollLeft : 0,
+        tables: tables,
+        windowY: window.scrollY || document.documentElement.scrollTop || 0
+      };
+    }
+
+    function restoreScrollPositions(pos) {
+      if (!pos) return;
+      const cc = document.getElementById('contentContainer');
+      if (cc && (pos.contentTop || pos.contentLeft)) {
+        cc.scrollTop = pos.contentTop;
+        cc.scrollLeft = pos.contentLeft;
+      }
+      const tableContainers = document.querySelectorAll('.table-container');
+      if (pos.tables && pos.tables.length > 0) {
+        tableContainers.forEach((tc, idx) => {
+          const saved = pos.tables[idx];
+          if (saved) {
+            if (saved.top) tc.scrollTop = saved.top;
+            if (saved.left) tc.scrollLeft = saved.left;
+          }
+        });
+      }
+      if (pos.windowY) {
+        window.scrollTo(0, pos.windowY);
+      }
+    }
+
+    function renderCurrentView(preserveScroll = true) {
+      const savedScroll = preserveScroll ? captureScrollPositions() : null;
+      if (!preserveScroll) {
+        resetScrollOnNextRender = false;
+      }
       const container = document.getElementById('contentContainer');
       const pagContainer = document.getElementById('paginationContainer');
 
@@ -6715,6 +6775,10 @@
 
       if (pagContainer) {
         pagContainer.innerHTML = getPaginationHtml(totalItems, startIndex, endIndex, totalPages);
+      }
+
+      if (savedScroll) {
+        restoreScrollPositions(savedScroll);
       }
     }
 
@@ -6887,7 +6951,7 @@
           `;
         case 'mcap':
           return `
-            <th class="th-col-header col-draggable th-resizable" data-col="mcap" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag handle to reorder column">
+            <th class="th-col-header col-draggable th-resizable" data-col="mcap" style="width:${w}px; min-width:${w}px;" title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span class="col-title-btn" onclick="toggleSort('mcap')" title="Click to sort by Market Cap (High / Low)">
@@ -6921,7 +6985,7 @@
           `;
         case 'ath':
           return `
-            <th class="th-col-header col-draggable th-resizable" data-col="ath" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag handle to reorder column">
+            <th class="th-col-header col-draggable th-resizable" data-col="ath" style="width:${w}px; min-width:${w}px;" title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span class="col-title-btn" onclick="toggleSort('ath')" title="Click to sort by ATH Market Cap (High / Low)">
@@ -6955,7 +7019,7 @@
           `;
         case 'migrated':
           return `
-            <th class="th-col-header col-draggable th-resizable" data-col="migrated" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag handle to reorder column">
+            <th class="th-col-header col-draggable th-resizable" data-col="migrated" style="width:${w}px; min-width:${w}px;" title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span class="col-title-btn" title="Migration Status">
@@ -6982,7 +7046,7 @@
           `;
         case 'vol':
           return `
-            <th class="th-col-header col-draggable th-resizable" data-col="vol" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag handle to reorder column">
+            <th class="th-col-header col-draggable th-resizable" data-col="vol" style="width:${w}px; min-width:${w}px;" title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span class="col-title-btn" onclick="toggleSort('vol')" title="Click to sort by volume (High / Low / Reset)">
@@ -7044,7 +7108,7 @@
           `;
         case 'gain':
           return `
-            <th class="th-col-header col-draggable th-resizable" data-col="gain" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag handle to reorder column">
+            <th class="th-col-header col-draggable th-resizable" data-col="gain" style="width:${w}px; min-width:${w}px;" title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span class="col-title-btn" onclick="toggleSort('gain')" title="Sort by Gain / Performance">
@@ -7076,7 +7140,7 @@
           `;
         case 'created':
           return `
-            <th class="th-col-header col-draggable th-resizable" data-col="created" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag handle to reorder column">
+            <th class="th-col-header col-draggable th-resizable" data-col="created" style="width:${w}px; min-width:${w}px;" title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span class="col-title-btn" onclick="toggleSort('created')" title="Click to sort by Age / Created (Newest / Oldest)">
@@ -7112,7 +7176,7 @@
           `;
         case 'duration':
           return `
-            <th class="th-col-header col-draggable th-resizable" data-col="duration" style="width:${w}px; min-width:${w}px; position: relative;" title="Drag handle to reorder column">
+            <th class="th-col-header col-draggable th-resizable" data-col="duration" style="width:${w}px; min-width:${w}px;" title="Drag handle to reorder column">
               <div class="col-header-flex">
                 <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
                 <span class="col-title-btn" onclick="toggleSort('duration')" title="Click to sort by Stream Duration (Longest / Shortest)">
@@ -7481,6 +7545,10 @@
     }
 
     function renderListView(container, coins) {
+      const prevTc = container.querySelector('.table-container');
+      const prevTop = prevTc ? prevTc.scrollTop : 0;
+      const prevLeft = prevTc ? prevTc.scrollLeft : 0;
+
       container.innerHTML = `
         <div class="table-container">
           ${getTableHtml(coins)}
@@ -7488,6 +7556,14 @@
       `;
       setupTableDragAndDrop();
       initColumnResizers();
+
+      if (!resetScrollOnNextRender && (prevTop || prevLeft)) {
+        const newTc = container.querySelector('.table-container');
+        if (newTc) {
+          newTc.scrollTop = prevTop;
+          newTc.scrollLeft = prevLeft;
+        }
+      }
     }
 
     function renderSplitView(container, coins) {
@@ -7508,6 +7584,10 @@
         leftTitle = `${currentStatus === 'live' ? '🔴 Live Now' : '⏹️ Ended Streams'} (Part 1)`;
         rightTitle = `${currentStatus === 'live' ? '🔴 Live Now' : '⏹️ Ended Streams'} (Part 2)`;
       }
+
+      const prevTcs = container.querySelectorAll('.table-container');
+      const prevScrolls = [];
+      prevTcs.forEach(tc => prevScrolls.push({ top: tc.scrollTop, left: tc.scrollLeft }));
 
       container.innerHTML = `
         <div class="split-grid">
@@ -7533,6 +7613,16 @@
       `;
       setupTableDragAndDrop();
       initColumnResizers();
+
+      if (!resetScrollOnNextRender && prevScrolls.length > 0) {
+        const newTcs = container.querySelectorAll('.table-container');
+        newTcs.forEach((tc, idx) => {
+          if (prevScrolls[idx]) {
+            if (prevScrolls[idx].top) tc.scrollTop = prevScrolls[idx].top;
+            if (prevScrolls[idx].left) tc.scrollLeft = prevScrolls[idx].left;
+          }
+        });
+      }
     }
 
     function escapeHtml(str) {

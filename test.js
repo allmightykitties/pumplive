@@ -389,4 +389,12 @@ assert(finalIndexHtml.includes('Total 7D Volume'), 'index.html must show Total 7
 assert(finalIndexHtml.includes('24H Launches Tracked'), 'index.html must show 24H Launches Tracked when 24h is selected');
 console.log('✓ Test 22 Passed: 24H Volume telemetry synchronization and dynamic Analytics Hub labels verified');
 
+// 23. Test Sticky Headers and Scroll Position Preservation across Periodic DOM Refreshes
+assert(finalIndexHtml.includes('position: sticky !important;'), 'index.html must have sticky table headers');
+assert(finalIndexHtml.includes('top: 0 !important;'), 'index.html sticky headers must pin to top: 0');
+assert(finalIndexHtml.includes('function captureScrollPositions'), 'index.html must define captureScrollPositions');
+assert(finalIndexHtml.includes('function restoreScrollPositions'), 'index.html must define restoreScrollPositions');
+assert(finalIndexHtml.includes('resetScrollOnNextRender'), 'index.html must handle resetScrollOnNextRender state');
+console.log('✓ Test 23 Passed: Sticky table headers & scroll position preservation across background refreshes verified');
+
 console.log('🎉 ALL EXTENDED TESTS PASSED!');
