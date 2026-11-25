@@ -176,7 +176,10 @@ const server = createServer((req, res) => {
     const rawMinVol = parsedUrl.searchParams.get('min_vol');
     const min_vol = rawMinVol === 'nonzero' ? 'nonzero' : (rawMinVol ? parseFloat(rawMinVol) : null);
     const migrated = parsedUrl.searchParams.get('migrated') || 'all';
-    const limit = parseInt(parsedUrl.searchParams.get('limit') || '10000', 10);
+    const rawLimit = parsedUrl.searchParams.get('limit');
+    const limit = (rawLimit === null || rawLimit === '' || rawLimit === 'all' || rawLimit === 'unlimited' || rawLimit === '-1')
+      ? -1
+      : parseInt(rawLimit, 10);
     const offset = parseInt(parsedUrl.searchParams.get('offset') || '0', 10);
 
     const result = queryCoins({ status, sort, timeframe, search, min_mcap, min_vol, migrated, limit, offset });

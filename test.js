@@ -397,11 +397,16 @@ assert(finalIndexHtml.includes('function restoreScrollPositions'), 'index.html m
 assert(finalIndexHtml.includes('resetScrollOnNextRender'), 'index.html must handle resetScrollOnNextRender state');
 console.log('✓ Test 23 Passed: Sticky table headers & scroll position preservation across background refreshes verified');
 
-// 24. Test Coin Fetch Limit Increased to 10,000
-assert(finalIndexHtml.includes('limit=10000'), 'index.html must fetch with limit=10000');
+// 24. Test Coin Fetch Unlimited (No Arbitrary Caps)
 assert(!finalIndexHtml.includes('limit=350'), 'index.html must no longer have limit=350');
-const qLarge = queryCoins({ limit: 10000 });
-assert(qLarge.rows.length <= 10000, 'queryCoins handles 10000 limit');
-console.log('✓ Test 24 Passed: Coin fetch and query limit increased to 10,000 verified');
+const qUnlimitedDefault = queryCoins();
+assert.strictEqual(qUnlimitedDefault.rows.length, qUnlimitedDefault.total, 'queryCoins returns all coins without limit by default');
+const qUnlimitedAll = queryCoins({ limit: 'all' });
+assert.strictEqual(qUnlimitedAll.rows.length, qUnlimitedAll.total, 'queryCoins handles limit: all');
+const qUnlimitedNeg = queryCoins({ limit: -1 });
+assert.strictEqual(qUnlimitedNeg.rows.length, qUnlimitedNeg.total, 'queryCoins handles limit: -1');
+const qLimited = queryCoins({ limit: 1 });
+assert.strictEqual(qLimited.rows.length, 1, 'queryCoins still respects positive limits like limit: 1');
+console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified');
 
 console.log('🎉 ALL EXTENDED TESTS PASSED!');
