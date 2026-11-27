@@ -79,15 +79,23 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_vol_snap_mint ON volume_snapshots(mint, timestamp DESC);
 `);
 
-// Safe column migrations in case existing table misses new volume columns
+// Safe column migrations in case existing table misses new volume/tracking columns
 const existingCols = new Set(db.prepare("PRAGMA table_info(coins)").all().map(c => c.name));
+const hadHistoryCols = existingCols.has('history_updated_at');
 const newCols = [
   ['volume_6h_usd', 'REAL DEFAULT 0'],
   ['volume_12h_usd', 'REAL DEFAULT 0'],
   ['volume_2d_usd', 'REAL DEFAULT 0'],
   ['volume_5d_usd', 'REAL DEFAULT 0'],
   ['volume_7d_usd', 'REAL DEFAULT 0'],
-  ['is_migrated', 'INTEGER DEFAULT 0']
+  ['is_migrated', 'INTEGER DEFAULT 0'],
+  ['dex_updated_at', 'INTEGER DEFAULT 0'],
+  ['history_updated_at', 'INTEGER DEFAULT 0'],
+  ['pair_address', 'TEXT'],
+  ['vol_delta_6_12', 'REAL DEFAULT NULL'],
+  ['vol_delta_24_48', 'REAL DEFAULT NULL'],
+  ['vol_delta_24_120', 'REAL DEFAULT NULL'],
+  ['vol_delta_24_168', 'REAL DEFAULT NULL']
 ];
 for (const [col, type] of newCols) {
   if (!existingCols.has(col)) {
@@ -96,6 +104,10 @@ for (const [col, type] of newCols) {
     } catch {}
   }
 }
+try {
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_coins_dex_updated ON coins(dex_updated_at ASC)`);
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_coins_hist_updated ON coins(history_updated_at ASC)`);
+} catch {}
 
 // Clean up unreliable ipfs.io links to fast pump.mypinata.cloud & images.pump.fun
 try {
@@ -106,8 +118,165 @@ try {
   `);
 } catch {}
 
+export function normalizeTsMs(ts) {
+  const num = Number(ts || 0);
+  if (!num || !Number.isFinite(num) || num <= 0) return 0;
+  return num < 1e11 ? num * 1000 : num;
+}
+
+/**
+ * Enforces exact token-age lifetime identities and cumulative window monotonicity:
+ * 1h <= 6h <= 12h <= 24h <= 2d <= 5d <= 7d.
+ * Never invents artificial multiplier estimates when history hasn't been fetched yet.
+ */
+export function computeNormalizedVolumes({
+  createdTimestamp,
+  now = Date.now(),
+  vol1h = 0,
+  vol6h = 0,
+  vol12h = 0,
+  vol24h = 0,
+  vol2d = 0,
+  vol5d = 0,
+  vol7d = 0,
+  delta6_12 = null,
+  delta24_48 = null,
+  delta24_120 = null,
+  delta24_168 = null,
+  preserveExplicit6h = false
+}) {
+  const tsMs = normalizeTsMs(createdTimestamp);
+  const ageMs = tsMs > 0 ? Math.max(0, now - tsMs) : Infinity;
+
+  const H1 = 3600 * 1000;
+  const H6 = 6 * H1;
+  const H12 = 12 * H1;
+  const H24 = 24 * H1;
+  const D2 = 48 * H1;
+  const D5 = 120 * H1;
+
+  let v1h = Math.max(0, Number(vol1h) || 0);
+  let v24h = Math.max(v1h, Number(vol24h) || 0);
+  let v6h = Math.max(0, Number(vol6h) || 0);
+  let v12h = Math.max(0, Number(vol12h) || 0);
+  let v2d = Math.max(0, Number(vol2d) || 0);
+  let v5d = Math.max(0, Number(vol5d) || 0);
+  let v7d = Math.max(0, Number(vol7d) || 0);
+
+  if (ageMs <= H1) {
+    v1h = v24h;
+    v6h = preserveExplicit6h && v6h > 0 ? Math.min(v24h, Math.max(v1h, v6h)) : v24h;
+    v12h = v24h;
+    v2d = v24h;
+    v5d = v24h;
+    v7d = v24h;
+  } else if (ageMs <= H6) {
+    v24h = Math.max(v24h, v1h, v6h);
+    v6h = preserveExplicit6h && v6h > 0 ? Math.min(v24h, Math.max(v1h, v6h)) : v24h;
+    v12h = v24h;
+    v2d = v24h;
+    v5d = v24h;
+    v7d = v24h;
+  } else if (ageMs <= H12) {
+    v24h = Math.max(v24h, v1h, v6h);
+    v6h = Math.min(v24h, Math.max(v1h, v6h));
+    v12h = v24h;
+    v2d = v24h;
+    v5d = v24h;
+    v7d = v24h;
+  } else if (ageMs <= H24) {
+    v24h = Math.max(v24h, v1h, v6h, v12h);
+    v6h = Math.min(v24h, Math.max(v1h, v6h));
+    if (delta6_12 !== null && delta6_12 !== undefined) {
+      v12h = Math.min(v24h, Math.max(v6h, v6h + Math.max(0, Number(delta6_12) || 0)));
+    } else {
+      v12h = Math.min(v24h, Math.max(v6h, v12h));
+    }
+    v2d = v24h;
+    v5d = v24h;
+    v7d = v24h;
+  } else {
+    v6h = Math.min(v24h, Math.max(v1h, v6h));
+    if (delta6_12 !== null && delta6_12 !== undefined) {
+      v12h = Math.min(v24h, Math.max(v6h, v6h + Math.max(0, Number(delta6_12) || 0)));
+    } else {
+      v12h = Math.min(v24h, Math.max(v6h, v12h));
+    }
+
+    if (delta24_48 !== null && delta24_48 !== undefined) {
+      v2d = v24h + Math.max(0, Number(delta24_48) || 0);
+    } else {
+      v2d = Math.max(v24h, v2d);
+    }
+
+    if (ageMs <= D2) {
+      v5d = v2d;
+      v7d = v2d;
+    } else {
+      if (delta24_120 !== null && delta24_120 !== undefined) {
+        v5d = Math.max(v2d, v24h + Math.max(0, Number(delta24_120) || 0));
+      } else {
+        v5d = Math.max(v2d, v5d);
+      }
+
+      if (ageMs <= D5) {
+        v7d = v5d;
+      } else if (delta24_168 !== null && delta24_168 !== undefined) {
+        v7d = Math.max(v5d, v24h + Math.max(0, Number(delta24_168) || 0));
+      } else {
+        v7d = Math.max(v5d, v7d);
+      }
+    }
+  }
+
+  return { v1h, v6h, v12h, v24h, v2d, v5d, v7d };
+}
+
+export function calcHourlyCandleOverlapSums(ohlcvList, nowSec = Math.floor(Date.now() / 1000)) {
+  const windows = {
+    h1: 3600,
+    h6: 6 * 3600,
+    h12: 12 * 3600,
+    h24: 24 * 3600,
+    h48: 48 * 3600,
+    h120: 120 * 3600,
+    h168: 168 * 3600
+  };
+  const sums = { h1: 0, h6: 0, h12: 0, h24: 0, h48: 0, h120: 0, h168: 0 };
+  if (!Array.isArray(ohlcvList) || ohlcvList.length === 0) return sums;
+
+  for (const candle of ohlcvList) {
+    if (!Array.isArray(candle) || candle.length < 6) continue;
+    const cStart = Number(candle[0] || 0);
+    const vol = Number(candle[5] || 0);
+    if (!cStart || !Number.isFinite(vol) || vol <= 0) continue;
+    const cEnd = cStart + 3600;
+    if (cEnd <= nowSec - windows.h168 || cStart >= nowSec) continue;
+
+    for (const [key, sec] of Object.entries(windows)) {
+      const winStart = nowSec - sec;
+      const overlap = Math.max(0, Math.min(cEnd, nowSec) - Math.max(cStart, winStart));
+      if (overlap > 0) {
+        sums[key] += vol * (overlap / 3600);
+      }
+    }
+  }
+  return sums;
+}
+
+const SNAPSHOT_BUCKET_MS = 30 * 60 * 1000;
+const lastSnapshotBucketByMint = new Map();
+let lastPruneSnapshotsAt = 0;
+
 // Prepared statements
-const selectExistingStmt = db.prepare('SELECT mint, is_currently_live, peak_participants, initial_mcap_usd, first_seen_live_at, stream_count, created_timestamp FROM coins WHERE mint = ?');
+const selectExistingStmt = db.prepare(`
+  SELECT mint, is_currently_live, peak_participants, initial_mcap_usd, first_seen_live_at,
+         stream_count, created_timestamp, volume_24h_usd, volume_1h_usd, volume_6h_usd,
+         volume_12h_usd, volume_2d_usd, volume_5d_usd, volume_7d_usd, dex_updated_at,
+         history_updated_at, pair_address, vol_delta_6_12, vol_delta_24_48,
+         vol_delta_24_120, vol_delta_24_168
+  FROM coins WHERE mint = ?
+`);
 
 const insertNewCoinStmt = db.prepare(`
   INSERT INTO coins (
@@ -117,7 +286,7 @@ const insertNewCoinStmt = db.prepare(`
     volume_6h_usd, volume_12h_usd, volume_2d_usd, volume_5d_usd, volume_7d_usd,
     price_usd, ath_market_cap, first_seen_live_at, last_seen_live_at,
     initial_mcap_usd, stream_count, social_twitter, social_telegram,
-    social_website, is_migrated, updated_at
+    social_website, is_migrated, pair_address, updated_at
   ) VALUES (
     ?, ?, ?, ?, ?, ?, ?,
     1, ?, ?, ?,
@@ -125,7 +294,7 @@ const insertNewCoinStmt = db.prepare(`
     ?, ?, ?, ?, ?,
     ?, ?, ?, ?,
     ?, 1, ?, ?,
-    ?, ?, ?
+    ?, ?, ?, ?
   )
 `);
 
@@ -144,9 +313,15 @@ const updateExistingLiveCoinStmt = db.prepare(`
     market_cap_usd = ?,
     volume_24h_usd = ?,
     volume_1h_usd = ?,
+    volume_6h_usd = ?,
+    volume_12h_usd = ?,
+    volume_2d_usd = ?,
+    volume_5d_usd = ?,
+    volume_7d_usd = ?,
     price_usd = ?,
     ath_market_cap = MAX(ath_market_cap, ?),
     is_migrated = MAX(COALESCE(is_migrated, 0), ?),
+    pair_address = COALESCE(?, pair_address),
     last_seen_live_at = ?,
     stream_ended_at = NULL,
     stream_count = ?,
@@ -185,6 +360,8 @@ const updateDexDataStmt = db.prepare(`
     price_change_24h = COALESCE(?, price_change_24h),
     ath_market_cap = MAX(ath_market_cap, COALESCE(?, 0)),
     is_migrated = MAX(COALESCE(is_migrated, 0), ?),
+    pair_address = COALESCE(?, pair_address),
+    dex_updated_at = ?,
     updated_at = ?
   WHERE mint = ?
 `);
@@ -193,6 +370,65 @@ const insertSnapshotStmt = db.prepare(`
   INSERT OR REPLACE INTO volume_snapshots (mint, timestamp, volume_24h)
   VALUES (?, ?, ?)
 `);
+
+const selectSnapshotsForMintStmt = db.prepare(`
+  SELECT timestamp, volume_24h FROM volume_snapshots
+  WHERE mint = ? AND timestamp >= ? AND timestamp <= ?
+  ORDER BY timestamp ASC
+`);
+
+function recordVolumeSnapshot(mint, vol24h, now) {
+  if (!mint || !Number.isFinite(vol24h) || vol24h <= 0) return;
+  const bucket = Math.floor(now / SNAPSHOT_BUCKET_MS) * SNAPSHOT_BUCKET_MS;
+  if (lastSnapshotBucketByMint.get(mint) === bucket) return;
+  try {
+    insertSnapshotStmt.run(mint, bucket, vol24h);
+    lastSnapshotBucketByMint.set(mint, bucket);
+    if (now - lastPruneSnapshotsAt > 3600 * 1000) {
+      lastPruneSnapshotsAt = now;
+      db.prepare('DELETE FROM volume_snapshots WHERE timestamp < ?').run(now - 8 * 24 * 3600 * 1000);
+    }
+  } catch {}
+}
+
+export function getSnapshotDeltas(mint, now = Date.now()) {
+  const minTs = now - 7 * 24 * 3600 * 1000;
+  const maxTs = now - 20 * 3600 * 1000;
+  const snaps = selectSnapshotsForMintStmt.all(mint, minTs, maxTs);
+  if (!snaps.length) return { snap24_48: null, snap24_120: null, snap24_168: null };
+
+  const tolerance = 4 * 3600 * 1000;
+  const closest = (targetTs) => {
+    let best = null;
+    let bestDiff = Infinity;
+    for (const s of snaps) {
+      const diff = Math.abs(s.timestamp - targetTs);
+      if (diff <= tolerance && diff < bestDiff) {
+        bestDiff = diff;
+        best = Number(s.volume_24h || 0);
+      }
+    }
+    return best;
+  };
+
+  const s1 = closest(now - 24 * 3600 * 1000);
+  const s2 = closest(now - 48 * 3600 * 1000);
+  const s3 = closest(now - 72 * 3600 * 1000);
+  const s4 = closest(now - 96 * 3600 * 1000);
+  const s5 = closest(now - 120 * 3600 * 1000);
+  const s6 = closest(now - 144 * 3600 * 1000);
+
+  const hasAny = s1 !== null || s2 !== null || s3 !== null || s4 !== null || s5 !== null || s6 !== null;
+  if (!hasAny) return { snap24_48: null, snap24_120: null, snap24_168: null };
+
+  const snap24_48 = s1 !== null ? s1 : null;
+  const sum120 = (s1 || 0) + (s2 || 0) + (s3 || 0) + (s4 || 0);
+  const snap24_120 = (s1 !== null || s2 !== null || s3 !== null || s4 !== null) ? sum120 : null;
+  const sum168 = sum120 + (s5 || 0) + (s6 || 0);
+  const snap24_168 = hasAny ? sum168 : null;
+
+  return { snap24_48, snap24_120, snap24_168 };
+}
 
 export function processLiveCoinsBatch(liveCoins) {
   const now = Date.now();
@@ -205,13 +441,16 @@ export function processLiveCoinsBatch(liveCoins) {
     incomingMints.add(mint);
 
     const mcapUsd = Number(item.usd_market_cap || item.market_cap_usd || 0);
-    const vol24h = Number(item.volume_24h_usd || 0);
-    const vol1h = Number(item.volume_1h_usd || 0);
+    const hasPumpVol24 = item.volume_24h_usd !== undefined && item.volume_24h_usd !== null && Number.isFinite(Number(item.volume_24h_usd));
+    const hasPumpVol1 = item.volume_1h_usd !== undefined && item.volume_1h_usd !== null && Number.isFinite(Number(item.volume_1h_usd));
+    const rawPump24h = hasPumpVol24 ? Math.max(0, Number(item.volume_24h_usd)) : null;
+    const rawPump1h = hasPumpVol1 ? Math.max(0, Number(item.volume_1h_usd)) : null;
     const priceUsd = Number(item.price_usd || 0);
     const athMcap = Number(item.ath_market_cap || mcapUsd);
     const viewers = Number(item.num_participants || 0);
     const createdTs = Number(item.created_timestamp || now);
-    const isMigrated = (item.complete || item.raydium_pool || mcapUsd >= 69000 || athMcap >= 69000) ? 1 : 0;
+    const poolAddr = item.pump_swap_pool || null;
+    const isMigrated = (item.complete || item.raydium_pool || item.pump_swap_pool || mcapUsd >= 69000 || athMcap >= 69000) ? 1 : 0;
 
     let imageUri = item.image_uri || `https://images.pump.fun/coin-image/${mint}`;
     if (imageUri.includes('ipfs.io/ipfs/')) {
@@ -224,6 +463,15 @@ export function processLiveCoinsBatch(liveCoins) {
     const existing = selectExistingStmt.get(mint);
 
     if (!existing) {
+      const init24h = rawPump24h ?? 0;
+      const init1h = rawPump1h ?? 0;
+      const vols = computeNormalizedVolumes({
+        createdTimestamp: createdTs,
+        now,
+        vol1h: init1h,
+        vol24h: init24h
+      });
+
       insertNewCoinStmt.run(
         mint,
         item.name || 'Unknown',
@@ -238,26 +486,63 @@ export function processLiveCoinsBatch(liveCoins) {
         item.thumbnail || '',
         item.playlist_url || item.playlist_url_high || null,
         mcapUsd,
-        vol24h,
-        vol1h,
-        0, // vol6h
-        0, // vol12h
-        vol24h, // vol2d initial
-        vol24h, // vol5d initial
-        vol24h, // vol7d initial
+        vols.v24h,
+        vols.v1h,
+        vols.v6h,
+        vols.v12h,
+        vols.v2d,
+        vols.v5d,
+        vols.v7d,
         priceUsd,
         athMcap,
-        now, // first_seen_live_at
-        now, // last_seen_live_at
-        mcapUsd, // initial_mcap_usd
+        now,
+        now,
+        mcapUsd,
         item.twitter || null,
         item.telegram || null,
         item.website || null,
         isMigrated,
+        poolAddr,
         now
       );
+      recordVolumeSnapshot(mint, vols.v24h, now);
     } else {
       const newStreamCount = existing.is_currently_live === 0 ? (existing.stream_count + 1) : existing.stream_count;
+      const effCreatedTs = existing.created_timestamp || createdTs;
+      const ageMs = Math.max(0, now - normalizeTsMs(effCreatedTs));
+      const existing24 = Number(existing.volume_24h_usd || 0);
+      const existing1h = Number(existing.volume_1h_usd || 0);
+
+      // Guard against Pump.fun intermittent glitches where volume_24h_usd is omitted or falls back to volume_1h_usd on coins > 1h old
+      let effective24h = existing24;
+      if (rawPump24h !== null) {
+        const isGlitchedEquals1h = ageMs > 3600 * 1000 && rawPump1h !== null && rawPump24h === rawPump1h && existing24 > rawPump24h;
+        if (ageMs <= 24 * 3600 * 1000) {
+          effective24h = Math.max(existing24, rawPump24h);
+        } else if (!isGlitchedEquals1h) {
+          effective24h = rawPump24h;
+        }
+      }
+
+      const effective1h = rawPump1h !== null
+        ? (ageMs <= 3600 * 1000 ? Math.max(existing1h, rawPump1h) : rawPump1h)
+        : existing1h;
+
+      const vols = computeNormalizedVolumes({
+        createdTimestamp: effCreatedTs,
+        now,
+        vol1h: effective1h,
+        vol6h: existing.volume_6h_usd || 0,
+        vol12h: existing.volume_12h_usd || 0,
+        vol24h: effective24h,
+        vol2d: existing.volume_2d_usd || 0,
+        vol5d: existing.volume_5d_usd || 0,
+        vol7d: existing.volume_7d_usd || 0,
+        delta6_12: existing.vol_delta_6_12,
+        delta24_48: existing.vol_delta_24_48,
+        delta24_120: existing.vol_delta_24_120,
+        delta24_168: existing.vol_delta_24_168
+      });
 
       updateExistingLiveCoinStmt.run(
         item.name || null,
@@ -270,11 +555,17 @@ export function processLiveCoinsBatch(liveCoins) {
         item.thumbnail || null,
         item.playlist_url || item.playlist_url_high || null,
         mcapUsd,
-        vol24h,
-        vol1h,
+        vols.v24h,
+        vols.v1h,
+        vols.v6h,
+        vols.v12h,
+        vols.v2d,
+        vols.v5d,
+        vols.v7d,
         priceUsd,
         athMcap,
         isMigrated,
+        poolAddr,
         now,
         newStreamCount,
         item.twitter || null,
@@ -283,6 +574,7 @@ export function processLiveCoinsBatch(liveCoins) {
         now,
         mint
       );
+      recordVolumeSnapshot(mint, vols.v24h, now);
     }
   }
 
@@ -306,40 +598,121 @@ export function updateDexDataForCoins(pairs) {
   const now = Date.now();
   let updated = 0;
 
+  // Group pairs by base token mint so multiple DEX pools never clobber higher-liquidity primary pools
+  const pairsByMint = new Map();
   for (const pair of pairs) {
     const mint = pair.baseToken?.address;
     if (!mint) continue;
+    if (!pairsByMint.has(mint)) pairsByMint.set(mint, []);
+    pairsByMint.get(mint).push(pair);
+  }
 
-    const mcap = pair.marketCap || pair.fdv || null;
-    const isMigrated = ((pair.dexId && pair.dexId.toLowerCase() !== 'pumpfun') || (mcap !== null && mcap >= 69000)) ? 1 : 0;
-    const vol24h = pair.volume?.h24 ?? null;
-    const vol1h = pair.volume?.h1 ?? null;
-    const vol6h = pair.volume?.h6 ?? null;
-    const vol5m = pair.volume?.m5 ?? null;
-    const price = pair.priceUsd ? parseFloat(pair.priceUsd) : null;
-    const priceChange24h = pair.priceChange?.h24 ?? null;
+  for (const [mint, mintPairs] of pairsByMint.entries()) {
+    mintPairs.sort((a, b) => {
+      const liqDiff = (b.liquidity?.usd || 0) - (a.liquidity?.usd || 0);
+      if (liqDiff !== 0) return liqDiff;
+      return (b.volume?.h24 || 0) - (a.volume?.h24 || 0);
+    });
 
-    // Derived multi-timeframe volumes
-    let vol12h = null;
-    let vol2d = null;
-    let vol5d = null;
-    let vol7d = null;
+    const primary = mintPairs[0];
+    const mcap = primary.marketCap || primary.fdv || null;
+    const isMigrated = mintPairs.some(p => (p.dexId && p.dexId.toLowerCase() !== 'pumpfun')) || (mcap !== null && mcap >= 69000) ? 1 : 0;
+    const price = primary.priceUsd ? parseFloat(primary.priceUsd) : null;
+    const priceChange24h = primary.priceChange?.h24 ?? null;
+    const pairAddr = primary.pairAddress || null;
 
-    if (vol24h !== null) {
-      // shortcut: for coins without days of history, cumulative volume reflects token age
-      vol12h = vol6h !== null ? Math.round(vol6h * 1.85) : Math.round(vol24h * 0.55);
-      vol2d = Math.round(vol24h * 1.6);
-      vol5d = Math.round(vol24h * 2.8);
-      vol7d = Math.round(vol24h * 3.6);
+    let hasDexVolume = false;
+    let hasExplicitDex6h = false;
+    let sum24h = 0;
+    let sum1h = 0;
+    let sum6h = 0;
+    let sum5m = 0;
+    const seenPairs = new Set();
 
-      try {
-        insertSnapshotStmt.run(mint, now, vol24h);
-      } catch {}
+    for (const p of mintPairs) {
+      const key = p.pairAddress || `${p.dexId}-${p.quoteToken?.address}`;
+      if (seenPairs.has(key)) continue;
+      seenPairs.add(key);
+      if (p.volume && p.volume.h24 !== undefined && p.volume.h24 !== null) {
+        hasDexVolume = true;
+        sum24h += Number(p.volume.h24) || 0;
+        sum1h += Number(p.volume.h1 ?? 0) || 0;
+        if (p.volume.h6 !== undefined && p.volume.h6 !== null) {
+          hasExplicitDex6h = true;
+        }
+        sum6h += Number(p.volume.h6 ?? 0) || 0;
+        sum5m += Number(p.volume.m5 ?? 0) || 0;
+      }
+    }
+
+    const existing = selectExistingStmt.get(mint);
+    if (!existing) continue;
+
+    const ageMs = Math.max(0, now - normalizeTsMs(existing.created_timestamp));
+
+    let nextVol24 = existing.volume_24h_usd || 0;
+    let nextVol1 = existing.volume_1h_usd || 0;
+    let nextVol6 = existing.volume_6h_usd || 0;
+    let nextVol5m = null;
+
+    if (hasDexVolume) {
+      // For young tokens <= 24h old, preserve strictly higher recent Pump.fun volume if DexScreener lags slightly
+      nextVol24 = ageMs <= 24 * 3600 * 1000 ? Math.max(sum24h, existing.volume_24h_usd || 0) : sum24h;
+      nextVol1 = ageMs <= 3600 * 1000 ? Math.max(sum1h, existing.volume_1h_usd || 0) : sum1h;
+      nextVol6 = (ageMs <= 6 * 3600 * 1000 && nextVol24 > sum24h) ? Math.max(sum6h, nextVol24) : sum6h;
+      nextVol5m = sum5m;
+    }
+
+    const snaps = ageMs > 24 * 3600 * 1000 ? getSnapshotDeltas(mint, now) : { snap24_48: null, snap24_120: null, snap24_168: null };
+    const effDelta24_48 = existing.vol_delta_24_48 !== null && existing.vol_delta_24_48 !== undefined
+      ? Math.max(existing.vol_delta_24_48, snaps.snap24_48 || 0)
+      : snaps.snap24_48;
+    const effDelta24_120 = existing.vol_delta_24_120 !== null && existing.vol_delta_24_120 !== undefined
+      ? Math.max(existing.vol_delta_24_120, snaps.snap24_120 || 0)
+      : snaps.snap24_120;
+    const effDelta24_168 = existing.vol_delta_24_168 !== null && existing.vol_delta_24_168 !== undefined
+      ? Math.max(existing.vol_delta_24_168, snaps.snap24_168 || 0)
+      : snaps.snap24_168;
+
+    const vols = computeNormalizedVolumes({
+      createdTimestamp: existing.created_timestamp,
+      now,
+      vol1h: nextVol1,
+      vol6h: nextVol6,
+      vol12h: existing.volume_12h_usd || 0,
+      vol24h: nextVol24,
+      vol2d: existing.volume_2d_usd || 0,
+      vol5d: existing.volume_5d_usd || 0,
+      vol7d: existing.volume_7d_usd || 0,
+      delta6_12: existing.vol_delta_6_12,
+      delta24_48: effDelta24_48,
+      delta24_120: effDelta24_120,
+      delta24_168: effDelta24_168,
+      preserveExplicit6h: hasExplicitDex6h && nextVol24 <= sum24h
+    });
+
+    if (hasDexVolume) {
+      recordVolumeSnapshot(mint, vols.v24h, now);
     }
 
     updateDexDataStmt.run(
-      mcap, vol24h, vol1h, vol6h, vol12h, vol2d, vol5d, vol7d, vol5m,
-      price, priceChange24h, mcap, isMigrated, now, mint
+      mcap,
+      hasDexVolume ? vols.v24h : null,
+      hasDexVolume ? vols.v1h : null,
+      vols.v6h,
+      vols.v12h,
+      vols.v2d,
+      vols.v5d,
+      vols.v7d,
+      nextVol5m,
+      price,
+      priceChange24h,
+      mcap,
+      isMigrated,
+      pairAddr,
+      now,
+      now,
+      mint
     );
     updated++;
   }
@@ -349,11 +722,180 @@ export function updateDexDataForCoins(pairs) {
 export function getMintsForDexUpdate(limit = 60) {
   const stmt = db.prepare(`
     SELECT mint FROM coins
-    ORDER BY updated_at ASC
+    ORDER BY
+      CASE
+        WHEN is_currently_live = 1 AND COALESCE(dex_updated_at, 0) = 0 THEN 0
+        WHEN COALESCE(dex_updated_at, 0) = 0 THEN 1
+        WHEN is_currently_live = 1 THEN 2
+        ELSE 3
+      END ASC,
+      CASE WHEN COALESCE(dex_updated_at, 0) = 0 THEN -COALESCE(created_timestamp, 0) ELSE COALESCE(dex_updated_at, 0) END ASC
     LIMIT ?
   `);
   return stmt.all(limit).map(r => r.mint);
 }
+
+export function getCoinForHistoryUpdate(now = Date.now()) {
+  const cutoff12h = now - 12 * 3600 * 1000;
+  const staleActive = now - 2 * 3600 * 1000;
+  const staleQuiet = now - 12 * 3600 * 1000;
+  const cutoff8d = now - 8 * 24 * 3600 * 1000;
+
+  return db.prepare(`
+    SELECT mint, pair_address, created_timestamp, volume_24h_usd, is_currently_live, history_updated_at
+    FROM coins
+    WHERE (created_timestamp < ? OR (created_timestamp < 10000000000 AND created_timestamp * 1000 < ?))
+      AND (
+        COALESCE(history_updated_at, 0) = 0
+        OR ((is_currently_live = 1 OR volume_24h_usd > 0 OR created_timestamp >= ?) AND COALESCE(history_updated_at, 0) < ?)
+        OR COALESCE(history_updated_at, 0) < ?
+      )
+    ORDER BY
+      CASE WHEN COALESCE(history_updated_at, 0) = 0 THEN 0 ELSE 1 END ASC,
+      CASE WHEN pair_address IS NOT NULL AND pair_address != '' THEN 0 ELSE 1 END ASC,
+      is_currently_live DESC,
+      volume_24h_usd DESC,
+      COALESCE(history_updated_at, 0) ASC
+    LIMIT 1
+  `).get(cutoff12h, cutoff12h, cutoff8d, staleActive, staleQuiet) || null;
+}
+
+export function setCoinPairAddress(mint, pairAddress) {
+  if (!mint) return;
+  db.prepare('UPDATE coins SET pair_address = ? WHERE mint = ?').run(pairAddress || null, mint);
+}
+
+export function markHistoryAttempted(mint, now = Date.now()) {
+  if (!mint) return;
+  db.prepare('UPDATE coins SET history_updated_at = ? WHERE mint = ?').run(now, mint);
+}
+
+export function updateCoinCandleHistory(mint, ohlcvList, pairAddress = null, now = Date.now()) {
+  const existing = selectExistingStmt.get(mint);
+  if (!existing) return null;
+
+  const nowSec = Math.floor(now / 1000);
+  const gt = calcHourlyCandleOverlapSums(ohlcvList, nowSec);
+
+  const delta6_12 = Math.max(0, gt.h12 - gt.h6);
+  const snaps = getSnapshotDeltas(mint, now);
+  const delta24_48 = Math.max(0, gt.h48 - gt.h24, snaps.snap24_48 || 0);
+  const delta24_120 = Math.max(delta24_48, Math.max(0, gt.h120 - gt.h24), snaps.snap24_120 || 0);
+  const delta24_168 = Math.max(delta24_120, Math.max(0, gt.h168 - gt.h24), snaps.snap24_168 || 0);
+
+  const effVol1h = Number(existing.volume_1h_usd || 0) > 0 ? existing.volume_1h_usd : gt.h1;
+  const effVol6h = Number(existing.volume_6h_usd || 0) > 0 ? existing.volume_6h_usd : gt.h6;
+  const effVol24h = Number(existing.volume_24h_usd || 0) > 0 ? existing.volume_24h_usd : gt.h24;
+
+  const vols = computeNormalizedVolumes({
+    createdTimestamp: existing.created_timestamp,
+    now,
+    vol1h: effVol1h,
+    vol6h: effVol6h,
+    vol12h: gt.h12,
+    vol24h: effVol24h,
+    delta6_12,
+    delta24_48,
+    delta24_120,
+    delta24_168
+  });
+
+  db.prepare(`
+    UPDATE coins SET
+      volume_1h_usd = ?,
+      volume_6h_usd = ?,
+      volume_12h_usd = ?,
+      volume_24h_usd = ?,
+      volume_2d_usd = ?,
+      volume_5d_usd = ?,
+      volume_7d_usd = ?,
+      vol_delta_6_12 = ?,
+      vol_delta_24_48 = ?,
+      vol_delta_24_120 = ?,
+      vol_delta_24_168 = ?,
+      pair_address = COALESCE(?, pair_address),
+      history_updated_at = ?
+    WHERE mint = ?
+  `).run(
+    vols.v1h, vols.v6h, vols.v12h, vols.v24h, vols.v2d, vols.v5d, vols.v7d,
+    delta6_12, delta24_48, delta24_120, delta24_168,
+    pairAddress, now, mint
+  );
+
+  return vols;
+}
+
+export function normalizeExistingDatabaseVolumes(forceResetUnverified = !hadHistoryCols) {
+  const now = Date.now();
+  const rows = db.prepare(`
+    SELECT mint, created_timestamp, volume_1h_usd, volume_6h_usd, volume_12h_usd,
+           volume_24h_usd, volume_2d_usd, volume_5d_usd, volume_7d_usd,
+           history_updated_at, vol_delta_6_12, vol_delta_24_48, vol_delta_24_120, vol_delta_24_168
+    FROM coins
+  `).all();
+
+  const updateStmt = db.prepare(`
+    UPDATE coins SET
+      volume_1h_usd = ?,
+      volume_6h_usd = ?,
+      volume_12h_usd = ?,
+      volume_24h_usd = ?,
+      volume_2d_usd = ?,
+      volume_5d_usd = ?,
+      volume_7d_usd = ?,
+      dex_updated_at = CASE WHEN ? THEN 0 ELSE COALESCE(dex_updated_at, 0) END,
+      history_updated_at = CASE WHEN ? THEN 0 ELSE COALESCE(history_updated_at, 0) END
+    WHERE mint = ?
+  `);
+
+  db.exec('BEGIN');
+  try {
+    for (const r of rows) {
+      const tsMs = normalizeTsMs(r.created_timestamp);
+      const ageMs = tsMs > 0 ? Math.max(0, now - tsMs) : Infinity;
+      const isYoung = ageMs <= 24 * 3600 * 1000;
+      const isUnverifiedOld = forceResetUnverified && ageMs > 24 * 3600 * 1000 && !r.history_updated_at;
+
+      if (!isYoung && !isUnverifiedOld) continue;
+
+      let d24_48 = r.vol_delta_24_48;
+      let d24_120 = r.vol_delta_24_120;
+      let d24_168 = r.vol_delta_24_168;
+
+      if (isUnverifiedOld) {
+        const snaps = getSnapshotDeltas(r.mint, now);
+        d24_48 = snaps.snap24_48 ?? 0;
+        d24_120 = snaps.snap24_120 ?? d24_48;
+        d24_168 = snaps.snap24_168 ?? d24_120;
+      }
+
+      const vols = computeNormalizedVolumes({
+        createdTimestamp: r.created_timestamp,
+        now,
+        vol1h: r.volume_1h_usd || 0,
+        vol6h: isYoung ? (r.volume_6h_usd || 0) : (r.volume_6h_usd || 0),
+        vol12h: isUnverifiedOld ? (r.volume_6h_usd || r.volume_1h_usd || 0) : (r.volume_12h_usd || 0),
+        vol24h: r.volume_24h_usd || 0,
+        vol2d: isUnverifiedOld ? 0 : (r.volume_2d_usd || 0),
+        vol5d: isUnverifiedOld ? 0 : (r.volume_5d_usd || 0),
+        vol7d: isUnverifiedOld ? 0 : (r.volume_7d_usd || 0),
+        delta6_12: r.vol_delta_6_12,
+        delta24_48: d24_48,
+        delta24_120: d24_120,
+        delta24_168: d24_168
+      });
+
+      const resetFlags = isUnverifiedOld ? 1 : 0;
+      updateStmt.run(vols.v1h, vols.v6h, vols.v12h, vols.v24h, vols.v2d, vols.v5d, vols.v7d, resetFlags, resetFlags, r.mint);
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    try { db.exec('ROLLBACK'); } catch {}
+    console.error('[DB] Startup volume normalization error:', err.message);
+  }
+}
+
+normalizeExistingDatabaseVolumes(!hadHistoryCols);
 
 export function queryCoins({
   status = 'all',
@@ -558,7 +1100,7 @@ export function getAnalytics(timeframe = 'all') {
     SELECT
       mint, name, symbol, image_uri, created_timestamp, is_currently_live,
       is_migrated, market_cap_usd, ath_market_cap, volume_24h_usd,
-      volume_1h_usd, total_stream_duration_sec, num_participants, peak_participants,
+      volume_1h_usd, volume_7d_usd, total_stream_duration_sec, num_participants, peak_participants,
       initial_mcap_usd,
       CASE
         WHEN initial_mcap_usd > 0 THEN ROUND(((market_cap_usd - initial_mcap_usd) / initial_mcap_usd) * 100, 2)

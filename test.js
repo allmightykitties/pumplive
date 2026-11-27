@@ -1,5 +1,15 @@
 import assert from 'node:assert';
-import { processLiveCoinsBatch, updateDexDataForCoins, queryCoins, getStats, getAnalytics } from './db.js';
+import {
+  processLiveCoinsBatch,
+  updateDexDataForCoins,
+  queryCoins,
+  getStats,
+  getAnalytics,
+  getCoinByMint,
+  computeNormalizedVolumes,
+  calcHourlyCandleOverlapSums,
+  updateCoinCandleHistory
+} from './db.js';
 
 console.log('🧪 Starting extended self-check verification...');
 
@@ -408,5 +418,138 @@ assert.strictEqual(qUnlimitedNeg.rows.length, qUnlimitedNeg.total, 'queryCoins h
 const qLimited = queryCoins({ limit: 1 });
 assert.strictEqual(qLimited.rows.length, 1, 'queryCoins still respects positive limits like limit: 1');
 console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified');
+
+// 25. Test Accurate Age-Aware Multi-Timeframe Volume & OHLCV Candle Calculations
+{
+  const tNow = Date.now();
+  // (a) Young 35m-old coin ("costakid" scenario): starts at 9600, pumps to 65900 -> all windows must update cleanly to 65900
+  const costaMint = 'COSTA111111111111111111111111111111111111111';
+  processLiveCoinsBatch([{
+    mint: costaMint,
+    name: 'costakid',
+    symbol: 'costakid',
+    created_timestamp: tNow - 35 * 60 * 1000,
+    usd_market_cap: 12000,
+    volume_1h_usd: 9600,
+    volume_24h_usd: 9600
+  }]);
+  processLiveCoinsBatch([{
+    mint: costaMint,
+    name: 'costakid',
+    symbol: 'costakid',
+    created_timestamp: tNow - 35 * 60 * 1000,
+    usd_market_cap: 23000,
+    volume_1h_usd: 65900,
+    volume_24h_usd: 65900
+  }]);
+  const costa = getCoinByMint(costaMint);
+  assert.strictEqual(costa.volume_1h_usd, 65900);
+  assert.strictEqual(costa.volume_6h_usd, 65900);
+  assert.strictEqual(costa.volume_12h_usd, 65900);
+  assert.strictEqual(costa.volume_24h_usd, 65900);
+  assert.strictEqual(costa.volume_2d_usd, 65900);
+  assert.strictEqual(costa.volume_5d_usd, 65900);
+  assert.strictEqual(costa.volume_7d_usd, 65900);
+
+  // (b) Age bracket unit checks via computeNormalizedVolumes
+  const norm3h = computeNormalizedVolumes({ createdTimestamp: tNow - 3 * 3600000, now: tNow, vol1h: 2000, vol24h: 15000 });
+  assert.deepStrictEqual(norm3h, { v1h: 2000, v6h: 15000, v12h: 15000, v24h: 15000, v2d: 15000, v5d: 15000, v7d: 15000 });
+
+  const norm9h = computeNormalizedVolumes({ createdTimestamp: tNow - 9 * 3600000, now: tNow, vol1h: 1000, vol6h: 6000, vol24h: 20000 });
+  assert.deepStrictEqual(norm9h, { v1h: 1000, v6h: 6000, v12h: 20000, v24h: 20000, v2d: 20000, v5d: 20000, v7d: 20000 });
+
+  // (c) Multi-pair DexScreener aggregation & glitch guard (STAMP scenario)
+  const stampMint = 'STAMP111111111111111111111111111111111111111';
+  processLiveCoinsBatch([{
+    mint: stampMint,
+    name: 'Stamp',
+    symbol: 'STAMP',
+    created_timestamp: tNow - 8 * 3600000,
+    usd_market_cap: 15000,
+    volume_1h_usd: 30,
+    volume_24h_usd: 50000
+  }]);
+  updateDexDataForCoins([
+    {
+      baseToken: { address: stampMint },
+      pairAddress: 'PRIMARY_POOL',
+      liquidity: { usd: 12000 },
+      marketCap: 22000,
+      volume: { h24: 50000, h6: 49700, h1: 30 }
+    },
+    {
+      baseToken: { address: stampMint },
+      pairAddress: 'DUST_POOL',
+      liquidity: { usd: 1 },
+      marketCap: 500,
+      volume: { h24: 2, h6: 1 }
+    }
+  ]);
+  const stampAfterDex = getCoinByMint(stampMint);
+  assert.strictEqual(stampAfterDex.market_cap_usd, 22000, 'Primary higher-liquidity pool market cap preserved');
+  assert.strictEqual(stampAfterDex.pair_address, 'PRIMARY_POOL', 'Primary pairAddress saved');
+  assert.strictEqual(stampAfterDex.volume_24h_usd, 50002, 'Multi-pool volumes summed accurately');
+
+  // Now simulate Pump.fun glitch where v24h === v1h === 11.10 on > 1h coin with valid Dex volume
+  processLiveCoinsBatch([{
+    mint: stampMint,
+    name: 'Stamp',
+    symbol: 'STAMP',
+    created_timestamp: tNow - 8 * 3600000,
+    usd_market_cap: 22000,
+    volume_1h_usd: 11.1,
+    volume_24h_usd: 11.1
+  }]);
+  const stampAfterGlitch = getCoinByMint(stampMint);
+  assert(stampAfterGlitch.volume_24h_usd >= 50002, 'Glitched Pump.fun v24h must not clobber real DexScreener volume');
+
+  // (d) GeckoTerminal hourly candle history overlap + live delta propagation
+  const oldMint = 'OLDCOIN1111111111111111111111111111111111111';
+  processLiveCoinsBatch([{
+    mint: oldMint,
+    name: 'Old Coin',
+    symbol: 'OLD',
+    created_timestamp: tNow - 6 * 24 * 3600000, // 6 days old
+    usd_market_cap: 40000,
+    volume_1h_usd: 500,
+    volume_24h_usd: 5000
+  }]);
+  updateDexDataForCoins([{
+    baseToken: { address: oldMint },
+    pairAddress: 'OLD_POOL',
+    liquidity: { usd: 20000 },
+    marketCap: 40000,
+    volume: { h24: 5000, h6: 2000, h1: 500 }
+  }]);
+  const hourSec = Math.floor(tNow / 1000 / 3600) * 3600;
+  // Build hourly candles: hours 6..12 = $1000, hours 24..48 = $10000, hours 48..120 = $40000
+  const mockCandles = [
+    [hourSec - 8 * 3600, 1, 1, 1, 1, 1000],
+    [hourSec - 30 * 3600, 1, 1, 1, 1, 10000],
+    [hourSec - 60 * 3600, 1, 1, 1, 1, 40000]
+  ];
+  const candleRes = updateCoinCandleHistory(oldMint, mockCandles, 'OLD_POOL', hourSec * 1000);
+  assert.strictEqual(candleRes.v1h, 500);
+  assert.strictEqual(candleRes.v6h, 2000);
+  assert.strictEqual(candleRes.v12h, 3000, '12h = 6h (2000) + [6h..12h] candle (1000)');
+  assert.strictEqual(candleRes.v24h, 5000);
+  assert.strictEqual(candleRes.v2d, 15000, '2d = 24h (5000) + [24h..48h] candle (10000)');
+  assert.strictEqual(candleRes.v5d, 55000, '5d = 2d (15000) + [48h..120h] candle (40000)');
+  assert.strictEqual(candleRes.v7d, 55000, '7d >= 5d with exact candles');
+
+  // Ensure hardcoded fake multipliers are completely gone from both frontend and backend
+  const checkHtml = fs.readFileSync('public/index.html', 'utf8');
+  const checkDb = fs.readFileSync('db.js', 'utf8');
+  assert(!checkHtml.includes('volume_24h_usd * 0.35'), 'Fake 6h multiplier must be removed from index.html');
+  assert(!checkHtml.includes('volume_24h_usd * 0.6'), 'Fake 12h multiplier must be removed from index.html');
+  assert(!checkHtml.includes('volume_24h_usd * 1.6'), 'Fake 2d multiplier must be removed from index.html');
+  assert(!checkHtml.includes('volume_24h_usd * 2.8'), 'Fake 5d multiplier must be removed from index.html');
+  assert(!checkHtml.includes('volume_24h_usd * 3.6'), 'Fake 7d multiplier must be removed from index.html');
+  assert(!checkDb.includes('vol24h * 1.6'), 'Fake 2d multiplier must be removed from db.js');
+  assert(!checkDb.includes('vol24h * 2.8'), 'Fake 5d multiplier must be removed from db.js');
+  assert(!checkDb.includes('vol24h * 3.6'), 'Fake 7d multiplier must be removed from db.js');
+
+  console.log('✓ Test 25 Passed: Accurate multi-timeframe volume (young coins, multi-pool Dex, OHLCV history, monotonic windows) verified');
+}
 
 console.log('🎉 ALL EXTENDED TESTS PASSED!');

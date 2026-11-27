@@ -5786,14 +5786,49 @@
     }
 
     function getVolumeForTf(coin, tf) {
+      const rawTs = Number(coin.created_timestamp || 0);
+      const tsMs = rawTs > 0 ? (rawTs < 1e11 ? rawTs * 1000 : rawTs) : 0;
+      const ageMs = tsMs > 0 ? Math.max(0, Date.now() - tsMs) : Infinity;
+
+      const H1 = 3600 * 1000;
+      const H6 = 6 * H1;
+      const H12 = 12 * H1;
+      const H24 = 24 * H1;
+      const D2 = 48 * H1;
+      const D5 = 120 * H1;
+
+      const v1h = Math.max(0, Number(coin.volume_1h_usd) || 0);
+      let v24h = Math.max(v1h, Number(coin.volume_24h_usd) || 0);
+      let v6h = Math.min(v24h, Math.max(v1h, Number(coin.volume_6h_usd) || 0));
+      let v12h = Math.min(v24h, Math.max(v6h, Number(coin.volume_12h_usd) || 0));
+      let v2d = Math.max(v24h, Number(coin.volume_2d_usd) || 0);
+      let v5d = Math.max(v2d, Number(coin.volume_5d_usd) || 0);
+      let v7d = Math.max(v5d, Number(coin.volume_7d_usd) || 0);
+
+      if (ageMs <= H1) {
+        v6h = v12h = v2d = v5d = v7d = v24h;
+      } else if (ageMs <= H6) {
+        v24h = Math.max(v24h, v6h);
+        v6h = v12h = v2d = v5d = v7d = v24h;
+      } else if (ageMs <= H12) {
+        v24h = Math.max(v24h, v6h);
+        v12h = v2d = v5d = v7d = v24h;
+      } else if (ageMs <= H24) {
+        v2d = v5d = v7d = v24h;
+      } else if (ageMs <= D2) {
+        v5d = v7d = v2d;
+      } else if (ageMs <= D5) {
+        v7d = v5d;
+      }
+
       switch (tf) {
-        case '1h': return coin.volume_1h_usd || 0;
-        case '6h': return coin.volume_6h_usd || (coin.volume_24h_usd ? coin.volume_24h_usd * 0.35 : 0);
-        case '12h': return coin.volume_12h_usd || (coin.volume_24h_usd ? coin.volume_24h_usd * 0.6 : 0);
-        case '2d': return coin.volume_2d_usd || (coin.volume_24h_usd ? coin.volume_24h_usd * 1.6 : 0);
-        case '5d': return coin.volume_5d_usd || (coin.volume_24h_usd ? coin.volume_24h_usd * 2.8 : 0);
-        case '7d': return coin.volume_7d_usd || (coin.volume_24h_usd ? coin.volume_24h_usd * 3.6 : 0);
-        default: return coin.volume_24h_usd || 0;
+        case '1h': return ageMs <= H1 ? v24h : v1h;
+        case '6h': return v6h;
+        case '12h': return v12h;
+        case '2d': return v2d;
+        case '5d': return v5d;
+        case '7d': return v7d;
+        default: return v24h;
       }
     }
 
@@ -6195,7 +6230,7 @@
       const minAth = parseFloat(document.getElementById('filterMinAth')?.value || 0);
       const migrationFilter = document.getElementById('filterMigration')?.value || 'all';
 
-      return cachedCoins.filter(c => {
+      const result = cachedCoins.filter(c => {
         if (currentStatus === 'saved') {
           if (!isCoinSaved(c.mint)) return false;
         } else if (currentStatus.startsWith('list:')) {
@@ -6251,12 +6286,21 @@
         }
 
         if (maxAgeSec > 0 && c.created_timestamp) {
-          const ageSec = Math.floor((Date.now() - c.created_timestamp) / 1000);
+          const tsMs = c.created_timestamp < 1e11 ? c.created_timestamp * 1000 : c.created_timestamp;
+          const ageSec = Math.floor((Date.now() - tsMs) / 1000);
           if (ageSec > maxAgeSec) return false;
         }
 
         return true;
       });
+
+      const currentSort = document.getElementById('sortSelect')?.value;
+      if (currentSort === 'vol') {
+        result.sort((a, b) => getVolumeForTf(b, currentTf) - getVolumeForTf(a, currentTf));
+      } else if (currentSort === 'vol_asc') {
+        result.sort((a, b) => getVolumeForTf(a, currentTf) - getVolumeForTf(b, currentTf));
+      }
+      return result;
     }
 
     let draggedCol = null;
