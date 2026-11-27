@@ -1401,9 +1401,16 @@
       color: var(--text);
       padding: 8px 12px;
       border-radius: 8px;
-      font-size: 12.5px;
+      font-size: 13px;
       font-weight: 600;
+      line-height: 1.4;
+      min-height: 38px;
+      height: auto;
+      width: 100%;
+      display: block;
+      box-sizing: border-box;
       outline: none;
+      cursor: pointer;
       transition: border-color 0.15s;
     }
     .analytics-calc-select:focus {
@@ -2833,11 +2840,14 @@
     .card-footer-actions {
       display: flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
+      flex-wrap: nowrap;
+      min-width: 0;
     }
     .gmgn-action-btn {
-      width: 26px;
-      height: 26px;
+      width: 24px;
+      height: 24px;
+      flex-shrink: 0;
       border-radius: 6px;
       background: rgba(255, 255, 255, 0.05);
       border: 1px solid rgba(255, 255, 255, 0.09);
@@ -2846,7 +2856,7 @@
       justify-content: center;
       color: #94a3b8;
       text-decoration: none;
-      font-size: 11.5px;
+      font-size: 11px;
       cursor: pointer;
       transition: all 0.15s ease;
       padding: 0;
@@ -2857,16 +2867,16 @@
       border-color: rgba(255, 255, 255, 0.22);
     }
     .gmgn-action-btn img {
-      width: 14px;
-      height: 14px;
+      width: 13px;
+      height: 13px;
       object-fit: contain;
     }
     .card-buy-btn {
       background: #10b981;
       color: #051a0e;
-      padding: 4.5px 13px;
+      padding: 4.5px 11px;
       border-radius: 6px;
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 700;
       text-decoration: none;
       display: inline-flex;
@@ -2876,6 +2886,8 @@
       cursor: pointer;
       letter-spacing: 0.02em;
       border: none;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .card-buy-btn:hover {
       background: #34d399;
@@ -3333,12 +3345,39 @@
     .table-token-cell {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
     }
     .table-token-info {
       display: flex;
       flex-direction: column;
       gap: 3px;
+      min-width: 0;
+      flex: 1;
+      overflow: hidden;
+    }
+    .table-token-title-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .table-token-name-text {
+      font-weight: 700;
+      color: #fff;
+      font-size: 13px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+      flex-shrink: 1;
+    }
+    .data-table.text-wrap .table-token-name-text {
+      white-space: normal;
+      word-break: break-word;
     }
     .table-avatar {
       width: 56px;
@@ -3425,7 +3464,7 @@
     /* Dual Columns (Split View) */
     .split-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(540px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(480px, 1fr));
       gap: 14px;
       width: 100%;
       flex: 1;
@@ -3439,7 +3478,16 @@
       display: flex;
       flex-direction: column;
       min-height: 0;
+      min-width: 0;
       height: 100%;
+    }
+    .split-col .table-container {
+      overflow-x: auto;
+      overflow-y: auto;
+    }
+    .split-col .data-table {
+      width: 100%;
+      table-layout: fixed;
     }
     .split-header {
       background: #0d121c;
@@ -3564,6 +3612,676 @@
         position: sticky;
         bottom: 0;
       }
+    }
+
+    /* Launch Readiness ("Is It Safe Now?") & Decision-First Analytics */
+    .header-safety-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 9999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(15, 23, 42, 0.85);
+      color: #e2e8f0;
+      white-space: nowrap;
+      transition: all 0.18s ease;
+    }
+    .header-safety-pill:hover {
+      transform: translateY(-1px);
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+    .header-safety-pill.verdict-safe {
+      background: rgba(0, 255, 163, 0.12);
+      border-color: rgba(0, 255, 163, 0.4);
+      color: #00FFA3;
+    }
+    .header-safety-pill.verdict-caution {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.42);
+      color: #fbbf24;
+    }
+    .header-safety-pill.verdict-wait {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.42);
+      color: #f87171;
+    }
+    .analytics-stat-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 10px 14px;
+    }
+    .analytics-stat-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 2px 8px;
+      border-right: 1px solid rgba(255, 255, 255, 0.07);
+      min-width: 0;
+    }
+    .analytics-stat-item:last-child { border-right: none; }
+    .analytics-stat-lbl { font-size: 10.5px; color: var(--text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+    .analytics-stat-val { font-size: 15px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .analytics-stat-sub { font-size: 10.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .analytics-hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1fr);
+      gap: 16px;
+      align-items: stretch;
+    }
+    .analytics-second-row {
+      display: grid;
+      grid-template-columns: minmax(320px, 0.82fr) minmax(0, 1.28fr);
+      gap: 16px;
+      align-items: stretch;
+    }
+    @media (max-width: 1080px) {
+      .analytics-stat-strip { grid-template-columns: repeat(2, 1fr); }
+      .analytics-stat-item { border-right: none; }
+      .analytics-hero-grid, .analytics-second-row { grid-template-columns: 1fr; }
+    }
+    .pulse-card {
+      background: linear-gradient(145deg, rgba(17, 24, 39, 0.96) 0%, rgba(11, 16, 28, 0.98) 100%);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    body.light-theme .analytics-stat-strip,
+    body.light-theme .pulse-card {
+      background: #ffffff;
+      border-color: #e2e8f0;
+    }
+    body.light-theme .analytics-stat-item {
+      border-right-color: #e2e8f0;
+    }
+    body.view-analytics .controls-row-bottom,
+    body.view-analytics .quick-presets-row,
+    body.view-analytics .filter-drawer {
+      display: none !important;
+    }
+    .winner-dna-card {
+      background: linear-gradient(145deg, rgba(17, 24, 39, 0.96) 0%, rgba(11, 16, 28, 0.98) 100%);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .winner-dna-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 1080px) {
+      .winner-dna-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .winner-dna-grid { grid-template-columns: 1fr; }
+    }
+    .winner-dna-box {
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .top3-windows-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (max-width: 720px) {
+      .top3-windows-grid { grid-template-columns: 1fr; }
+    }
+    .top3-window-pill {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 8px 10px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: left;
+    }
+    .top3-window-pill:hover {
+      border-color: rgba(0, 255, 163, 0.45);
+      background: rgba(0, 255, 163, 0.06);
+    }
+    .dual-window-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    @media (max-width: 640px) {
+      .dual-window-grid { grid-template-columns: 1fr; }
+    }
+    .dual-window-pill {
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 10px;
+      padding: 9px 11px;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .dual-window-pill:hover {
+      border-color: rgba(0, 255, 163, 0.5);
+      background: rgba(0, 255, 163, 0.07);
+    }
+    .dual-window-pill.golden {
+      background: rgba(0, 255, 163, 0.07);
+      border-color: rgba(0, 255, 163, 0.28);
+    }
+    .prelaunch-box {
+      background: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .prelaunch-progress-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+    .prelaunch-progress-fill {
+      height: 100%;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, #38bdf8, #00FFA3);
+      transition: width 0.5s ease;
+    }
+    .prelaunch-checklist {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px 10px;
+      font-size: 11px;
+      color: var(--text);
+    }
+    @media (max-width: 640px) {
+      .prelaunch-checklist { grid-template-columns: 1fr; }
+    }
+    .prelaunch-check-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .dna-narrative-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 16px;
+      align-items: stretch;
+    }
+    @media (max-width: 1080px) {
+      .dna-narrative-grid { grid-template-columns: 1fr; }
+    }
+    .week-matrix-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 6px;
+      background: rgba(0, 0, 0, 0.2);
+    }
+    .week-matrix-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 9.5px;
+      text-align: center;
+    }
+    .week-matrix-table th, .week-matrix-table td {
+      padding: 3px 2px;
+      border: 1px solid rgba(255, 255, 255, 0.04);
+    }
+    .week-matrix-cell {
+      border-radius: 3px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    /* Global Token Intelligence Slide-Over Drawer */
+    .token-intel-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(4px);
+      z-index: 220;
+      display: none;
+      justify-content: flex-end;
+    }
+    .token-intel-drawer {
+      width: min(440px, 100vw);
+      height: 100%;
+      background: #0f1522;
+      border-left: 1px solid var(--card-border);
+      padding: 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: -8px 0 32px rgba(0, 0, 0, 0.55);
+    }
+    body.light-theme .dual-window-pill {
+      background: #f0f9ff;
+      border-color: #bae6fd;
+    }
+    body.light-theme .dual-window-pill.golden {
+      background: #ecfdf5;
+      border-color: #a7f3d0;
+    }
+    body.light-theme .prelaunch-box {
+      background: #ecfdf5;
+      border-color: #6ee7b7;
+    }
+    body.light-theme .prelaunch-progress-track {
+      background: #e2e8f0;
+    }
+    body.light-theme .week-matrix-wrap {
+      background: #f8fafc;
+    }
+    body.light-theme .token-intel-drawer {
+      background: #ffffff;
+      color: #0f172a;
+      border-left-color: #e2e8f0;
+    }
+    body.light-theme .winner-dna-card {
+      background: #ffffff;
+      border-color: #e2e8f0;
+    }
+    body.light-theme .winner-dna-box,
+    body.light-theme .top3-window-pill {
+      background: #f8fafc;
+      border-color: #e2e8f0;
+    }
+    .analytics-decision-grid {
+      display: grid;
+      grid-template-columns: minmax(340px, 0.95fr) minmax(420px, 1.35fr);
+      gap: 16px;
+      align-items: stretch;
+    }
+    @media (max-width: 1100px) {
+      .analytics-stat-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 10px 14px;
+    }
+    .analytics-stat-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 2px 8px;
+      border-right: 1px solid rgba(255, 255, 255, 0.07);
+      min-width: 0;
+    }
+    .analytics-stat-item:last-child { border-right: none; }
+    .analytics-stat-lbl { font-size: 10.5px; color: var(--text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+    .analytics-stat-val { font-size: 15px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .analytics-stat-sub { font-size: 10.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .analytics-hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1fr);
+      gap: 16px;
+      align-items: stretch;
+    }
+    .analytics-second-row {
+      display: grid;
+      grid-template-columns: minmax(320px, 0.82fr) minmax(0, 1.28fr);
+      gap: 16px;
+      align-items: stretch;
+    }
+    @media (max-width: 1080px) {
+      .analytics-stat-strip { grid-template-columns: repeat(2, 1fr); }
+      .analytics-stat-item { border-right: none; }
+      .analytics-hero-grid, .analytics-second-row { grid-template-columns: 1fr; }
+    }
+    .pulse-card {
+      background: linear-gradient(145deg, rgba(17, 24, 39, 0.96) 0%, rgba(11, 16, 28, 0.98) 100%);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    body.light-theme .analytics-stat-strip,
+    body.light-theme .pulse-card {
+      background: #ffffff;
+      border-color: #e2e8f0;
+    }
+    body.light-theme .analytics-stat-item {
+      border-right-color: #e2e8f0;
+    }
+    body.view-analytics .controls-row-bottom,
+    body.view-analytics .quick-presets-row,
+    body.view-analytics .filter-drawer {
+      display: none !important;
+    }
+    .winner-dna-card {
+      background: linear-gradient(145deg, rgba(17, 24, 39, 0.96) 0%, rgba(11, 16, 28, 0.98) 100%);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .winner-dna-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 1080px) {
+      .winner-dna-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .winner-dna-grid { grid-template-columns: 1fr; }
+    }
+    .winner-dna-box {
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .top3-windows-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (max-width: 720px) {
+      .top3-windows-grid { grid-template-columns: 1fr; }
+    }
+    .top3-window-pill {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 8px 10px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: left;
+    }
+    .top3-window-pill:hover {
+      border-color: rgba(0, 255, 163, 0.45);
+      background: rgba(0, 255, 163, 0.06);
+    }
+    .dual-window-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    @media (max-width: 640px) {
+      .dual-window-grid { grid-template-columns: 1fr; }
+    }
+    .dual-window-pill {
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 10px;
+      padding: 9px 11px;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .dual-window-pill:hover {
+      border-color: rgba(0, 255, 163, 0.5);
+      background: rgba(0, 255, 163, 0.07);
+    }
+    .dual-window-pill.golden {
+      background: rgba(0, 255, 163, 0.07);
+      border-color: rgba(0, 255, 163, 0.28);
+    }
+    .prelaunch-box {
+      background: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .prelaunch-progress-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+    .prelaunch-progress-fill {
+      height: 100%;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, #38bdf8, #00FFA3);
+      transition: width 0.5s ease;
+    }
+    .prelaunch-checklist {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px 10px;
+      font-size: 11px;
+      color: var(--text);
+    }
+    @media (max-width: 640px) {
+      .prelaunch-checklist { grid-template-columns: 1fr; }
+    }
+    .prelaunch-check-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .dna-narrative-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 16px;
+      align-items: stretch;
+    }
+    @media (max-width: 1080px) {
+      .dna-narrative-grid { grid-template-columns: 1fr; }
+    }
+    .week-matrix-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 6px;
+      background: rgba(0, 0, 0, 0.2);
+    }
+    .week-matrix-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 9.5px;
+      text-align: center;
+    }
+    .week-matrix-table th, .week-matrix-table td {
+      padding: 3px 2px;
+      border: 1px solid rgba(255, 255, 255, 0.04);
+    }
+    .week-matrix-cell {
+      border-radius: 3px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    /* Global Token Intelligence Slide-Over Drawer */
+    .token-intel-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(4px);
+      z-index: 220;
+      display: none;
+      justify-content: flex-end;
+    }
+    .token-intel-drawer {
+      width: min(440px, 100vw);
+      height: 100%;
+      background: #0f1522;
+      border-left: 1px solid var(--card-border);
+      padding: 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: -8px 0 32px rgba(0, 0, 0, 0.55);
+    }
+    body.light-theme .dual-window-pill {
+      background: #f0f9ff;
+      border-color: #bae6fd;
+    }
+    body.light-theme .dual-window-pill.golden {
+      background: #ecfdf5;
+      border-color: #a7f3d0;
+    }
+    body.light-theme .prelaunch-box {
+      background: #ecfdf5;
+      border-color: #6ee7b7;
+    }
+    body.light-theme .prelaunch-progress-track {
+      background: #e2e8f0;
+    }
+    body.light-theme .week-matrix-wrap {
+      background: #f8fafc;
+    }
+    body.light-theme .token-intel-drawer {
+      background: #ffffff;
+      color: #0f172a;
+      border-left-color: #e2e8f0;
+    }
+    body.light-theme .winner-dna-card {
+      background: #ffffff;
+      border-color: #e2e8f0;
+    }
+    body.light-theme .winner-dna-box,
+    body.light-theme .top3-window-pill {
+      background: #f8fafc;
+      border-color: #e2e8f0;
+    }
+    .analytics-decision-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .readiness-card {
+      background: linear-gradient(145deg, rgba(17, 24, 39, 0.96) 0%, rgba(11, 16, 28, 0.98) 100%);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .readiness-score-ring {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      flex-shrink: 0;
+      border: 3px solid currentColor;
+      background: rgba(0, 0, 0, 0.25);
+    }
+    .readiness-verdict-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+    }
+    .readiness-verdict-badge.verdict-safe {
+      background: rgba(0, 255, 163, 0.15);
+      color: #00FFA3;
+      border: 1px solid rgba(0, 255, 163, 0.35);
+    }
+    .readiness-verdict-badge.verdict-caution {
+      background: rgba(245, 158, 11, 0.15);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+    .readiness-verdict-badge.verdict-wait {
+      background: rgba(239, 68, 68, 0.15);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+    .readiness-signals-list {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    @media (max-width: 640px) {
+      .readiness-signals-list { grid-template-columns: 1fr; }
+    }
+    .readiness-signal-pill {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      line-height: 1.35;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.03);
+    }
+    .readiness-signal-pill.sig-ok { border-color: rgba(0, 255, 163, 0.25); background: rgba(0, 255, 163, 0.06); }
+    .readiness-signal-pill.sig-warn { border-color: rgba(245, 158, 11, 0.28); background: rgba(245, 158, 11, 0.06); }
+    .readiness-signal-pill.sig-bad { border-color: rgba(239, 68, 68, 0.28); background: rgba(239, 68, 68, 0.06); }
+    .deep-dive-section {
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.45);
+      padding: 12px 16px;
+    }
+    .deep-dive-summary {
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text);
+      user-select: none;
+    }
+    .deep-dive-summary::-webkit-details-marker { display: none; }
+    .deep-dive-body {
+      margin-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    body.light-theme .readiness-card,
+    body.light-theme .deep-dive-section {
+      background: #ffffff;
+      border-color: #e2e8f0;
+    }
+    body.light-theme .header-safety-pill {
+      background: #f8fafc;
+      color: #0f172a;
+      border-color: #cbd5e1;
     }
 
     /* Wallet & Login Button */
@@ -4016,6 +4734,11 @@
 
         <!-- Action Buttons -->
         <div class="header-actions">
+          <button id="headerSafetyPill" class="header-safety-pill" onclick="jumpToLaunchSafety()" type="button" title="Live Launch Safety Check — Click to view full Readiness breakdown">
+            <span id="headerSafetyDot">🟡</span>
+            <span id="headerSafetyText">Safety: --</span>
+          </button>
+
           <!-- Light / Dark Toggle -->
           <button id="theme-toggle-btn" class="header-action-btn" onclick="toggleTheme()" type="button" aria-label="Toggle Theme" title="Switch to Light Mode">
             <svg id="theme-icon-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -4174,6 +4897,10 @@
             <span>⚙️ Settings</span>
           </button>
 
+          <button class="wrap-toggle-btn" id="hideLowBuyBtn" onclick="toggleHideLowBuyFlow()" title="Hide live streams with >=15 viewers and <$50 24H volume (Low Buy Flow / Bot Views)">
+            <span>🤖 Hide Low-Buy</span>
+          </button>
+
           <button class="wrap-toggle-btn" id="wrapToggleBtn" onclick="toggleTextWrap()" title="Toggle text wrap in table cells">
             <span>↩ Wrap Text</span>
           </button>
@@ -4309,7 +5036,7 @@
             <label>Migration Status:</label>
             <select id="filterMigration" onchange="applyMetricFilters()">
               <option value="all">All Tokens</option>
-              <option value="migrated">🎓 Migrated to Raydium</option>
+              <option value="migrated">🎓 Graduated (PumpSwap)</option>
               <option value="bonding">💊 Pump Bonding Curve</option>
             </select>
           </div>
@@ -4481,6 +5208,9 @@
         <button class="settings-tab-btn" id="tabBtnDisplay" onclick="switchSettingsTab('display')">
           <span>🎛️</span> Table &amp; General
         </button>
+        <button class="settings-tab-btn" id="tabBtnAlerts" onclick="switchSettingsTab('alerts')">
+          <span>🔔</span> Launch Alerts
+        </button>
       </div>
 
       <div class="settings-modal-body" style="padding: 16px 20px; overflow-y: auto; flex: 1; display:flex; flex-direction:column; gap:16px;">
@@ -4515,27 +5245,13 @@
               Wrap long stream descriptions and token names onto multiple lines instead of truncating them with ellipses.
             </p>
           </div>
-
-          <div class="settings-section-card">
-            <div class="settings-section-card-header">
-              <span class="filter-section-title">Column Content Alignment</span>
-              <select id="settingColAlign" onchange="setColAlign(this.value)" style="background:#07090d; border:1px solid var(--card-border); color:#fff; padding:6px 10px; border-radius:6px; font-size:12px; cursor:pointer;">
-                <option value="center">🎯 Centered (Default)</option>
-                <option value="left">⬅️ Left-aligned</option>
-                <option value="right">➡️ Right-aligned (Financial)</option>
-              </select>
-            </div>
-            <p style="font-size:12px; color:var(--text-muted); margin:0;">
-              Align numbers, metrics, badges, and timestamps in the center, left, or right of each table column.
-            </p>
-          </div>
         </div>
 
         <!-- Tab 2: Date & Time -->
         <div id="tabContentDateTime" class="settings-tab-content" style="display:none;">
           <div class="settings-section-card">
             <div class="settings-section-card-header">
-              <span class="filter-section-title">🕒 Date &amp; Time Format (Created Column)</span>
+              <span class="filter-section-title">🕒 Date &amp; Time Format (Created Column &amp; Analytics)</span>
               <div style="display:flex; gap:6px;">
                 <button class="mini-btn" id="timeFormatToggleBtn" onclick="toggleTimeFormat()" title="Quick toggle 12-hour or 24-hour clock">🕒 <span id="timeFormatQuickLabel">12H</span></button>
                 <button class="mini-btn" onclick="resetDateTimeSettings()">Reset Time Format</button>
@@ -4552,6 +5268,15 @@
               </div>
 
               <div class="filter-field">
+                <label>Timestamp Display Style:</label>
+                <select id="settingTimestampStyle" onchange="updateDateTimeSetting('timestampStyle', this.value)">
+                  <option value="both">Relative + Exact (e.g. 5m ago + 2:14 PM)</option>
+                  <option value="relative">Relative Only (e.g. 5m ago)</option>
+                  <option value="exact">Exact Only (e.g. 2:14 PM • Nov 27)</option>
+                </select>
+              </div>
+
+              <div class="filter-field">
                 <label>Date &amp; Time Layout:</label>
                 <select id="settingDateFormat" onchange="updateDateTimeSetting('dateFormat', this.value)">
                   <option value="compact">Time • Date (e.g. 2:14 PM • Nov 24)</option>
@@ -4564,13 +5289,14 @@
               </div>
 
               <div class="filter-field" style="grid-column: span 2;">
-                <label>Timezone:</label>
+                <label>Preferred Timezone:</label>
                 <select id="settingTimezone" onchange="updateDateTimeSetting('timezone', this.value)" style="width:100%; max-width:100%;">
+                  <option value="Asia/Dubai">🇦🇪 Dubai / UAE (GST, UTC+4)</option>
                   <option value="local">🌐 Local Browser Time</option>
                   <option value="utc">⏱️ UTC (Universal Coordinated Time)</option>
                 </select>
                 <span style="font-size:11px; color:var(--text-muted); margin-top:3px; display:block;">
-                  Select any global timezone (e.g. New York, London, Dubai, Tokyo, UTC) to display on all timestamps and charts.
+                  Synced across Created timestamps, Launch Readiness countdowns, and Analytics heatmaps.
                 </span>
               </div>
 
@@ -4629,7 +5355,60 @@
             </p>
           </div>
         </div>
+
+        <!-- Tab 4: Launch Alerts (Telegram & Discord Server-Side Scheduler) -->
+        <div id="tabContentAlerts" class="settings-tab-content" style="display:none;">
+          <div class="settings-section-card">
+            <div class="settings-section-card-header">
+              <span class="filter-section-title">🔔 Server-Side Telegram &amp; Discord Alerts</span>
+              <span style="font-size:11px; color:#00FFA3; font-weight:700;">Runs 24/7 even when browser is closed</span>
+            </div>
+            <p style="font-size:12px; color:var(--text-muted); margin:0 0 8px 0;">
+              Checked every 5 minutes on the server with a 60-minute cooldown per alert type.
+            </p>
+            <div class="metric-filter-grid" style="grid-template-columns: 1fr 1fr; gap:10px;">
+              <div class="filter-field" style="grid-column: span 2;">
+                <label>Discord Webhook URL:</label>
+                <input type="url" id="alertDiscordWebhook" placeholder="https://discord.com/api/webhooks/..." style="background:#07090d; border:1px solid var(--card-border); color:#fff; padding:8px 10px; border-radius:6px; font-size:12px;">
+              </div>
+              <div class="filter-field">
+                <label>Telegram Bot Token:</label>
+                <input type="text" id="alertTelegramToken" placeholder="123456:ABC-DEF..." style="background:#07090d; border:1px solid var(--card-border); color:#fff; padding:8px 10px; border-radius:6px; font-size:12px;">
+              </div>
+              <div class="filter-field">
+                <label>Telegram Chat ID:</label>
+                <input type="text" id="alertTelegramChatId" placeholder="-1001234567890 or user ID" style="background:#07090d; border:1px solid var(--card-border); color:#fff; padding:8px 10px; border-radius:6px; font-size:12px;">
+              </div>
+              <div class="filter-field">
+                <label>Safety Score Threshold (10–100):</label>
+                <input type="number" id="alertScoreThreshold" min="10" max="100" value="65" style="background:#07090d; border:1px solid var(--card-border); color:#fff; padding:8px 10px; border-radius:6px; font-size:12px;">
+              </div>
+              <div class="filter-field" style="justify-content:center; gap:6px;">
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12px; color:var(--text);">
+                  <input type="checkbox" id="alertEnableScore"> Alert when Safety Score ≥ threshold
+                </label>
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12px; color:var(--text);">
+                  <input type="checkbox" id="alertEnableWindow"> Alert 15m before A/A+ window
+                </label>
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:12px; flex-wrap:wrap;">
+              <div id="alertConfigStatus" style="font-size:11.5px; color:var(--text-muted);"></div>
+              <div style="display:flex; gap:8px;">
+                <button type="button" class="mini-btn" onclick="sendTestServerAlert()">🧪 Send Test Alert</button>
+                <button type="button" class="mini-btn" onclick="saveServerAlertConfig()" style="background:rgba(0,255,163,0.14); border-color:rgba(0,255,163,0.4); color:#00FFA3; font-weight:700;">💾 Save Alert Settings</button>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Global Token Intelligence Slide-Over Drawer -->
+  <div id="tokenIntelBackdrop" class="token-intel-backdrop" onclick="closeTokenIntelDrawer(event)">
+    <div id="tokenIntelDrawer" class="token-intel-drawer" onclick="event.stopPropagation()">
+      <!-- Populated dynamically by openTokenIntelDrawer() -->
     </div>
   </div>
 
@@ -4638,10 +5417,13 @@
     let currentStatus = 'live';
     let currentTf = '24h';
     let currentView = localStorage.getItem('pump_tracker_view') || 'grid';
+    if (currentView === 'analytics') document.body.classList.add('view-analytics');
     let searchTimeout = null;
     let hlsInstance = null;
     let cachedCoins = [];
-    let pageSize = localStorage.getItem('pump_page_size') || '25';
+    const validPageSizes = new Set(['25', '50', '100', 'all']);
+    let rawSavedPageSize = localStorage.getItem('pump_page_size') || '25';
+    let pageSize = validPageSizes.has(String(rawSavedPageSize)) ? String(rawSavedPageSize) : '25';
     let currentPage = 1;
 
     // Wallet State & Solana Connection
@@ -5288,8 +6070,6 @@
     }
 
     function updateColAlignUI() {
-      const sel = document.getElementById('settingColAlign');
-      if (sel) sel.value = colAlign;
       const selGeneral = document.getElementById('settingColAlignGeneral');
       if (selGeneral) selGeneral.value = colAlign;
     }
@@ -5364,10 +6144,15 @@
     }
 
     function switchSettingsTab(tab) {
-      const tabs = ['columns', 'datetime', 'display'];
-      tabs.forEach(t => {
-        const btn = document.getElementById(`tabBtn${t.charAt(0).toUpperCase() + t.slice(1)}`);
-        const content = document.getElementById(`tabContent${t.charAt(0).toUpperCase() + t.slice(1)}`);
+      const tabSuffixMap = {
+        columns: 'Columns',
+        datetime: 'DateTime',
+        display: 'Display',
+        alerts: 'Alerts'
+      };
+      Object.entries(tabSuffixMap).forEach(([t, suffix]) => {
+        const btn = document.getElementById(`tabBtn${suffix}`);
+        const content = document.getElementById(`tabContent${suffix}`);
         if (btn) btn.classList.toggle('active', t === tab);
         if (content) content.style.display = (t === tab) ? 'flex' : 'none';
       });
@@ -5375,6 +6160,89 @@
         renderDrawerColumns();
       } else if (tab === 'datetime') {
         updateDateTimeUI();
+      } else if (tab === 'alerts') {
+        loadServerAlertConfig();
+      }
+    }
+
+    async function loadServerAlertConfig() {
+      try {
+        const res = await fetch('/api/alerts/config');
+        if (!res.ok) return;
+        const cfg = await res.json();
+        const dEl = document.getElementById('alertDiscordWebhook');
+        const tEl = document.getElementById('alertTelegramToken');
+        const cEl = document.getElementById('alertTelegramChatId');
+        const sEl = document.getElementById('alertScoreThreshold');
+        const esEl = document.getElementById('alertEnableScore');
+        const ewEl = document.getElementById('alertEnableWindow');
+        if (dEl) dEl.value = cfg.discord_webhook || '';
+        if (tEl) tEl.value = cfg.telegram_bot_token || '';
+        if (cEl) cEl.value = cfg.telegram_chat_id || '';
+        if (sEl) sEl.value = cfg.score_threshold || 65;
+        if (esEl) esEl.checked = !!cfg.enable_score_alert;
+        if (ewEl) ewEl.checked = !!cfg.enable_window_alert;
+      } catch (e) {}
+    }
+
+    async function saveServerAlertConfig() {
+      const statusEl = document.getElementById('alertConfigStatus');
+      try {
+        const payload = {
+          discord_webhook: document.getElementById('alertDiscordWebhook')?.value || '',
+          telegram_bot_token: document.getElementById('alertTelegramToken')?.value || '',
+          telegram_chat_id: document.getElementById('alertTelegramChatId')?.value || '',
+          score_threshold: parseInt(document.getElementById('alertScoreThreshold')?.value || '65', 10),
+          enable_score_alert: !!document.getElementById('alertEnableScore')?.checked,
+          enable_window_alert: !!document.getElementById('alertEnableWindow')?.checked
+        };
+        const res = await fetch('/api/alerts/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (statusEl) {
+          statusEl.style.color = res.ok ? '#00FFA3' : '#f87171';
+          statusEl.textContent = res.ok ? '✓ Server alert settings saved.' : (data.error || 'Failed to save');
+        }
+      } catch (e) {
+        if (statusEl) {
+          statusEl.style.color = '#f87171';
+          statusEl.textContent = `Error: ${e.message}`;
+        }
+      }
+    }
+
+    async function sendTestServerAlert() {
+      const statusEl = document.getElementById('alertConfigStatus');
+      if (statusEl) {
+        statusEl.style.color = 'var(--text-muted)';
+        statusEl.textContent = 'Sending test alert...';
+      }
+      try {
+        const payload = {
+          discord_webhook: document.getElementById('alertDiscordWebhook')?.value || '',
+          telegram_bot_token: document.getElementById('alertTelegramToken')?.value || '',
+          telegram_chat_id: document.getElementById('alertTelegramChatId')?.value || ''
+        };
+        const res = await fetch('/api/alerts/test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (statusEl) {
+          statusEl.style.color = (res.ok && data.ok) ? '#00FFA3' : '#f87171';
+          statusEl.textContent = (res.ok && data.ok)
+            ? '✓ Test alert delivered!'
+            : (data.error || 'Delivery failed — check webhook/bot credentials.');
+        }
+      } catch (e) {
+        if (statusEl) {
+          statusEl.style.color = '#f87171';
+          statusEl.textContent = `Error: ${e.message}`;
+        }
       }
     }
 
@@ -5392,7 +6260,7 @@
       colOrder.length = 0;
       colOrder.push(...defaultColOrder);
       colWidths = { ...defaultColWidths };
-      dateTimeConfig = { timeFormat: '12h', dateFormat: 'compact', timezone: 'local' };
+      dateTimeConfig = { timeFormat: '12h', dateFormat: 'compact', timezone: 'Asia/Dubai', timestampStyle: 'both' };
       isTextWrap = false;
       colAlign = 'center';
       updateTextWrapUI();
@@ -5406,7 +6274,8 @@
     let dateTimeConfig = {
       timeFormat: '12h',
       dateFormat: 'compact',
-      timezone: 'local'
+      timezone: 'Asia/Dubai',
+      timestampStyle: 'both'
     };
     try {
       const savedDt = localStorage.getItem('pump_datetime_config');
@@ -5507,7 +6376,8 @@
       dateTimeConfig = {
         timeFormat: '12h',
         dateFormat: 'compact',
-        timezone: 'local'
+        timezone: 'Asia/Dubai',
+        timestampStyle: 'both'
       };
       try {
         localStorage.setItem('pump_datetime_config', JSON.stringify(dateTimeConfig));
@@ -5523,12 +6393,15 @@
       const dfSel = document.getElementById('settingDateFormat');
       if (dfSel) dfSel.value = dateTimeConfig.dateFormat || 'compact';
 
+      const tsStyleSel = document.getElementById('settingTimestampStyle');
+      if (tsStyleSel) tsStyleSel.value = dateTimeConfig.timestampStyle || 'both';
+
       const tzSel = document.getElementById('settingTimezone');
       if (tzSel) {
-        if (!tzSel.options || tzSel.options.length <= 2) {
+        if (!tzSel.options || tzSel.options.length <= 3) {
           populateTimezoneOptions();
         }
-        tzSel.value = dateTimeConfig.timezone || 'local';
+        tzSel.value = dateTimeConfig.timezone || 'Asia/Dubai';
       }
 
       const quickLbl = document.getElementById('drawerTimeQuickLabel');
@@ -5874,6 +6747,7 @@
 
     function setViewMode(mode) {
       currentView = mode;
+      document.body.classList.toggle('view-analytics', mode === 'analytics');
       resetScrollOnNextRender = true;
       localStorage.setItem('pump_tracker_view', mode);
       const bGrid = document.getElementById('btnViewGrid');
@@ -5960,7 +6834,7 @@
       },
       {
         id: 'preset_migrated',
-        name: '🎓 Migrated (Raydium)',
+        name: '🎓 Graduated (PumpSwap)',
         vol: '0',
         mcap: 0,
         gain: 'all',
@@ -6595,7 +7469,16 @@
         document.getElementById('tab-live-count').textContent = stats.live_count || 0;
         document.getElementById('tab-ended-count').textContent = stats.ended_count || 0;
         document.getElementById('tab-all-count').textContent = stats.total_tracked || 0;
+        const aLiveEl = document.getElementById('analyticsStatLiveText');
+        if (aLiveEl) {
+          aLiveEl.innerHTML = `<span style="color:#ef4444;">● ${stats.live_count || 0} Live</span> (${stats.active_live_count || 0} Active)`;
+        }
+        const aTotalEl = document.getElementById('analyticsStatTotalText');
+        if (aTotalEl && stats.total_tracked) {
+          aTotalEl.textContent = Number(stats.total_tracked).toLocaleString();
+        }
         updateSavedBadges();
+        fetchLaunchReadiness();
 
         cachedCoins = coinsData.rows || [];
         renderCurrentView();
@@ -6696,10 +7579,10 @@
           <div class="page-size-selector">
             <span>Show:</span>
             <select class="page-size-select" onchange="setPageSize(this.value)">
-              <option value="25" ${pageSize === '25' ? 'selected' : ''}>25 per page</option>
-              <option value="50" ${pageSize === '50' ? 'selected' : ''}>50 per page</option>
-              <option value="100" ${pageSize === '100' ? 'selected' : ''}>100 per page</option>
-              <option value="all" ${pageSize === 'all' ? 'selected' : ''}>All</option>
+              <option value="25" ${String(pageSize) === '25' ? 'selected' : ''}>25 per page</option>
+              <option value="50" ${String(pageSize) === '50' ? 'selected' : ''}>50 per page</option>
+              <option value="100" ${String(pageSize) === '100' ? 'selected' : ''}>100 per page</option>
+              <option value="all" ${String(pageSize) === 'all' ? 'selected' : ''}>All</option>
             </select>
           </div>
         </div>
@@ -6762,7 +7645,8 @@
         renderAnalyticsView(container);
         return;
       }
-      const filtered = getFilteredCoins();
+      const rawFiltered = getFilteredCoins();
+      const filtered = hideLowBuyFlow ? rawFiltered.filter(c => !isLowBuyFlow(c)) : rawFiltered;
 
       if (!filtered || filtered.length === 0) {
         let emptyTitle = 'No coins found';
@@ -6846,7 +7730,7 @@
             const streamDesc = c.livestream_title || (isLive ? 'Live Stream' : '');
 
             return `
-              <div class="coin-card">
+              <div class="coin-card" onclick="if(!event.target.closest('a,button,.card-stream-preview')) openTokenIntelDrawer('${c.mint}')" style="cursor:pointer;">
                 <div class="card-stream-preview" ${isLive ? `onclick="playStream('${c.playlist_url || ''}', '${escapeHtml(streamDesc || c.name)}', '${c.mint}')"` : ''}>
                   ${hasRealThumb 
                     ? `<img class="stream-thumb" src="${c.thumbnail}" alt="${escapeHtml(c.name)}" onerror="this.onerror=null;this.src='/icons/pump.png';this.className='stream-placeholder-capsule';">`
@@ -6861,7 +7745,7 @@
                       ) : ''}
                       ${(colConfig.status && isLive) ? `<span class="stitch-viewers-pill">👁 ${c.num_participants || 0}</span>` : ''}
                       ${colConfig.migrated ? (isMigrated
-                        ? `<span class="stitch-badge-migrated" title="Migrated to Raydium">🎓 Migrated</span>`
+                        ? `<span class="stitch-badge-migrated" title="Graduated to PumpSwap">🎓 Graduated</span>`
                         : `<span class="stitch-badge-bonding" title="On Pump Bonding Curve">💊 Bonding</span>`
                       ) : ''}
                     </div>
@@ -6877,10 +7761,11 @@
                 <div class="card-body">
                   <div class="card-header-row">
                     <div class="card-token-info">
-                      <img class="coin-avatar-mini" src="${avatar}" alt="${c.symbol}" onerror="if(this.src!=='${avatarFallback}'){this.src='${avatarFallback}';}else{this.src='/icons/pump.png';}">
+                      <img class="coin-avatar-mini" src="${avatar}" alt="${escapeHtml(c.symbol)}" onerror="if(this.src!=='${avatarFallback}'){this.src='${avatarFallback}';}else{this.src='/icons/pump.png';}">
                       <div class="card-token-text">
                         <span class="coin-name-gmgn" title="${escapeHtml(c.name)}">${escapeHtml(c.name)}</span>
-                        <span class="coin-ticker-gmgn">$${escapeHtml(c.symbol)}</span>
+                        <span class="coin-ticker-gmgn">${escapeHtml(formatTicker(c.symbol, c.name, c.mint))}</span>
+                        ${isLowBuyFlow(c) ? `<span title="Low Buy Flow: $${((c.volume_24h_usd || 0) / Math.max(1, c.num_participants || 1)).toFixed(2)}/viewer (${c.num_participants} viewers, ${formatUsd(c.volume_24h_usd)} 24H vol)" style="font-size:9.5px; color:#94a3b8; background:rgba(148,163,184,0.12); border:1px solid rgba(148,163,184,0.25); padding:1px 5px; border-radius:4px; white-space:nowrap;">Low Buy Flow</span>` : ''}
                       </div>
                     </div>
                     ${colConfig.vol ? `
@@ -6918,9 +7803,9 @@
                         </div>
                       ` : ''}
                     </div>
-                    <div class="card-metric-age-wrap" style="text-align:right;">
+                    <div class="card-metric-age-wrap" style="text-align:right; flex-shrink:0; white-space:nowrap;">
                       <span class="card-metric-age" title="${durationText}">${timeAgo(c.created_timestamp)}</span>
-                      <span class="card-metric-exact" style="display:block; font-size:9.5px; color:#64748b; font-variant-numeric:tabular-nums; margin-top:1px;" title="${formatFullTimestamp(c.created_timestamp)}">${formatExactDateTime(c.created_timestamp)}</span>
+                      <span class="card-metric-exact" style="display:block; font-size:9.5px; color:#64748b; font-variant-numeric:tabular-nums; margin-top:1px; white-space:nowrap;" title="${formatFullTimestamp(c.created_timestamp)}">${formatExactDateTime(c.created_timestamp)}</span>
                     </div>
                   </div>
 
@@ -7080,7 +7965,7 @@
                   </div>
                   <div class="col-popover-list">
                     <button class="col-popover-item ${activeMigration === 'all' ? 'selected' : ''}" onclick="setMigrationFilter('all')">All Tokens</button>
-                    <button class="col-popover-item ${activeMigration === 'migrated' ? 'selected' : ''}" onclick="setMigrationFilter('migrated')">🎓 Migrated (Raydium)</button>
+                    <button class="col-popover-item ${activeMigration === 'migrated' ? 'selected' : ''}" onclick="setMigrationFilter('migrated')">🎓 Graduated (PumpSwap)</button>
                     <button class="col-popover-item ${activeMigration === 'bonding' ? 'selected' : ''}" onclick="setMigrationFilter('bonding')">💊 Bonding Curve</button>
                   </div>
                 </div>
@@ -7281,10 +8166,11 @@
               <div class="table-token-cell">
                 <img class="table-avatar" src="${avatar}" alt="${c.symbol}" onerror="if(this.src!=='${avatarFallback}'){this.src='${avatarFallback}';}else{this.src='/icons/pump.png';}">
                 <div class="table-token-info">
-                  <div style="display:flex; align-items:center; gap:6px;">
+                  <div class="table-token-title-row">
                     <button class="star-btn-tbl ${isSaved ? 'saved' : ''}" onclick="event.stopPropagation(); toggleSaveCoin('${c.mint}')" title="${isSaved ? 'Remove from Saved' : 'Add to Saved'}">${isSaved ? '★' : '☆'}</button>
-                    <span style="font-weight:700; color:#fff; font-size:13px;">${escapeHtml(c.name)}</span>
-                    <span class="coin-ticker">$${escapeHtml(c.symbol)}</span>
+                    <span class="table-token-name-text" title="${escapeHtml(c.name)}">${escapeHtml(c.name)}</span>
+                    <span class="coin-ticker" style="flex-shrink:0;">${escapeHtml(formatTicker(c.symbol, c.name, c.mint))}</span>
+                    ${isLowBuyFlow(c) ? `<span title="Low Buy Flow: $${((c.volume_24h_usd || 0) / Math.max(1, c.num_participants || 1)).toFixed(2)}/viewer (${c.num_participants} viewers, ${formatUsd(c.volume_24h_usd)} 24H vol)" style="font-size:9px; color:#94a3b8; background:rgba(148,163,184,0.12); border:1px solid rgba(148,163,184,0.25); padding:1px 5px; border-radius:4px; white-space:nowrap; flex-shrink:0;">Low Buy</span>` : ''}
                   </div>
                   <div class="token-sub-row">
                     <div class="mint-row">
@@ -7333,7 +8219,7 @@
           return `
             <td data-col="migrated">
               ${rowIsMig
-                ? `<span class="badge-migrated" title="Graduated & migrated to Raydium">🎓 Migrated</span>`
+                ? `<span class="badge-migrated" title="Graduated &amp; migrated to PumpSwap">🎓 Graduated</span>`
                 : `<span class="badge-bonding" title="Still on Pump.fun bonding curve">💊 Bonding</span>`
               }
             </td>
@@ -7343,10 +8229,11 @@
         case 'gain':
           return `<td data-col="gain"><span class="gain-badge ${gainBadgeClass}">${gainSign}${gainPct}%</span></td>`;
         case 'created':
+          const tsStyle = dateTimeConfig.timestampStyle || 'both';
           return `
             <td data-col="created" style="font-size:12px; font-variant-numeric:tabular-nums; line-height:1.35; padding-top:6px; padding-bottom:6px;">
-              <div style="font-weight:600; color:var(--text-primary, #f1f5f9);">${timeAgo(c.created_timestamp)}</div>
-              <div class="exact-date-sub" title="${formatFullTimestamp(c.created_timestamp)}">${formatExactDateTime(c.created_timestamp)}</div>
+              ${tsStyle !== 'exact' ? `<div style="font-weight:600; color:var(--text-primary, #f1f5f9);">${timeAgo(c.created_timestamp)}</div>` : ''}
+              ${tsStyle !== 'relative' ? `<div class="exact-date-sub" title="${formatFullTimestamp(c.created_timestamp)}">${formatExactDateTime(c.created_timestamp)}</div>` : ''}
             </td>
           `;
         case 'duration':
@@ -7368,14 +8255,16 @@
       let durationHtml = '';
       if (isLive) {
         const liveSecSoFar = Math.max(0, Math.floor((Date.now() - (c.first_seen_live_at || Date.now())) / 1000));
-        durationHtml = `<span style="color:#f1f5f9; font-weight:600;">${formatDuration(liveSecSoFar)}</span> <span style="color:#64748b; font-size:11px;">(ongoing)</span>`;
+        const createdMs = c.created_timestamp ? (c.created_timestamp < 1e11 ? c.created_timestamp * 1000 : c.created_timestamp) : 0;
+        const isLegacyTracked = createdMs > 0 && ((c.first_seen_live_at || 0) - createdMs) > 24 * 3600 * 1000 && liveSecSoFar >= 6 * 3600;
+        durationHtml = `<span style="color:#f1f5f9; font-weight:600;">${formatDuration(liveSecSoFar)}</span> <span style="color:#64748b; font-size:11px;">${isLegacyTracked ? '(tracked)' : '(ongoing)'}</span>`;
       } else {
         durationHtml = `<span style="color:#cbd5e1; font-weight:600;">${formatDuration(c.total_stream_duration_sec)}</span> <span style="color:#64748b; font-size:11px;">(ended ${timeAgo(c.stream_ended_at)})</span>`;
       }
 
       const visibleCols = colOrder.filter(k => colConfig[k] !== false);
       return `
-        <tr class="${isLive ? 'table-row-live' : ''}">
+        <tr class="${isLive ? 'table-row-live' : ''}" onclick="if(!event.target.closest('a,button,input,select')) openTokenIntelDrawer('${c.mint}')" style="cursor:pointer;">
           ${visibleCols.map(colKey => renderColCell(colKey, c, isLive, gainPct, gainBadgeClass, gainSign, avatar, avatarFallback, vol, durationHtml)).join('')}
         </tr>
       `;
@@ -7669,6 +8558,34 @@
       }
     }
 
+    function formatTicker(symbol, name = '', mint = '') {
+      const cleanSym = String(symbol || '').trim().replace(/^\$+/, '');
+      if (cleanSym) return `$${cleanSym}`;
+      const cleanName = String(name || '').trim();
+      if (cleanName) return cleanName.slice(0, 12);
+      return mint ? `${mint.slice(0, 4)}…` : 'TOKEN';
+    }
+
+    function isLowBuyFlow(c) {
+      if (!c || c.is_currently_live !== 1) return false;
+      const viewers = Number(c.num_participants || 0);
+      const vol24 = Number(c.volume_24h_usd || 0);
+      if (viewers < 15 || vol24 >= 50) return false;
+      const ts = Number(c.created_timestamp || 0);
+      const ms = ts < 1e11 ? ts * 1000 : ts;
+      return ms > 0 ? (Date.now() - ms) > 10 * 60 * 1000 : true;
+    }
+
+    let hideLowBuyFlow = localStorage.getItem('pump_hide_low_buy') === 'true';
+    function toggleHideLowBuyFlow() {
+      hideLowBuyFlow = !hideLowBuyFlow;
+      try { localStorage.setItem('pump_hide_low_buy', String(hideLowBuyFlow)); } catch (e) {}
+      const btn = document.getElementById('hideLowBuyBtn');
+      if (btn) btn.classList.toggle('active', hideLowBuyFlow);
+      currentPage = 1;
+      renderCurrentView(false);
+    }
+
     function escapeHtml(str) {
       if (!str) return '';
       return String(str)
@@ -7819,36 +8736,751 @@
       return Math.round(top2);
     }
 
-    // Launch Timing Strategy Analyzer & Calculator State & Methods
+    // Launch Timing Strategy Analyzer & Calculator + "Is It Safe Now?" State & Methods
     let launchCalcStrategy = 'balanced'; // 'balanced' | 'volume' | 'graduation' | 'low_competition'
     let launchCalcBudget = 'standard';   // 'micro' | 'standard' | 'whale'
     let launchCalcGoal = 'migration';    // 'bonding' | 'migration' | 'moonshot'
     let launchCalcSelectedHour = null;   // manually inspected hour
+    let lastReadinessData = null;
+    let mcapScaleMode = 'logarithmic';   // 'logarithmic' | 'linear'
+    let pulseRangeMode = 'auto';         // 'auto' | '4h' | '12h' | 'last10'
+
+    let launchAlertsConfig = { score65: false, window15m: false };
+    try {
+      const savedAlerts = localStorage.getItem('pump_launch_alerts');
+      if (savedAlerts) launchAlertsConfig = { ...launchAlertsConfig, ...JSON.parse(savedAlerts) };
+    } catch (e) {}
+    let lastAlertFiredKey = '';
+
+    function toggleLaunchAlert(key) {
+      const nextVal = !launchAlertsConfig[key];
+      if (nextVal && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+        try { Notification.requestPermission(); } catch (e) {}
+      }
+      launchAlertsConfig[key] = nextVal;
+      try { localStorage.setItem('pump_launch_alerts', JSON.stringify(launchAlertsConfig)); } catch (e) {}
+      if (lastReadinessData && currentView === 'analytics') {
+        const card = document.getElementById('launchReadinessCard');
+        if (card) card.outerHTML = renderReadinessCardHtml(lastReadinessData);
+      }
+    }
+
+    function evaluateLaunchAlerts(r) {
+      if (!r) return;
+      const nowBucket = Math.floor(Date.now() / (15 * 60 * 1000));
+      if (launchAlertsConfig.score65 && r.score >= 65) {
+        const key = `score65_${nowBucket}`;
+        if (lastAlertFiredKey !== key) {
+          lastAlertFiredKey = key;
+          if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+            new Notification('PumpLiveTracker: Market Favorable', { body: `Launch Safety Score reached ${r.score}/100 (${r.verdict_label})` });
+          }
+        }
+      }
+      if (launchAlertsConfig.window15m && r.next_window && r.next_window.minutes_until <= 15 && r.next_window.minutes_until > 0) {
+        const key = `win15_${r.next_window.hour_utc}_${nowBucket}`;
+        if (lastAlertFiredKey !== key) {
+          lastAlertFiredKey = key;
+          if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+            new Notification('PumpLiveTracker: Optimal Window Soon', { body: `${r.next_window.grade} (${r.next_window.score}/100) window opens in ${r.next_window.minutes_until}m` });
+          }
+        }
+      }
+    }
+
+    function renderReadinessSparklineSvg(trend) {
+      const pts = trend?.points || [];
+      if (pts.length < 2) return '';
+      const w = 96, h = 26;
+      const coords = pts.map((p, idx) => {
+        const x = Math.round((idx / (pts.length - 1)) * (w - 8) + 4);
+        const y = Math.round(h - 4 - (Math.max(0, Math.min(100, p.score)) / 100) * (h - 8));
+        const timeLbl = p.timestamp ? formatExactDateTime(p.timestamp) : `${p.offset_h}h`;
+        return { x, y, label: `${timeLbl}: ${p.score}/100` };
+      });
+      const polyPts = coords.map(c => `${c.x},${c.y}`).join(' ');
+      const stroke = trend.direction === 'up' ? '#00FFA3' : (trend.direction === 'down' ? '#f87171' : '#38bdf8');
+      const circles = coords.map(c => `<circle cx="${c.x}" cy="${c.y}" r="2.5" fill="${stroke}"><title>${escapeHtml(c.label)}</title></circle>`).join('');
+      return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="flex-shrink:0; overflow:visible;"><polyline fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${polyPts}"/>${circles}</svg>`;
+    }
+
+    let preLaunchChecklistState = { hook: false, socials: false, demo: false, budget: false };
+    try {
+      const savedPre = localStorage.getItem('pump_prelaunch_checklist');
+      if (savedPre) preLaunchChecklistState = { ...preLaunchChecklistState, ...JSON.parse(savedPre) };
+    } catch (e) {}
+
+    function togglePreLaunchCheck(key) {
+      preLaunchChecklistState[key] = !preLaunchChecklistState[key];
+      try { localStorage.setItem('pump_prelaunch_checklist', JSON.stringify(preLaunchChecklistState)); } catch (e) {}
+      if (lastReadinessData && currentView === 'analytics') {
+        const card = document.getElementById('launchReadinessCard');
+        if (card) card.outerHTML = renderReadinessCardHtml(lastReadinessData);
+      }
+    }
+
+    let preLaunchTickInterval = null;
+    function startPreLaunchTicker() {
+      if (preLaunchTickInterval) return;
+      preLaunchTickInterval = setInterval(() => {
+        const cdEl = document.getElementById('preLaunchLiveTimer');
+        const barEl = document.getElementById('preLaunchProgressFill');
+        if (!cdEl || !lastReadinessData?.next_window) return;
+        const targetH = lastReadinessData.next_window.hour_utc;
+        const now = new Date();
+        const curH = now.getUTCHours();
+        const curM = now.getUTCMinutes();
+        const curS = now.getUTCSeconds();
+        if (curH === targetH) {
+          const remM = 59 - curM;
+          const remS = 59 - curS;
+          cdEl.textContent = `LIVE WINDOW ACTIVE — ${remM}m ${String(remS).padStart(2, '0')}s left`;
+          if (barEl) barEl.style.width = `${Math.round(((curM * 60 + curS) / 3600) * 100)}%`;
+        } else {
+          let diffSec = (targetH - curH) * 3600 - curM * 60 - curS;
+          if (diffSec < 0) diffSec += 24 * 3600;
+          const mins = Math.floor(diffSec / 60);
+          const secs = diffSec % 60;
+          if (mins < 60) {
+            cdEl.textContent = `Opens in ${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+            if (barEl) barEl.style.width = `${Math.max(4, Math.min(100, Math.round(((3600 - diffSec) / 3600) * 100)))}%`;
+          }
+        }
+      }, 1000);
+    }
+    startPreLaunchTicker();
+
+    async function openTokenIntelDrawer(mintOrCoin) {
+      const backdrop = document.getElementById('tokenIntelBackdrop');
+      const drawer = document.getElementById('tokenIntelDrawer');
+      if (!backdrop || !drawer) return;
+      backdrop.style.display = 'flex';
+      drawer.innerHTML = `<div style="padding:30px; text-align:center; color:var(--text-muted);">Loading token intelligence...</div>`;
+
+      let c = (typeof mintOrCoin === 'object' && mintOrCoin) ? mintOrCoin : cachedCoins.find(x => x.mint === mintOrCoin);
+      const mint = typeof mintOrCoin === 'string' ? mintOrCoin : mintOrCoin?.mint;
+      if ((!c || c.market_cap_usd === undefined) && mint) {
+        try {
+          const res = await fetch(`/api/coins/${encodeURIComponent(mint)}`);
+          if (res.ok) c = await res.json();
+        } catch (e) {}
+      }
+      if (!c) {
+        drawer.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center;"><strong>Token Not Found</strong><button class="modal-close" onclick="closeTokenIntelDrawer()">&times;</button></div>`;
+        return;
+      }
+
+      const mcap = Number(c.market_cap_usd || c.mcap_usd || 0);
+      const ath = Math.max(Number(c.ath_market_cap || c.ath_mcap_usd || 0), mcap);
+      const vol24 = Number(c.volume_24h_usd || c.vol_usd || 0);
+      const vol1h = Number(c.volume_1h_usd || c.vol_1h_usd || 0);
+      const viewers = Number(c.num_participants || 0);
+      const isGrad = c.is_migrated === 1 || mcap >= 69000 || ath >= 69000;
+      const curvePct = Math.min(100, Math.max(0, Math.round((mcap / 69000) * 100)));
+      const volPerViewer = viewers > 0 ? (vol24 / viewers) : 0;
+      const lowFlow = isLowBuyFlow(c);
+      const estBondingFee = Math.min(vol24, 69000) * 0.003;
+      const estPumpSwapFee = isGrad ? Math.max(0, vol24 - 69000) * 0.0095 : 0;
+      const durSec = c.is_currently_live === 1 && c.first_seen_live_at
+        ? Math.max(0, Math.floor((Date.now() - c.first_seen_live_at) / 1000))
+        : (c.total_stream_duration_sec || 0);
+
+      drawer.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; border-bottom:1px solid var(--card-border); padding-bottom:12px;">
+          <div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <h3 style="margin:0; font-size:17px; font-weight:800;">${escapeHtml(c.name || 'Unknown')}</h3>
+              <span class="coin-ticker">${escapeHtml(formatTicker(c.symbol, c.name, c.mint))}</span>
+              ${isGrad ? `<span class="badge-migrated">🎓 PumpSwap</span>` : `<span class="badge-bonding">💊 Bonding</span>`}
+            </div>
+            <div style="font-size:11px; color:var(--text-muted); margin-top:4px; font-family:ui-monospace, monospace;">
+              ${c.mint} <button class="copy-mint-btn" onclick="copyMint('${c.mint}', this)" title="Copy Mint">📋</button>
+            </div>
+          </div>
+          <button class="modal-close" onclick="closeTokenIntelDrawer()">&times;</button>
+        </div>
+
+        <div style="background:rgba(56,189,248,0.08); border:1px solid rgba(56,189,248,0.22); border-radius:10px; padding:12px;">
+          <div style="display:flex; justify-content:space-between; font-size:11.5px; font-weight:700; margin-bottom:6px;">
+            <span>Bonding Curve Progress ($69K PumpSwap)</span>
+            <span style="color:#00FFA3;">${isGrad ? '100% Graduated' : `${curvePct}% (${formatUsd(mcap)} / $69K)`}</span>
+          </div>
+          <div class="prelaunch-progress-track">
+            <div class="prelaunch-progress-fill" style="width:${isGrad ? 100 : curvePct}%;"></div>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div class="winner-dna-box">
+            <div style="font-size:10.5px; color:var(--text-muted); font-weight:700;">MCAP / ATH</div>
+            <div style="font-size:15px; font-weight:800; color:#00FFA3;">${formatUsd(mcap)}</div>
+            <div style="font-size:11px; color:#38bdf8;">ATH: ${formatUsd(ath)}</div>
+          </div>
+          <div class="winner-dna-box">
+            <div style="font-size:10.5px; color:var(--text-muted); font-weight:700;">1H / 24H VOLUME</div>
+            <div style="font-size:15px; font-weight:800;">${formatUsd(vol24)}</div>
+            <div style="font-size:11px; color:var(--text-muted);">1H: ${formatUsd(vol1h)}</div>
+          </div>
+          <div class="winner-dna-box">
+            <div style="font-size:10.5px; color:var(--text-muted); font-weight:700;">ORGANIC BUYER SCORE</div>
+            <div style="font-size:15px; font-weight:800; color:${lowFlow ? '#f87171' : '#00FFA3'};">${viewers > 0 ? `${formatUsd(volPerViewer)}/viewer` : (vol24 > 0 ? 'Off-stream buys' : '$0/viewer')}</div>
+            <div style="font-size:11px; color:var(--text-muted);">${viewers} live viewers ${lowFlow ? '• Low Buy Flow' : ''}</div>
+          </div>
+          <div class="winner-dna-box">
+            <div style="font-size:10.5px; color:var(--text-muted); font-weight:700;">EST. CREATOR FEES</div>
+            <div style="font-size:15px; font-weight:800; color:#c084fc;">${formatUsd(estBondingFee + estPumpSwapFee)}</div>
+            <div style="font-size:11px; color:var(--text-muted);">0.30%: ${formatUsd(estBondingFee)}${isGrad ? ` • 0.95%: ${formatUsd(estPumpSwapFee)}` : ''}</div>
+          </div>
+        </div>
+
+        <div class="winner-dna-box">
+          <div style="font-size:11px; color:var(--text-muted);">
+            Created: <strong>${timeAgo(c.created_timestamp)}</strong> (${formatExactDateTime(c.created_timestamp)}) &bull;
+            Stream Duration: <strong>${durSec > 0 ? formatDuration(durSec) : '0s'}</strong>
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:4px; font-size:12px;">
+            ${c.social_twitter ? `<a href="${c.social_twitter}" target="_blank" style="color:#38bdf8;">𝕏 Twitter ↗</a>` : ''}
+            ${c.social_website ? `<a href="${c.social_website}" target="_blank" style="color:#38bdf8;">🌐 Website ↗</a>` : ''}
+            ${c.social_telegram ? `<a href="${c.social_telegram}" target="_blank" style="color:#38bdf8;">✈️ Telegram ↗</a>` : ''}
+          </div>
+        </div>
+
+        <div style="display:flex; gap:8px; margin-top:auto; padding-top:8px;">
+          <a href="https://pump.fun/coin/${c.mint}" target="_blank" class="mini-btn" style="flex:1; text-align:center; padding:8px;">Pump.fun ↗</a>
+          <a href="https://dexscreener.com/solana/${c.mint}" target="_blank" class="mini-btn" style="flex:1; text-align:center; padding:8px;">DexScreener ↗</a>
+          <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="card-buy-btn" style="flex:1; justify-content:center; padding:8px;">⚡ Buy on GMGN</a>
+        </div>
+      `;
+    }
+
+    function closeTokenIntelDrawer(e) {
+      if (e && e.target && e.target !== e.currentTarget) return;
+      const backdrop = document.getElementById('tokenIntelBackdrop');
+      if (backdrop) backdrop.style.display = 'none';
+    }
+
+    function setPulseRange(mode) {
+      pulseRangeMode = mode;
+      const card = document.getElementById('liveLaunchesPulseCard');
+      if (card && lastReadinessData) {
+        card.outerHTML = renderPulseCardHtml(lastReadinessData);
+        renderReadinessLaunchesChart(lastReadinessData);
+      }
+    }
+
+    function getActivePulseSlice(r) {
+      if (!r) return { items: [], effectiveMode: '4h', note: '' };
+      const f4 = r.fresh_launches || [];
+      const p12 = r.pulse_12h || [];
+      const p10 = r.pulse_last10 || [];
+      let mode = pulseRangeMode;
+      let note = '';
+      if (mode === 'auto') {
+        if (f4.length >= 3) {
+          mode = '4h';
+        } else if (p10.length > 0) {
+          mode = 'last10';
+          note = `Last ${p10.length} launches • ${f4.length} in last 4H`;
+        } else {
+          mode = '4h';
+        }
+      }
+      if (mode === '12h') return { items: p12, effectiveMode: '12h', note: note || `Last 12H (${p12.length} launches)` };
+      if (mode === 'last10') return { items: p10, effectiveMode: 'last10', note: note || `Last ${p10.length} Launches` };
+      return { items: f4, effectiveMode: '4h', note: note || `Last 4H (${f4.length} launches)` };
+    }
+
+    async function fetchLaunchReadiness(forceRender = false) {
+      try {
+        const res = await fetch('/api/launch-readiness');
+        if (!res.ok) return null;
+        lastReadinessData = await res.json();
+        updateHeaderSafetyPill(lastReadinessData);
+        evaluateLaunchAlerts(lastReadinessData);
+        if (forceRender || currentView === 'analytics') {
+          const card = document.getElementById('launchReadinessCard');
+          if (card) card.outerHTML = renderReadinessCardHtml(lastReadinessData);
+          const pulseCard = document.getElementById('liveLaunchesPulseCard');
+          if (pulseCard) {
+            pulseCard.outerHTML = renderPulseCardHtml(lastReadinessData);
+            renderReadinessLaunchesChart(lastReadinessData);
+          }
+        }
+        return lastReadinessData;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function updateHeaderSafetyPill(r) {
+      const pill = document.getElementById('headerSafetyPill');
+      const dot = document.getElementById('headerSafetyDot');
+      const txt = document.getElementById('headerSafetyText');
+      if (!pill || !r) return;
+      pill.classList.remove('verdict-safe', 'verdict-caution', 'verdict-wait');
+      if (r.verdict === 'SAFE') {
+        pill.classList.add('verdict-safe');
+        if (dot) dot.textContent = '🟢';
+        if (txt) txt.textContent = `Safe ${r.score}/100`;
+      } else if (r.verdict === 'CAUTION') {
+        pill.classList.add('verdict-caution');
+        if (dot) dot.textContent = '🟡';
+        if (txt) txt.textContent = `Caution ${r.score}/100`;
+      } else {
+        pill.classList.add('verdict-wait');
+        if (dot) dot.textContent = '🔴';
+        if (txt) txt.textContent = `Wait ${r.score}/100`;
+      }
+    }
+
+    function jumpToLaunchSafety() {
+      setViewMode('analytics');
+      setTimeout(() => {
+        const el = document.getElementById('launchReadinessCard');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 150);
+    }
+
+    function formatMinutesCountdown(mins) {
+      if (mins === null || mins === undefined) return '--';
+      if (mins <= 5) return 'ACTIVE RIGHT NOW';
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      return `in ${h}h ${m}m`;
+    }
+
+    function renderReadinessCardHtml(r) {
+      if (!r) {
+        return `
+          <div class="readiness-card" id="launchReadinessCard">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <h3 style="margin:0; font-size:16px; font-weight:800; color:var(--text);">🛡️ Is It Safe Now?</h3>
+              <button class="analytics-refresh-btn" onclick="fetchLaunchReadiness(true)">↻ Check Now</button>
+            </div>
+            <div style="color:var(--text-muted); font-size:12.5px;">Evaluating live survival, volume baseline, macro sentiment, and crowding...</div>
+          </div>
+        `;
+      }
+
+      const vClass = r.verdict === 'SAFE' ? 'verdict-safe' : (r.verdict === 'CAUTION' ? 'verdict-caution' : 'verdict-wait');
+      const vEmoji = r.verdict === 'SAFE' ? '🟢' : (r.verdict === 'CAUTION' ? '🟡' : '🔴');
+      const ringColor = r.verdict === 'SAFE' ? '#00FFA3' : (r.verdict === 'CAUTION' ? '#fbbf24' : '#f87171');
+      const userTzName = getUserTimezoneLabel();
+      const nw = r.next_window;
+      const nwHourStr = nw ? formatTimelineHourLabel(nw.hour_utc, 'local') : '--';
+      const nwUtcStr = nw ? formatTimelineHourLabel(nw.hour_utc, 'utc') : '--';
+      const updatedTimeStr = r.updated_at ? formatExactDateTime(r.updated_at) : 'Just now';
+
+      const signalsHtml = (r.signals || []).map(sig => {
+        const cls = sig.status === 'ok' ? 'sig-ok' : (sig.status === 'warn' ? 'sig-warn' : 'sig-bad');
+        const icon = sig.status === 'ok' ? '✓' : (sig.status === 'warn' ? '⚠' : '✗');
+        const iconColor = sig.status === 'ok' ? '#00FFA3' : (sig.status === 'warn' ? '#fbbf24' : '#f87171');
+        return `
+          <div class="readiness-signal-pill ${cls}" title="${escapeHtml(sig.label)}: ${sig.score}/${sig.max} pts">
+            <span style="color:${iconColor}; font-weight:800; flex-shrink:0;">${icon}</span>
+            <div style="min-width:0;">
+              <div style="font-weight:700; color:var(--text); font-size:11px;">${escapeHtml(sig.label)} <span style="opacity:0.7;">(${sig.score}/${sig.max})</span></div>
+              <div style="color:var(--text-muted); font-size:11px;">${escapeHtml(sig.text)}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const trend = r.readiness_trend || { direction: 'flat', label: '→ Flat', points: [] };
+      const trendColor = trend.direction === 'up' ? '#00FFA3' : (trend.direction === 'down' ? '#f87171' : '#38bdf8');
+      const checklist = r.unlock_checklist || [];
+
+      return `
+        <div class="readiness-card" id="launchReadinessCard">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">
+            <div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <h3 style="margin:0; font-size:16px; font-weight:800; color:var(--text);">🛡️ Is It Safe Now?</h3>
+                <span class="readiness-verdict-badge ${vClass}">${vEmoji} ${escapeHtml(r.verdict_label)}</span>
+              </div>
+              <div style="font-size:11px; color:var(--text-muted); margin-top:4px;">Last checked: ${escapeHtml(updatedTimeStr)}</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <button class="analytics-pill-btn ${launchAlertsConfig.score65 ? 'active' : ''}" onclick="toggleLaunchAlert('score65')" title="Notify when Safety Score >= 65">
+                🔔 ${launchAlertsConfig.score65 ? 'Alert ≥65 ON' : 'Alert ≥65'}
+              </button>
+              <button class="analytics-refresh-btn" onclick="fetchLaunchReadiness(true)" title="Re-evaluate live launch safety">↻ Check Now</button>
+            </div>
+          </div>
+
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+            <div style="display:flex; align-items:center; gap:12px;">
+              <div class="readiness-score-ring" style="color:${ringColor};">
+                <span style="font-size:20px; line-height:1;">${r.score}</span>
+                <span style="font-size:9.5px; opacity:0.8;">/100</span>
+              </div>
+              <div style="font-size:12px; color:var(--text); line-height:1.4;">
+                ${escapeHtml(r.takeaway)}
+              </div>
+            </div>
+            <div style="display:flex; flex-direction:column; align-items:flex-end; gap:2px; flex-shrink:0;" title="8-hour Safety Score trend">
+              ${renderReadinessSparklineSvg(trend)}
+              <span style="font-size:10.5px; font-weight:700; color:${trendColor}; white-space:nowrap;">${escapeHtml(trend.label)}</span>
+            </div>
+          </div>
+
+          <div class="readiness-signals-list">
+            ${signalsHtml}
+          </div>
+
+          ${checklist.length > 0 ? `
+            <div style="background:rgba(245,158,11,0.07); border:1px solid rgba(245,158,11,0.22); border-radius:8px; padding:8px 10px; font-size:11px; line-height:1.4;">
+              <div style="font-weight:700; color:#fbbf24; margin-bottom:2px;">🔓 What Needs to Flip:</div>
+              ${checklist.map(item => `<div style="color:var(--text-muted);">&bull; ${escapeHtml(item)}</div>`).join('')}
+            </div>
+          ` : ''}
+
+          ${(nw || r.best_window_today) ? (() => {
+            const bw = r.best_window_today || nw;
+            const nwMins = nw ? nw.minutes_until : 999;
+            const isPreLaunch = nw && (nwMins < 60 || new Date().getUTCHours() === nw.hour_utc);
+            const gradSocialPct = lastAnalyticsData?.winner_dna?.graduated_socials?.any_social_pct ?? 72.4;
+            const mom = r.momentum_30m;
+            return `
+              <div class="dual-window-grid" style="margin-top:auto;">
+                ${nw ? `
+                  <button type="button" class="dual-window-pill" onclick="selectMatrixHour(${nw.hour_utc})" title="Click to focus ${formatTimelineHourLabel(nw.hour_utc, 'local')} on Hero Chart & Heatmap">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
+                      <span style="font-size:10px; font-weight:700; color:#38bdf8;">⏱ NEXT WINDOW SOON</span>
+                      <span class="analytics-grade-pill grade-${nw.grade.toLowerCase().replace('+', '-plus')}" style="padding:1px 5px; font-size:9.5px;">${nw.grade} ${nw.score}</span>
+                    </div>
+                    <div style="font-size:13.5px; font-weight:800; color:var(--text); margin-top:3px;">${formatTimelineHourLabel(nw.hour_utc, 'local')} <span style="font-size:11px; color:#00FFA3;">${formatMinutesCountdown(nw.minutes_until)}</span></div>
+                    <div style="font-size:10.5px; color:var(--text-muted); margin-top:2px;">Grad ${nw.migration_rate}% &bull; Breakout ${nw.breakout_rate}%</div>
+                  </button>
+                ` : ''}
+                ${bw ? `
+                  <button type="button" class="dual-window-pill golden" onclick="selectMatrixHour(${bw.hour_utc})" title="Click to focus Peak Golden Window on Hero Chart & Heatmap">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
+                      <span style="font-size:10px; font-weight:700; color:#00FFA3;">🏆 PEAK GOLDEN TODAY</span>
+                      <span class="analytics-grade-pill grade-${bw.grade.toLowerCase().replace('+', '-plus')}" style="padding:1px 5px; font-size:9.5px;">${bw.grade} ${bw.score}</span>
+                    </div>
+                    <div style="font-size:13.5px; font-weight:800; color:var(--text); margin-top:3px;">${formatTimelineHourLabel(bw.hour_utc, 'local')} <span style="font-size:11px; color:#38bdf8;">${formatMinutesCountdown(bw.minutes_until)}</span></div>
+                    <div style="font-size:10.5px; color:var(--text-muted); margin-top:2px;">Grad ${bw.migration_rate}% &bull; Breakout ${bw.breakout_rate}%</div>
+                  </button>
+                ` : ''}
+              </div>
+
+              ${isPreLaunch ? `
+                <div class="prelaunch-box" id="preLaunchCountdownBox">
+                  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span style="font-size:11px; font-weight:800; color:#00FFA3;">🚀 PRE-LAUNCH COUNTDOWN MODE</span>
+                    <span id="preLaunchLiveTimer" style="font-size:11.5px; font-weight:800; color:var(--text); font-variant-numeric:tabular-nums;">Opens in ${nwMins}m</span>
+                  </div>
+                  <div class="prelaunch-progress-track"><div id="preLaunchProgressFill" class="prelaunch-progress-fill" style="width:${Math.max(8, Math.min(100, Math.round(((60 - nwMins) / 60) * 100)))}%;"></div></div>
+                  ${mom ? `<div style="font-size:11px; color:var(--text-muted);">30m Lead-In: <strong style="color:${mom.vol_delta_pct >= 0 ? '#00FFA3' : '#fbbf24'};">${escapeHtml(mom.label)}</strong> (${mom.launches_last_30m} vs ${mom.launches_prior_30m} launches)</div>` : ''}
+                  <div class="prelaunch-checklist">
+                    <label class="prelaunch-check-item"><input type="checkbox" ${preLaunchChecklistState.hook ? 'checked' : ''} onchange="togglePreLaunchCheck('hook')"> Hook &amp; title ready</label>
+                    <label class="prelaunch-check-item"><input type="checkbox" ${preLaunchChecklistState.socials ? 'checked' : ''} onchange="togglePreLaunchCheck('socials')"> Socials (${gradSocialPct}% grads)</label>
+                    <label class="prelaunch-check-item"><input type="checkbox" ${preLaunchChecklistState.demo ? 'checked' : ''} onchange="togglePreLaunchCheck('demo')"> First-5m demo queued</label>
+                    <label class="prelaunch-check-item"><input type="checkbox" ${preLaunchChecklistState.budget ? 'checked' : ''} onchange="togglePreLaunchCheck('budget')"> Budget &amp; dev alloc set</label>
+                  </div>
+                </div>
+              ` : ''}
+
+              <div style="display:flex; justify-content:flex-end;">
+                <button class="analytics-pill-btn ${launchAlertsConfig.window15m ? 'active' : ''}" onclick="toggleLaunchAlert('window15m')" style="font-size:10.5px; padding:3px 9px;">
+                  🔔 ${launchAlertsConfig.window15m ? '15m Window Alert ON' : 'Notify 15m before window'}
+                </button>
+              </div>
+            `;
+          })() : ''}
+        </div>
+      `;
+    }
+
+    function renderPulseCardHtml(r) {
+      const slice = getActivePulseSlice(r);
+      const items = slice.items || [];
+      const f4Total = r?.fresh_4h_total ?? (r?.fresh_launches || []).length;
+      const f4Pass = r?.fresh_4h_passed ?? (r?.fresh_launches || []).filter(x => x.survived).length;
+      const p12Total = r?.pulse_12h_total ?? (r?.pulse_12h || []).length;
+      const p12Pass = r?.pulse_12h_passed ?? (r?.pulse_12h || []).filter(x => x.survived).length;
+
+      return `
+        <div class="pulse-card" id="liveLaunchesPulseCard">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">
+            <div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <h3 style="margin:0; font-size:15px; font-weight:800; color:var(--text);">📡 Live Launches Pulse</h3>
+                <span style="font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:9999px; background:rgba(56,189,248,0.12); color:#38bdf8; border:1px solid rgba(56,189,248,0.25);">
+                  4H: ${f4Pass}/${f4Total} passed &bull; 12H: ${p12Pass}/${p12Total} passed
+                </span>
+              </div>
+              <div style="font-size:11px; color:var(--text-muted); margin-top:3px;">
+                ${escapeHtml(slice.note)} &bull; <span style="color:#00FFA3;">■ &gt;$5K &amp; $500+ vol</span> &bull; <span style="color:#ef4444;">■ Stalled</span>
+              </div>
+            </div>
+            <div class="analytics-btn-pill-group">
+              <button class="analytics-pill-btn ${slice.effectiveMode === '4h' ? 'active' : ''}" onclick="setPulseRange('4h')">Last 4H</button>
+              <button class="analytics-pill-btn ${slice.effectiveMode === '12h' ? 'active' : ''}" onclick="setPulseRange('12h')">Last 12H</button>
+              <button class="analytics-pill-btn ${slice.effectiveMode === 'last10' ? 'active' : ''}" onclick="setPulseRange('last10')">Last 10</button>
+            </div>
+          </div>
+          ${items.length > 0 ? `
+            <div style="position:relative; flex:1; min-height:220px; width:100%;">
+              <canvas id="chartReadinessLaunches"></canvas>
+            </div>
+            <div id="readinessLaunchHoverInfo" style="font-size:11.5px; color:var(--text-muted); background:rgba(255,255,255,0.025); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:7px 10px; min-height:20px;">
+              Click or hover any bar to inspect age, MCAP, ATH, 1H/24H volume, viewers &amp; socials
+            </div>
+          ` : `
+            <div style="flex:1; min-height:180px; display:flex; align-items:center; justify-content:center; font-size:12px; color:var(--text-muted);">
+              No tracked launches available yet.
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function renderReadinessLaunchesChart(r) {
+      const canvas = document.getElementById('chartReadinessLaunches');
+      const slice = getActivePulseSlice(r);
+      const items = slice.items || [];
+      if (!canvas || typeof Chart === 'undefined' || items.length === 0) return;
+      if (analyticsActiveCharts.readinessLaunches) {
+        analyticsActiveCharts.readinessLaunches.destroy();
+      }
+      const isLight = document.body.classList.contains('light-theme');
+      const textColor = isLight ? '#475569' : '#94a3b8';
+      const gridColor = isLight ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.06)';
+      const maxVal = Math.max(6500, ...items.map(i => i.peak_mcap_usd || 0));
+
+      // Find 4H cutoff index when viewing 12H (ascending) or Last 10 (newest-first)
+      let cutoffIdx = -1;
+      if (slice.effectiveMode === '12h') {
+        cutoffIdx = items.findIndex(i => i.age_min <= 240);
+      } else if (slice.effectiveMode === 'last10') {
+        const last4hIdx = items.reduce((acc, it, idx) => it.age_min <= 240 ? idx : acc, -1);
+        if (last4hIdx >= 0 && last4hIdx < items.length - 1) cutoffIdx = last4hIdx + 0.5;
+      }
+
+      const thresholdLinePlugin = {
+        id: 'survivalThresholdLine',
+        afterDatasetsDraw(chart) {
+          const { ctx, chartArea, scales } = chart;
+          const meta = chart.getDatasetMeta(0);
+          ctx.save();
+
+          // 1. $5K dashed survival threshold
+          if (scales.y) {
+            const yPos = scales.y.getPixelForValue(5000);
+            if (yPos >= chartArea.top && yPos <= chartArea.bottom) {
+              ctx.setLineDash([4, 4]);
+              ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
+              ctx.lineWidth = 1.2;
+              ctx.beginPath();
+              ctx.moveTo(chartArea.left, yPos);
+              ctx.lineTo(chartArea.right, yPos);
+              ctx.stroke();
+              ctx.setLineDash([]);
+              ctx.fillStyle = '#fbbf24';
+              ctx.font = '700 9.5px ui-sans-serif, system-ui, sans-serif';
+              ctx.textAlign = 'right';
+              ctx.fillText('$5K threshold', chartArea.right - 2, yPos - 4);
+            }
+          }
+
+          // 2. Vertical 4H cutoff marker when viewing 12H / Last 10
+          if (cutoffIdx >= 0 && scales.x && slice.effectiveMode !== '4h') {
+            const xCut = scales.x.getPixelForValue(cutoffIdx);
+            if (xCut >= chartArea.left && xCut <= chartArea.right) {
+              ctx.setLineDash([3, 3]);
+              ctx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
+              ctx.lineWidth = 1.2;
+              ctx.beginPath();
+              ctx.moveTo(xCut, chartArea.top);
+              ctx.lineTo(xCut, chartArea.bottom);
+              ctx.stroke();
+              ctx.setLineDash([]);
+              ctx.fillStyle = '#38bdf8';
+              ctx.font = '700 9px ui-sans-serif, system-ui, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText('4H cutoff', xCut, chartArea.top + 10);
+            }
+          }
+
+          // 3. Always label green breakout bars once with $MCAP above the top of the stacked bar
+          const metaTop = chart.getDatasetMeta(1);
+          if (metaTop && metaTop.data) {
+            ctx.font = '700 9.5px ui-sans-serif, system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            ctx.fillStyle = '#00FFA3';
+            metaTop.data.forEach((bar, idx) => {
+              const item = items[idx];
+              if (item && item.survived) {
+                ctx.fillText(formatUsd(item.peak_mcap_usd), bar.x, Math.max(chartArea.top + 12, bar.y - 3));
+              }
+            });
+          }
+
+          ctx.restore();
+        }
+      };
+
+      const currentMcaps = items.map(i => Number(i.mcap_usd || 0));
+      const athUpsides = items.map(i => Math.max(0, Number(i.peak_mcap_usd || 0) - Number(i.mcap_usd || 0)));
+
+      analyticsActiveCharts.readinessLaunches = new Chart(canvas, {
+        type: 'bar',
+        data: {
+          labels: items.map(i => formatTicker(i.symbol, i.name, i.mint)),
+          datasets: [
+            {
+              label: 'Current MCAP',
+              data: currentMcaps,
+              backgroundColor: items.map(i => i.survived ? 'rgba(0, 255, 163, 0.82)' : 'rgba(239, 68, 68, 0.78)'),
+              borderColor: items.map(i => i.survived ? '#00FFA3' : '#ef4444'),
+              borderWidth: 1,
+              borderRadius: 2
+            },
+            {
+              label: 'ATH Upside',
+              data: athUpsides,
+              backgroundColor: items.map(i => i.survived ? 'rgba(0, 255, 163, 0.28)' : 'rgba(239, 68, 68, 0.25)'),
+              borderColor: items.map(i => i.survived ? 'rgba(0, 255, 163, 0.65)' : 'rgba(239, 68, 68, 0.5)'),
+              borderWidth: 1,
+              borderRadius: { topLeft: 4, topRight: 4, bottomLeft: 0, bottomRight: 0 }
+            }
+          ]
+        },
+        plugins: [thresholdLinePlugin],
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { top: 16 } },
+          onClick: (_evt, elements) => {
+            if (elements && elements.length > 0) {
+              const item = items[elements[0].index];
+              if (item) openTokenIntelDrawer(item.mint);
+            }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: isLight ? '#ffffff' : '#0f172a',
+              titleColor: isLight ? '#0f172a' : '#ffffff',
+              bodyColor: isLight ? '#0f172a' : '#ffffff',
+              borderColor: isLight ? '#cbd5e1' : '#334155',
+              borderWidth: 1,
+              callbacks: {
+                title: (ctx) => {
+                  const item = items[ctx[0].dataIndex];
+                  return `$${item.symbol} (${item.age_min}m ago)`;
+                },
+                label: (ctx) => {
+                  const item = items[ctx.dataIndex];
+                  return [
+                    ` MCAP: ${formatUsd(item.mcap_usd)} (ATH ${formatUsd(item.ath_mcap_usd)})`,
+                    ` 1H / 24H Vol: ${formatUsd(item.vol_1h_usd || 0)} / ${formatUsd(item.vol_usd)}`,
+                    ` Status: ${item.survived ? 'Survived (>$5K & $500+ vol)' : 'Stalled'}`
+                  ];
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              stacked: true,
+              grid: { display: false },
+              ticks: {
+                color: (ctx) => (items[ctx.index]?.survived ? '#00FFA3' : textColor),
+                font: (ctx) => ({ size: 9.5, weight: items[ctx.index]?.survived ? '700' : '500' }),
+                autoSkip: false,
+                maxRotation: 45,
+                minRotation: 0,
+                callback: (_val, idx) => {
+                  const item = items[idx];
+                  if (!item) return '';
+                  if (item.survived || items.length <= 10 || idx % 2 === 0) return formatTicker(item.symbol, item.name, item.mint);
+                  return '';
+                }
+              }
+            },
+            y: {
+              stacked: true,
+              beginAtZero: true,
+              suggestedMax: maxVal,
+              grid: { color: gridColor },
+              ticks: {
+                color: textColor,
+                font: { size: 9.5 },
+                maxTicksLimit: 5,
+                callback: (v) => formatUsd(v)
+              }
+            }
+          }
+        }
+      });
+    }
+
+    let heatmapViewMode = 'today'; // 'today' | 'week'
+    function setHeatmapViewMode(mode) {
+      heatmapViewMode = mode;
+      document.querySelectorAll('[data-hm-mode]').forEach(b => b.classList.toggle('active', b.dataset.hmMode === mode));
+      updateLaunchCalcUI();
+    }
+
+    function computeGoalAdjustedScore(m, strategy, budget, goal) {
+      let s = Number(m.score || 0);
+      if (m.launches === 0) return 0;
+      if (goal === 'stealth' || strategy === 'low_competition' || budget === 'micro') {
+        const dilutionBonus = m.launches <= 15 ? 12 : (m.launches <= 25 ? 5 : -8);
+        const vpcBonus = Math.min(18, Math.round(Math.log1p(m.trimmed_avg_vol || m.vol_per_coin || 0) * 1.6));
+        s = Math.round(s * 0.65 + dilutionBonus + vpcBonus);
+      } else if (goal === 'long_stream') {
+        const longBonus = Math.min(24, Math.round((m.long_stream_rate || 0) * 0.6));
+        s = Math.round(s * 0.72 + longBonus);
+      } else if (goal === 'bonding') {
+        const brBonus = Math.min(22, Math.round((m.breakout_rate || 0) * 0.55));
+        s = Math.round(s * 0.75 + brBonus);
+      } else if (goal === 'migration' || strategy === 'graduation') {
+        const gradBonus = Math.min(20, Math.round((m.migration_rate || 0) * 1.1));
+        s = Math.round(s * 0.78 + gradBonus);
+      }
+      if (strategy === 'volume') {
+        s = Math.round(s * 0.7 + Math.min(28, Math.round(Math.log1p(m.median_vol || 0) * 3.5)));
+      }
+      return Math.max(0, Math.min(100, s));
+    }
 
     function calculateOptimalLaunch(data, strategy, budget, goal) {
       if (!data || !data.launch_calculator) return null;
       const calc = data.launch_calculator;
-      const matrix = calc.hourly_matrix || [];
+      const matrix = (calc.hourly_matrix || []).map(m => {
+        const adjScore = computeGoalAdjustedScore(m, strategy, budget, goal);
+        const adjGrade = adjScore >= 80 ? 'A+' : (adjScore >= 65 ? 'A' : (adjScore >= 50 ? 'B' : (adjScore >= 35 ? 'C' : 'D')));
+        return { ...m, adjScore, adjGrade };
+      });
+      const ranked = [...matrix].sort((a, b) => b.adjScore - a.adjScore || b.median_vol - a.median_vol);
+      const best = ranked[0] || calc.best_overall;
+      const recommendedHour = best.hour;
 
-      let recommendedHour = calc.best_overall.hour;
       let strategyName = 'Balanced Golden Window';
-      let reasoning = 'Optimal convergence of deep buyer liquidity, low front-page dilution, and solid Raydium graduation probability.';
-
-      if (strategy === 'volume' || (budget === 'whale' && goal === 'moonshot')) {
-        recommendedHour = calc.best_volume.hour;
-        strategyName = 'Maximum Whale Volume';
-        reasoning = 'Highest aggregated 24H volume window. Prime period for large capital inflows, buy bot pressure, and high-volume trading.';
-      } else if (strategy === 'graduation' || goal === 'migration') {
-        recommendedHour = calc.best_graduation.hour;
-        strategyName = 'Highest Raydium Graduation Rate';
-        reasoning = 'Historically yields the highest percentage of coins bonding and graduating directly to Raydium DEX liquidity pools.';
-      } else if (strategy === 'low_competition' || budget === 'micro') {
-        recommendedHour = calc.best_low_competition.hour;
-        strategyName = 'Low Dilution / Front-Page Exposure';
-        reasoning = 'Highest volume per launched coin. Minimal competing tokens flood the feed, granting your stream maximum organic visibility.';
+      let reasoning = 'Optimal convergence of median buyer liquidity, low front-page dilution, breakout rate, and PumpSwap graduation probability.';
+      if (goal === 'stealth' || strategy === 'low_competition' || budget === 'micro') {
+        strategyName = 'Low-Competition Stealth';
+        reasoning = 'Re-ranked to favor fewer competing launches and higher trimmed-average volume per coin.';
+      } else if (goal === 'long_stream') {
+        strategyName = 'Long-Stream Fee Grind (2h+)';
+        reasoning = 'Re-ranked to favor hours where 2h+ streams sustain higher retention and recurring trading fees.';
+      } else if (goal === 'bonding') {
+        strategyName = 'Bonding Breakout ($15K+)';
+        reasoning = 'Re-ranked to favor hours with the highest >$10K–$15K ATH breakout velocity.';
+      } else if (strategy === 'volume' || (budget === 'whale' && goal === 'moonshot')) {
+        strategyName = 'Highest Median Volume';
+        reasoning = 'Re-ranked by log-scaled median volume (60% Last 7D + 40% All Time blend).';
+      } else if (strategy === 'graduation') {
+        strategyName = 'PumpSwap Graduation ($69K+)';
+        reasoning = 'Re-ranked by quality-weighted PumpSwap graduation probability.';
       }
 
-      const hourData = matrix.find(m => m.hour === recommendedHour) || calc.best_overall;
+      const hourData = matrix.find(m => m.hour === recommendedHour) || best;
 
       // Calculate countdown to next occurrence of recommendedHour
       const now = new Date();
@@ -7878,6 +9510,7 @@
         strategyName,
         reasoning,
         hourData,
+        rankedTop3: ranked.slice(0, 3),
         countdownStr,
         recommendedHour,
         tacticalTip
@@ -7945,24 +9578,32 @@
             <strong>${escapeHtml(res.strategyName)}:</strong> ${escapeHtml(res.reasoning)}
           </div>
 
-          <!-- 4 Stat Badges -->
+          <!-- 4 Stat Badges (Outlier-Resistant) -->
           <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:8px; margin-top:4px;">
             <div style="background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); border-radius:6px; padding:6px 8px; text-align:center;">
-              <div style="font-size:10px; color:var(--text-muted);">Exp. Volume</div>
-              <div style="font-size:12.5px; font-weight:800; color:#00ffa3; font-family:ui-monospace, monospace;">${formatUsd(res.hourData.volume)}</div>
+              <div style="font-size:10px; color:var(--text-muted);">Median Vol/Coin</div>
+              <div style="font-size:12.5px; font-weight:800; color:#00ffa3; font-family:ui-monospace, monospace;">${formatUsd(res.hourData.median_vol ?? res.hourData.vol_per_coin)}</div>
             </div>
             <div style="background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); border-radius:6px; padding:6px 8px; text-align:center;">
-              <div style="font-size:10px; color:var(--text-muted);">Competing Coins</div>
-              <div style="font-size:12.5px; font-weight:800; color:#38bdf8; font-family:ui-monospace, monospace;">${res.hourData.launches} launches</div>
+              <div style="font-size:10px; color:var(--text-muted);">Breakout (&gt;$10K)</div>
+              <div style="font-size:12.5px; font-weight:800; color:#38bdf8; font-family:ui-monospace, monospace;">${res.hourData.breakout_rate ?? 0}%</div>
             </div>
             <div style="background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); border-radius:6px; padding:6px 8px; text-align:center;">
-              <div style="font-size:10px; color:var(--text-muted);">Vol / Token</div>
-              <div style="font-size:12.5px; font-weight:800; color:#f59e0b; font-family:ui-monospace, monospace;">${formatUsd(res.hourData.vol_per_coin)}</div>
-            </div>
-            <div style="background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); border-radius:6px; padding:6px 8px; text-align:center;">
-              <div style="font-size:10px; color:var(--text-muted);">Graduation %</div>
+              <div style="font-size:10px; color:var(--text-muted);">PumpSwap Grad</div>
               <div style="font-size:12.5px; font-weight:800; color:#a855f7; font-family:ui-monospace, monospace;">${res.hourData.migration_rate}%</div>
             </div>
+            <div style="background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); border-radius:6px; padding:6px 8px; text-align:center;">
+              <div style="font-size:10px; color:var(--text-muted);">Sample / Comp</div>
+              <div style="font-size:12.5px; font-weight:800; color:#f59e0b; font-family:ui-monospace, monospace;">n=${res.hourData.sample_size ?? res.hourData.launches}</div>
+            </div>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; background:rgba(168,85,247,0.08); border:1px solid rgba(168,85,247,0.22); border-radius:6px; padding:7px 10px; font-size:11.5px;">
+            <div>
+              <strong style="color:#c084fc;">Est. Creator Fee Earnings:</strong>
+              <span style="color:var(--text-muted);">0.30% bonding (${formatUsd(res.hourData.est_creator_fee_bonding ?? 0)}) &bull; 0.95% PumpSwap (${formatUsd(res.hourData.est_creator_fee_graduated ?? 0)}, ${res.hourData.graduated_sample_is_global ? `all-hours grad median, n=${res.hourData.graduated_sample_size ?? 0}` : `n=${res.hourData.graduated_sample_size ?? 0}`})</span>
+            </div>
+            <span style="font-size:10px; color:var(--text-muted);">Cohort median estimate</span>
           </div>
 
           <div style="font-size:11.5px; color:#00ffa3; background:rgba(0,255,163,0.08); border:1px solid rgba(0,255,163,0.2); border-radius:6px; padding:8px 10px; line-height:1.4;">
@@ -7971,9 +9612,72 @@
         `;
       }
 
+      const top3El = document.getElementById('top3WindowsRow');
+      const top3List = res.rankedTop3 || lastAnalyticsData.launch_calculator.top_3_windows;
+      if (top3El && top3List) {
+        const labels = ['#1 Golden Window', '#2 Runner-Up', '#3 Alt Wave'];
+        const now = new Date();
+        const curH = now.getUTCHours();
+        const curM = now.getUTCMinutes();
+        top3El.innerHTML = top3List.map((w, idx) => {
+          const sc = w.adjScore ?? w.score;
+          const gr = w.adjGrade ?? w.grade;
+          let dH = w.hour - curH;
+          let dM = -curM;
+          if (dM < 0) { dM += 60; dH -= 1; }
+          if (dH < 0) dH += 24;
+          const cd = (dH === 0 && dM <= 5) ? 'NOW' : `in ${dH}h ${dM}m`;
+          const gCls = `grade-${gr.toLowerCase().replace('+', '-plus')}`;
+          return `
+            <button type="button" class="top3-window-pill" onclick="selectMatrixHour(${w.hour})" title="Click to inspect ${formatTimelineHourLabel(w.hour, 'local')} on Hero Chart & Heatmap">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
+                <span style="font-size:10px; font-weight:700; color:#38bdf8;">${labels[idx] || `#${idx + 1}`}</span>
+                <span class="analytics-grade-pill ${gCls}" style="padding:1px 5px; font-size:9.5px;">${gr} ${sc}</span>
+              </div>
+              <div style="font-size:13px; font-weight:800; color:var(--text); margin-top:3px;">${formatTimelineHourLabel(w.hour, 'local')} <span style="font-size:10.5px; color:#00FFA3; font-weight:700;">${cd}</span></div>
+              <div style="font-size:10px; color:var(--text-muted); margin-top:2px;">Breakout ${w.breakout_rate}% &bull; Grad ${w.migration_rate}%</div>
+            </button>
+          `;
+        }).join('');
+      }
+
       const matrixContainer = document.getElementById('launchHeatmapMatrix');
       if (matrixContainer) {
-        matrixContainer.innerHTML = renderHeatmapMatrixHtml(lastAnalyticsData.launch_calculator.hourly_matrix, res.recommendedHour, launchCalcSelectedHour, analyticsTimelineTz);
+        if (heatmapViewMode === 'week' && lastAnalyticsData.day_hour_matrix) {
+          matrixContainer.className = '';
+          const todayDow = new Date().getUTCDay();
+          const todayRow = lastAnalyticsData.day_hour_matrix.find(d => d.dow === todayDow) || lastAnalyticsData.day_hour_matrix[0];
+          const bestTodaySlot = [...(todayRow?.hours || [])].sort((a, b) => b.score - a.score)[0];
+          matrixContainer.innerHTML = `
+            <div style="font-size:11px; color:#00FFA3; font-weight:700; margin-bottom:6px;">
+              Best Slot on ${todayRow?.day || 'Today'}: ${bestTodaySlot ? `${formatTimelineHourLabel(bestTodaySlot.hour, 'local')} (${bestTodaySlot.grade} ${bestTodaySlot.score}/100)` : '--'}
+            </div>
+            <div class="week-matrix-wrap">
+              <table class="week-matrix-table">
+                <thead>
+                  <tr>
+                    <th style="text-align:left; padding:3px 5px;">Day</th>
+                    ${Array.from({ length: 24 }, (_, h) => `<th>${String(h).padStart(2, '0')}</th>`).join('')}
+                  </tr>
+                </thead>
+                <tbody>
+                  ${lastAnalyticsData.day_hour_matrix.map(row => `
+                    <tr>
+                      <td style="text-align:left; font-weight:700; padding:3px 5px; color:${row.dow === todayDow ? '#00FFA3' : 'var(--text-muted)'};">${row.day}</td>
+                      ${row.hours.map(c => {
+                        const bg = c.score >= 80 ? 'rgba(0,255,163,0.45)' : (c.score >= 65 ? 'rgba(56,189,248,0.35)' : (c.score >= 50 ? 'rgba(245,158,11,0.28)' : 'rgba(255,255,255,0.04)'));
+                        return `<td class="week-matrix-cell" style="background:${bg};" onclick="selectMatrixHour(${c.hour})" title="${row.day} ${formatTimelineHourLabel(c.hour, 'local')}: ${c.grade} (${c.score}/100) • ${c.launches} launches">${c.score || '-'}</td>`;
+                      }).join('')}
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `;
+        } else {
+          matrixContainer.className = 'analytics-heatmap-matrix';
+          matrixContainer.innerHTML = renderHeatmapMatrixHtml(lastAnalyticsData.launch_calculator.hourly_matrix, res.recommendedHour, launchCalcSelectedHour, analyticsTimelineTz);
+        }
       }
 
       updateMatrixInspectorUI(res.recommendedHour);
@@ -8021,14 +9725,14 @@
           </div>
 
           <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:8px; font-size:11.5px;">
-            <div><span style="color:var(--text-muted);">Launches:</span> <strong>${hourData.launches}</strong></div>
-            <div><span style="color:var(--text-muted);">Volume:</span> <strong style="color:#00ffa3;">${formatUsd(hourData.volume)}</strong></div>
-            <div><span style="color:var(--text-muted);">Vol/Coin:</span> <strong style="color:#f59e0b;">${formatUsd(hourData.vol_per_coin)}</strong></div>
-            <div><span style="color:var(--text-muted);">Graduation:</span> <strong style="color:#38bdf8;">${hourData.migration_rate}% (${hourData.migrated})</strong></div>
+            <div><span style="color:var(--text-muted);">Median Vol:</span> <strong style="color:#00ffa3;">${formatUsd(hourData.median_vol ?? hourData.vol_per_coin)}</strong></div>
+            <div><span style="color:var(--text-muted);">Trimmed Avg:</span> <strong style="color:#f59e0b;">${formatUsd(hourData.trimmed_avg_vol ?? hourData.vol_per_coin)}</strong></div>
+            <div><span style="color:var(--text-muted);">Breakout:</span> <strong style="color:#38bdf8;">${hourData.breakout_rate ?? 0}%</strong></div>
+            <div><span style="color:var(--text-muted);">PumpSwap:</span> <strong style="color:#a855f7;">${hourData.migration_rate}% (${hourData.migrated})</strong></div>
           </div>
 
           <div style="font-size:11.5px; color:var(--text-muted);">
-            Avg MCAP: <strong>${formatUsd(hourData.avg_mcap)}</strong> &bull; Top Performer: ${topTokenHtml}
+            Sample: <strong>n=${hourData.sample_size ?? hourData.launches}</strong> (7D: ${hourData.sample_size_7d ?? 0}) &bull; Est. Creator Fee: <strong style="color:#c084fc;">0.30% ${formatUsd(hourData.est_creator_fee_bonding ?? 0)} / 0.95% ${formatUsd(hourData.est_creator_fee_graduated ?? 0)}</strong> (${hourData.graduated_sample_is_global ? `all-hours grad median, n=${hourData.graduated_sample_size ?? 0}` : `n=${hourData.graduated_sample_size ?? 0}`}) &bull; Top: ${topTokenHtml}
           </div>
         `;
       }
@@ -8080,8 +9784,8 @@
             <!-- Left Column: Parameters & Calculated Output -->
             <div style="display:flex; flex-direction:column; gap:12px;">
               <div class="analytics-calc-form-box">
-                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
-                  <div class="analytics-calc-control-group">
+                <div style="display:grid; grid-template-columns: minmax(145px, 0.85fr) minmax(215px, 1.25fr); gap:10px;">
+                  <div class="analytics-calc-control-group" style="min-width:0;">
                     <label class="analytics-calc-label">Dev Launch Budget</label>
                     <select id="launchCalcBudgetSelect" class="analytics-calc-select" onchange="setLaunchCalcBudget(this.value)">
                       <option value="micro" ${launchCalcBudget === 'micro' ? 'selected' : ''}>Micro / Stealth (&lt; 1 SOL)</option>
@@ -8089,19 +9793,20 @@
                       <option value="whale" ${launchCalcBudget === 'whale' ? 'selected' : ''}>Whale / Trench (&gt; 5 SOL)</option>
                     </select>
                   </div>
-                  <div class="analytics-calc-control-group">
+                  <div class="analytics-calc-control-group" style="min-width:0;">
                     <label class="analytics-calc-label">Target Launch Goal</label>
                     <select id="launchCalcGoalSelect" class="analytics-calc-select" onchange="setLaunchCalcGoal(this.value)">
-                      <option value="bonding" ${launchCalcGoal === 'bonding' ? 'selected' : ''}>Bonding Curve (&lt; $20K)</option>
-                      <option value="migration" ${launchCalcGoal === 'migration' ? 'selected' : ''}>Raydium Migration ($69K+)</option>
-                      <option value="moonshot" ${launchCalcGoal === 'moonshot' ? 'selected' : ''}>Moonshot ATH (&gt; $100K)</option>
+                      <option value="migration" ${launchCalcGoal === 'migration' ? 'selected' : ''}>PumpSwap Graduation ($69K+)</option>
+                      <option value="bonding" ${launchCalcGoal === 'bonding' ? 'selected' : ''}>Bonding Breakout ($15K+)</option>
+                      <option value="long_stream" ${launchCalcGoal === 'long_stream' ? 'selected' : ''}>Long-Stream Fee Grind (2h+)</option>
+                      <option value="stealth" ${launchCalcGoal === 'stealth' ? 'selected' : ''}>Low-Competition Stealth</option>
                     </select>
                   </div>
                 </div>
+              </div>
 
-                <button class="analytics-calc-submit-btn" onclick="runLaunchCalculator()">
-                  <span>⚡</span> Calculate Optimal Launch Window
-                </button>
+              <div id="top3WindowsRow" class="top3-windows-grid">
+                <!-- Populated by updateLaunchCalcUI() -->
               </div>
 
               <div id="launchCalcResultBox" class="analytics-calc-result-box">
@@ -8111,9 +9816,12 @@
 
             <!-- Right Column: 24-Hour Matrix & Inspector -->
             <div style="display:flex; flex-direction:column; gap:12px;">
-              <div style="display:flex; justify-content:space-between; align-items:center;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
                 <span style="font-size:12px; font-weight:700; color:var(--text);">24-Hour Launch Quality Heatmap (${getUserTimezoneLabel()} Time)</span>
-                <span style="font-size:11px; color:var(--text-muted);">Click any hour to inspect metrics</span>
+                <div class="analytics-btn-pill-group">
+                  <button class="analytics-pill-btn ${heatmapViewMode === 'today' ? 'active' : ''}" data-hm-mode="today" onclick="setHeatmapViewMode('today')">Today (24H)</button>
+                  <button class="analytics-pill-btn ${heatmapViewMode === 'week' ? 'active' : ''}" data-hm-mode="week" onclick="setHeatmapViewMode('week')">Week Matrix (7×24)</button>
+                </div>
               </div>
 
               <div class="analytics-heatmap-matrix" id="launchHeatmapMatrix">
@@ -8174,15 +9882,17 @@
         container.innerHTML = `
           <div style="text-align:center; padding: 60px 20px; color:var(--text-muted);">
             <div class="spinner" style="margin: 0 auto 16px;"></div>
-            <div style="font-size:15px; font-weight:600; color:var(--text);">Loading Launch & Volume Analytics Dashboard...</div>
-            <div style="font-size:12px; margin-top:4px;">Aggregating 24/7 coin launch distributions and liquidity metrics</div>
+            <div style="font-size:15px; font-weight:600; color:var(--text);">Loading Launch Decision &amp; Analytics Hub...</div>
+            <div style="font-size:12px; margin-top:4px;">Evaluating live launch readiness, 24/7 median timing windows, and liquidity metrics</div>
           </div>
         `;
-        const data = await loadAnalyticsData();
+        const [data] = await Promise.all([loadAnalyticsData(), fetchLaunchReadiness()]);
         if (!data) {
           container.innerHTML = `<div class="empty-state"><h3>Unable to load analytics</h3><p>Please refresh the page to retry.</p></div>`;
           return;
         }
+      } else if (!lastReadinessData) {
+        await fetchLaunchReadiness();
       }
       try {
         renderAnalyticsDashboardContent(lastAnalyticsData);
@@ -8190,6 +9900,89 @@
         console.error('Error rendering analytics dashboard:', err);
         container.innerHTML = `<div class="empty-state"><h3>Error displaying analytics</h3><p>${escapeHtml(err.message)}</p><button class="btn-refresh" onclick="refreshAnalyticsData()" style="margin-top:10px;">Retry</button></div>`;
       }
+    }
+
+    function toggleMcapScaleMode() {
+      mcapScaleMode = mcapScaleMode === 'logarithmic' ? 'linear' : 'logarithmic';
+      if (lastAnalyticsData && currentView === 'analytics') {
+        renderAnalyticsDashboardContent(lastAnalyticsData);
+      }
+    }
+
+    function renderWinnerDnaCardHtml(data) {
+      const dna = data?.winner_dna;
+      if (!dna) return '';
+      const fmtDur = (sec) => sec > 0 ? `${Math.round(sec / 60)}m` : '--';
+      return `
+        <div class="winner-dna-card" id="winnerDnaCard">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div>
+              <h3 style="margin:0; font-size:15px; font-weight:800; color:var(--text);">🧬 Winner DNA <span style="font-size:12px; font-weight:600; color:var(--text-muted);">(Graduated PumpSwap n=${dna.graduated_count} vs. Stalled &lt;$5K n=${dna.stalled_count})</span></h3>
+              <p style="margin:3px 0 0 0; font-size:11.5px; color:var(--text-muted);">Real benchmark comparison across tracked launches — zero simulated numbers</p>
+            </div>
+          </div>
+
+          <div class="winner-dna-grid">
+            <div class="winner-dna-box">
+              <div style="font-size:10.5px; font-weight:700; color:#38bdf8; text-transform:uppercase;">Median Stream Duration</div>
+              <div style="font-size:15px; font-weight:800; color:#00FFA3;">Graduated: ${fmtDur(dna.graduated_median_duration_sec)}</div>
+              <div style="font-size:11.5px; color:var(--text-muted);">Stalled (&lt;$5K): <strong>${fmtDur(dna.stalled_median_duration_sec)}</strong></div>
+            </div>
+
+            <div class="winner-dna-box">
+              <div style="font-size:10.5px; font-weight:700; color:#a855f7; text-transform:uppercase;">Social &amp; Trust Presence</div>
+              <div style="font-size:12px; color:var(--text);">Graduates w/ Any Social: <strong style="color:#00FFA3;">${dna.graduated_socials.any_social_pct}%</strong> <span style="color:var(--text-muted);">(vs ${dna.stalled_socials.any_social_pct}%)</span></div>
+              <div style="font-size:11px; color:var(--text-muted);">𝕏 ${dna.graduated_socials.twitter_pct}% &bull; Web ${dna.graduated_socials.website_pct}% &bull; TG ${dna.graduated_socials.telegram_pct}%</div>
+            </div>
+
+            <div class="winner-dna-box">
+              <div style="font-size:10.5px; font-weight:700; color:#f59e0b; text-transform:uppercase;">Breakout Benchmark</div>
+              <div style="font-size:12px; color:var(--text);">Graduated Median Vol: <strong style="color:#00FFA3;">${formatUsd(dna.graduated_median_vol)}</strong></div>
+              <div style="font-size:11px; color:var(--text-muted);">Grad Median ATH: <strong>${formatUsd(dna.graduated_median_ath)}</strong> &bull; Stalled Vol: <strong>${formatUsd(dna.stalled_median_vol)}</strong></div>
+            </div>
+
+            <div class="winner-dna-box">
+              <div style="font-size:10.5px; font-weight:700; color:#c084fc; text-transform:uppercase;">Creator Fee Earnings Ladder</div>
+              <div style="font-size:11.5px; color:var(--text);">Active Median (0.30%): <strong>${formatUsd(dna.fee_ladder.median_active_usd)}</strong></div>
+              <div style="font-size:11.5px; color:#38bdf8;">Top 25% Runner (0.30%): <strong>${formatUsd(dna.fee_ladder.top25_runner_usd)}</strong></div>
+              <div style="font-size:11.5px; color:#00FFA3;">Graduated PumpSwap (0.95%): <strong>${formatUsd(dna.fee_ladder.graduated_pumpswap_usd)}</strong></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderNarrativePulseCardHtml(data) {
+      const list = data?.narrative_pulse || [];
+      if (list.length === 0) return '';
+      return `
+        <div class="winner-dna-card" id="narrativePulseCard">
+          <div>
+            <h3 style="margin:0; font-size:15px; font-weight:800; color:var(--text);">🔥 Live Meta / Narrative Pulse <span style="font-size:12px; font-weight:600; color:var(--text-muted);">(Breakouts &gt;$10K)</span></h3>
+            <p style="margin:3px 0 0 0; font-size:11.5px; color:var(--text-muted);">Which stream categories are capturing buyer volume right now</p>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            ${list.map(cat => `
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; background:rgba(255,255,255,0.025); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:8px 10px;">
+                <div style="min-width:0; flex:1;">
+                  <div style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:700; color:var(--text);">
+                    <span>${cat.icon}</span>
+                    <span>${escapeHtml(cat.name)}</span>
+                    <span style="font-size:10.5px; color:var(--text-muted); font-weight:600;">(${cat.count} breakouts)</span>
+                  </div>
+                  <div class="prelaunch-progress-track" style="height:4px; margin-top:5px;">
+                    <div class="prelaunch-progress-fill" style="width:${Math.min(100, cat.volume_share_pct)}%;"></div>
+                  </div>
+                </div>
+                <div style="text-align:right; flex-shrink:0;">
+                  <div style="font-size:12px; font-weight:800; color:#00FFA3;">${cat.volume_share_pct}% vol</div>
+                  <div style="font-size:10.5px; color:#38bdf8;">Med ATH: ${formatUsd(cat.median_ath)}</div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
     }
 
     function renderAnalyticsDashboardContent(data) {
@@ -8249,124 +10042,109 @@
             </div>
           </div>
 
-          <!-- KPI Executive Overview -->
-          <div class="analytics-kpi-grid">
-            <div class="analytics-kpi-card">
-              <div class="analytics-kpi-header">
-                <span class="analytics-kpi-label">${tfLaunchesLabel}</span>
-                <span class="analytics-kpi-icon">🚀</span>
-              </div>
-              <div class="analytics-kpi-value">${sum.total_launches.toLocaleString()}</div>
-              <div class="analytics-kpi-sub">
-                <span style="color:#ef4444;">● ${sum.bonding_live_count} Live</span> &bull; 
-                <span style="color:#00ffa3;">⚡ ${sum.migrated_count} Migrated</span>
-              </div>
-            </div>
-
-            <div class="analytics-kpi-card">
-              <div class="analytics-kpi-header">
-                <span class="analytics-kpi-label">${tfVolumeLabel}</span>
-                <span class="analytics-kpi-icon">💰</span>
-              </div>
-              <div class="analytics-kpi-value" style="color:#00ffa3;">${formatUsd(displayedVol)}</div>
-              <div class="analytics-kpi-sub">
-                ${tfVolumeSub}
-              </div>
-            </div>
-
-            <div class="analytics-kpi-card">
-              <div class="analytics-kpi-header">
-                <span class="analytics-kpi-label">Peak Launch Window</span>
-                <span class="analytics-kpi-icon">⏰</span>
-              </div>
-              <div class="analytics-kpi-value" style="color:#38bdf8;">${peakHourFormatted} <span style="font-size:12px; font-weight:normal; color:var(--text-muted);">(${userTzName})</span></div>
-              <div class="analytics-kpi-sub">
-                <strong>${sum.peak_launch_count}</strong> coin launches (${sum.total_launches > 0 ? Math.round((sum.peak_launch_count / sum.total_launches) * 100) : 0}% of all launches) &bull; <span style="opacity:0.7;">${String(sum.peak_launch_hour).padStart(2,'0')}:00 UTC</span>
-              </div>
-            </div>
-
-            <div class="analytics-kpi-card">
-              <div class="analytics-kpi-header">
-                <span class="analytics-kpi-label">Raydium Migration Rate</span>
-                <span class="analytics-kpi-icon">⚡</span>
-              </div>
-              <div class="analytics-kpi-value" style="color:#f59e0b;">${sum.migration_rate_pct}%</div>
-              <div class="analytics-kpi-sub">
-                <strong>${sum.migrated_count}</strong> completed curves &bull; Avg stream: <strong>${avgDurationMins}</strong>
-              </div>
-            </div>
-          </div>
-
-          <!-- Interactive Time-Series Chart (CoinMarketCap / TradingView Style Hero) -->
-          <div class="analytics-interactive-card">
-            <div class="analytics-interactive-head">
+          <!-- Slim Single-Row Stat Strip -->
+          <div class="analytics-stat-strip">
+            <div class="analytics-stat-item">
               <div>
-                <div style="display:flex; align-items:center; gap:8px;">
-                  <span style="font-size:16px;">📈</span>
-                  <h3 style="font-size:16px; font-weight:800; color:var(--text); margin:0;">
-                    Interactive Liquidity & Volume Time-Series
-                  </h3>
-                  <span style="font-size:10.5px; font-weight:700; background:rgba(0,255,163,0.12); color:#00ffa3; border:1px solid rgba(0,255,163,0.3); padding:2px 7px; border-radius:9999px;">
-                    LIVE 24H CLOCK
-                  </span>
-                </div>
-                <p style="font-size:12px; color:var(--text-muted); margin:4px 0 0 0;">
-                  Hover across hours to inspect volume, launches, average market cap, and peak tokens in real-time
-                </p>
+                <div class="analytics-stat-lbl">${tfLaunchesLabel}</div>
+                <div class="analytics-stat-sub"><span id="analyticsStatLiveText"><span style="color:#ef4444;">● ${sum.live_count ?? sum.bonding_live_count} Live</span> (${sum.active_live_count ?? 0} Active)</span> &bull; <span style="color:#00ffa3;">${sum.migrated_count} PumpSwap</span></div>
               </div>
-
-              <!-- Interactive Controls Toolbar -->
-              <div class="analytics-interactive-toolbar">
-                <!-- Metric Selector Pills -->
-                <div class="analytics-btn-pill-group" title="Select data metric to plot">
-                  <button class="analytics-pill-btn ${analyticsTimelineMetric === 'volume' ? 'active' : ''}" data-timeline-metric="volume" onclick="setTimelineMetric('volume')">
-                    Volume ($)
-                  </button>
-                  <button class="analytics-pill-btn ${analyticsTimelineMetric === 'launches' ? 'active' : ''}" data-timeline-metric="launches" onclick="setTimelineMetric('launches')">
-                    Launches (#)
-                  </button>
-                  <button class="analytics-pill-btn ${analyticsTimelineMetric === 'avg_mcap' ? 'active' : ''}" data-timeline-metric="avg_mcap" onclick="setTimelineMetric('avg_mcap')">
-                    Avg MCAP ($)
-                  </button>
-                  <button class="analytics-pill-btn ${analyticsTimelineMetric === 'vol_per_coin' ? 'active' : ''}" data-timeline-metric="vol_per_coin" onclick="setTimelineMetric('vol_per_coin')">
-                    Vol / Token ($)
-                  </button>
-                </div>
-
-                <!-- Chart Type (Area Curve vs Bar Histogram) -->
-                <div class="analytics-btn-pill-group" title="Chart display style">
-                  <button class="analytics-pill-btn ${analyticsTimelineType === 'line' ? 'active' : ''}" data-timeline-type="line" onclick="setTimelineType('line')" title="Smooth Area Curve">
-                    📈 Area
-                  </button>
-                  <button class="analytics-pill-btn ${analyticsTimelineType === 'bar' ? 'active' : ''}" data-timeline-type="bar" onclick="setTimelineType('bar')" title="Bar Histogram">
-                    📊 Bar
-                  </button>
-                </div>
-
-                <!-- Timezone Selector (Your Settings Timezone vs UTC) -->
-                <div class="analytics-btn-pill-group" title="Switch between your selected settings timezone and UTC">
-                  <button class="analytics-pill-btn ${analyticsTimelineTz === 'local' ? 'active' : ''}" data-timeline-tz="local" onclick="setTimelineTz('local')">
-                    🕒 ${userTzName} Time
-                  </button>
-                  <button class="analytics-pill-btn ${analyticsTimelineTz === 'utc' ? 'active' : ''}" data-timeline-tz="utc" onclick="setTimelineTz('utc')">
-                    🌐 UTC
-                  </button>
-                </div>
-                <button class="analytics-pill-btn" onclick="openSettingsModal('datetime')" title="Select your timezone in Settings" style="border: 1px dashed var(--card-border);">
-                  ⚙️ Change Timezone
-                </button>
-
-                <!-- Floating Peak / Live Value Badge -->
-                <div id="interactiveValueBadge" class="analytics-metric-badge">
-                  Peak: ...
-                </div>
-              </div>
+              <div class="analytics-stat-val" id="analyticsStatTotalText">${sum.total_launches.toLocaleString()}</div>
             </div>
-
-            <div class="analytics-interactive-canvas-box">
-              <canvas id="chartTimelineInteractive"></canvas>
+            <div class="analytics-stat-item">
+              <div>
+                <div class="analytics-stat-lbl">${tfVolumeLabel}</div>
+                <div class="analytics-stat-sub">${tfVolumeSub}</div>
+              </div>
+              <div class="analytics-stat-val" style="color:#00ffa3;">${formatUsd(displayedVol)}</div>
+            </div>
+            <div class="analytics-stat-item">
+              <div>
+                <div class="analytics-stat-lbl">Peak Launch Hour</div>
+                <div class="analytics-stat-sub">${sum.peak_launch_count} launches (${sum.total_launches > 0 ? Math.round((sum.peak_launch_count / sum.total_launches) * 100) : 0}%)</div>
+              </div>
+              <div class="analytics-stat-val" style="color:#38bdf8;">${peakHourFormatted}</div>
+            </div>
+            <div class="analytics-stat-item">
+              <div>
+                <div class="analytics-stat-lbl">PumpSwap Graduation</div>
+                <div class="analytics-stat-sub">${sum.migrated_count} graduated &bull; Avg ${avgDurationMins}</div>
+              </div>
+              <div class="analytics-stat-val" style="color:#f59e0b;">${sum.migration_rate_pct}%</div>
             </div>
           </div>
+
+          <!-- Hero Row: 65% Interactive Liquidity & Launch Window Chart | 35% Is It Safe Now? -->
+          <div class="analytics-hero-grid">
+            <div class="analytics-interactive-card" style="display:flex; flex-direction:column;">
+              <div class="analytics-interactive-head">
+                <div>
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <span style="font-size:16px;">📈</span>
+                    <h3 style="font-size:16px; font-weight:800; color:var(--text); margin:0;">
+                      Interactive Liquidity &amp; Launch Window Chart
+                    </h3>
+                    <span style="font-size:10.5px; font-weight:700; background:rgba(0,255,163,0.12); color:#00ffa3; border:1px solid rgba(0,255,163,0.3); padding:2px 7px; border-radius:9999px;">
+                      LIVE 24H CLOCK
+                    </span>
+                  </div>
+                  <p style="font-size:12px; color:var(--text-muted); margin:4px 0 0 0;">
+                    Click any hour to inspect it below &bull; <span style="color:#fbbf24;">● NOW</span> &bull; <span style="color:#00FFA3;">■ Optimal Window</span>
+                  </p>
+                </div>
+
+                <!-- Interactive Controls Toolbar -->
+                <div class="analytics-interactive-toolbar">
+                  <div class="analytics-btn-pill-group" title="Select data metric to plot">
+                    <button class="analytics-pill-btn ${analyticsTimelineMetric === 'volume' ? 'active' : ''}" data-timeline-metric="volume" onclick="setTimelineMetric('volume')">Volume ($)</button>
+                    <button class="analytics-pill-btn ${analyticsTimelineMetric === 'score' ? 'active' : ''}" data-timeline-metric="score" onclick="setTimelineMetric('score')">Launch Score</button>
+                    <button class="analytics-pill-btn ${analyticsTimelineMetric === 'median_vol' ? 'active' : ''}" data-timeline-metric="median_vol" onclick="setTimelineMetric('median_vol')">Median Vol ($)</button>
+                    <button class="analytics-pill-btn ${analyticsTimelineMetric === 'launches' ? 'active' : ''}" data-timeline-metric="launches" onclick="setTimelineMetric('launches')">Launches (#)</button>
+                    <button class="analytics-pill-btn ${analyticsTimelineMetric === 'avg_mcap' ? 'active' : ''}" data-timeline-metric="avg_mcap" onclick="setTimelineMetric('avg_mcap')">Avg MCAP ($)</button>
+                    <button class="analytics-pill-btn ${analyticsTimelineMetric === 'vol_per_coin' ? 'active' : ''}" data-timeline-metric="vol_per_coin" onclick="setTimelineMetric('vol_per_coin')">Vol / Token ($)</button>
+                  </div>
+
+                  <div class="analytics-btn-pill-group" title="Chart display style">
+                    <button class="analytics-pill-btn ${analyticsTimelineType === 'line' ? 'active' : ''}" data-timeline-type="line" onclick="setTimelineType('line')">📈 Area</button>
+                    <button class="analytics-pill-btn ${analyticsTimelineType === 'bar' ? 'active' : ''}" data-timeline-type="bar" onclick="setTimelineType('bar')">📊 Bar</button>
+                  </div>
+
+                  <div class="analytics-btn-pill-group" title="Switch between your selected settings timezone and UTC">
+                    <button class="analytics-pill-btn ${analyticsTimelineTz === 'local' ? 'active' : ''}" data-timeline-tz="local" onclick="setTimelineTz('local')">🕒 ${userTzName}</button>
+                    <button class="analytics-pill-btn ${analyticsTimelineTz === 'utc' ? 'active' : ''}" data-timeline-tz="utc" onclick="setTimelineTz('utc')">🌐 UTC</button>
+                  </div>
+
+                  <div id="interactiveValueBadge" class="analytics-metric-badge">Peak: ...</div>
+                </div>
+              </div>
+
+              <div class="analytics-interactive-canvas-box" style="flex:1; min-height:260px;">
+                <canvas id="chartTimelineInteractive"></canvas>
+              </div>
+            </div>
+
+            ${renderReadinessCardHtml(lastReadinessData)}
+          </div>
+
+          <!-- Second Row: 40% Live Launches Pulse | 60% Launch Timing Strategy Analyzer -->
+          <div class="analytics-second-row">
+            ${renderPulseCardHtml(lastReadinessData)}
+            ${renderLaunchCalculatorHtml(data)}
+          </div>
+
+          <!-- Winner DNA & Live Meta Narrative Pulse -->
+          <div class="dna-narrative-grid">
+            ${renderWinnerDnaCardHtml(data)}
+            ${renderNarrativePulseCardHtml(data)}
+          </div>
+
+          <!-- Collapsible Deep Dive Analytics -->
+          <details class="deep-dive-section">
+            <summary class="deep-dive-summary">
+              <span>📊 Deep Dive Analytics (Sessions, Tiers, Durations &amp; Leaderboards)</span>
+              <span style="font-size:11.5px; color:var(--text-muted); font-weight:600;">Click to expand / collapse ▾</span>
+            </summary>
+            <div class="deep-dive-body">
 
           <!-- Peak Volume & Timing Intelligence Cards (Direct Answer to When Coins Get Most Volume) -->
           <div class="analytics-timing-grid">
@@ -8406,9 +10184,6 @@
             </div>
           </div>
 
-          <!-- Launch Timing Strategy Analyzer & Calculator -->
-          ${renderLaunchCalculatorHtml(data)}
-
           <!-- Charts Row 1: Hourly Launches & Migration Status -->
           <div class="analytics-charts-grid">
             <div class="analytics-chart-card">
@@ -8429,8 +10204,8 @@
             <div class="analytics-chart-card">
               <div class="analytics-chart-head">
                 <div>
-                  <h3>Launch Status & Liquidity Migration</h3>
-                  <p>Ratio of tokens migrating to Raydium DEX vs remaining in bonding curve</p>
+                  <h3>Launch Status &amp; PumpSwap Graduation</h3>
+                  <p>Ratio of tokens graduating to PumpSwap DEX vs remaining in bonding curve</p>
                 </div>
                 <span style="font-size:11px; font-weight:700; color:#f59e0b; background:rgba(245,158,11,0.1); padding:2px 8px; border-radius:4px;">
                   ${sum.migrated_count} Graduated
@@ -8463,11 +10238,16 @@
               <div class="analytics-chart-head">
                 <div>
                   <h3>Market Cap Tier Distribution</h3>
-                  <p>Number of launches currently situated in each market capitalization tier</p>
+                  <p>Number of launches in each market capitalization tier (${mcapScaleMode === 'logarithmic' ? 'Log Scale' : 'Linear Scale'})</p>
                 </div>
-                <span style="font-size:11px; font-weight:700; color:#38bdf8; background:rgba(56,189,248,0.1); padding:2px 8px; border-radius:4px;">
-                  ${sum.total_launches} Tokens
-                </span>
+                <div style="display:flex; align-items:center; gap:6px;">
+                  <button class="analytics-pill-btn" onclick="toggleMcapScaleMode()" title="Toggle Logarithmic / Linear Y-Axis">
+                    ${mcapScaleMode === 'logarithmic' ? '📊 Log Scale' : '📈 Linear'}
+                  </button>
+                  <span style="font-size:11px; font-weight:700; color:#38bdf8; background:rgba(56,189,248,0.1); padding:2px 8px; border-radius:4px;">
+                    ${sum.total_launches} Tokens
+                  </span>
+                </div>
               </div>
               <div class="analytics-canvas-box">
                 <canvas id="chartMcapTiers"></canvas>
@@ -8482,7 +10262,7 @@
               <div class="analytics-chart-head">
                 <div>
                   <h3>Stream Duration vs Success</h3>
-                  <p>Livestream broadcast duration bracket distribution & trading volume</p>
+                  <p>Livestream broadcast duration bracket distribution &amp; trading volume</p>
                 </div>
               </div>
               <div style="display:flex; flex-direction:column; gap:8px;">
@@ -8501,13 +10281,15 @@
               <div class="analytics-leaderboard-tabs">
                 <button class="analytics-lb-tab ${analyticsActiveLbTab === 'volume' ? 'active' : ''}" data-tab="volume" onclick="switchAnalyticsLbTab('volume')">🔥 Highest Volume</button>
                 <button class="analytics-lb-tab ${analyticsActiveLbTab === 'gainers' ? 'active' : ''}" data-tab="gainers" onclick="switchAnalyticsLbTab('gainers')">🚀 Top Gainers</button>
-                <button class="analytics-lb-tab ${analyticsActiveLbTab === 'migrated' ? 'active' : ''}" data-tab="migrated" onclick="switchAnalyticsLbTab('migrated')">⚡ Migrated Raydium</button>
+                <button class="analytics-lb-tab ${analyticsActiveLbTab === 'migrated' ? 'active' : ''}" data-tab="migrated" onclick="switchAnalyticsLbTab('migrated')">⚡ Graduated (PumpSwap)</button>
               </div>
               <div id="analyticsLeaderboardBody" style="display:flex; flex-direction:column; gap:2px;">
                 ${getLeaderboardHtml(data, analyticsActiveLbTab)}
               </div>
             </div>
           </div>
+            </div>
+          </details>
         </div>
       `;
 
@@ -8530,7 +10312,10 @@
         return;
       }
 
-      // Render Hero Interactive Timeline Chart
+      // Render Fresh Launches Check Mini-Chart & Hero Interactive Timeline Chart
+      if (lastReadinessData) {
+        renderReadinessLaunchesChart(lastReadinessData);
+      }
       renderInteractiveTimelineChart(data);
 
       const isLight = document.body.classList.contains('light-theme');
@@ -8605,7 +10390,7 @@
         analyticsActiveCharts.migrationDonut = new Chart(ctxDonut, {
           type: 'doughnut',
           data: {
-            labels: ['Migrated (Raydium)', 'Active in Curve', 'Ended in Curve'],
+            labels: ['Graduated (PumpSwap)', 'Active in Curve', 'Ended in Curve'],
             datasets: [{
               data: [mb.migrated, mb.bonding_live, mb.bonding_ended],
               backgroundColor: ['#00FFA3', '#3B82F6', '#8B5CF6'],
@@ -8699,12 +10484,33 @@
         });
       }
 
-      // 4. Market Cap Tiers Chart
+      // 4. Market Cap Tiers Chart (with Log/Linear scale + inline count & % labels)
       const ctxMcap = document.getElementById('chartMcapTiers');
       if (ctxMcap) {
         if (analyticsActiveCharts.mcapTiers) analyticsActiveCharts.mcapTiers.destroy();
         const tierLabels = Object.keys(data.mcap_tiers);
         const tierValues = Object.values(data.mcap_tiers);
+        const totalLaunchesForPct = Math.max(1, data.summary.total_launches);
+
+        const mcapBarLabelPlugin = {
+          id: 'mcapBarLabels',
+          afterDatasetsDraw(chart) {
+            const { ctx } = chart;
+            const meta = chart.getDatasetMeta(0);
+            if (!meta || !meta.data) return;
+            ctx.save();
+            ctx.font = '700 10px ui-sans-serif, system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            ctx.fillStyle = textColor;
+            meta.data.forEach((bar, i) => {
+              const val = tierValues[i] || 0;
+              const pct = ((val / totalLaunchesForPct) * 100).toFixed(val > 0 && (val / totalLaunchesForPct) < 0.01 ? 1 : 0);
+              ctx.fillText(`${val} (${pct}%)`, bar.x, bar.y - 4);
+            });
+            ctx.restore();
+          }
+        };
 
         analyticsActiveCharts.mcapTiers = new Chart(ctxMcap, {
           type: 'bar',
@@ -8717,9 +10523,11 @@
               borderRadius: 4
             }]
           },
+          plugins: [mcapBarLabelPlugin],
           options: {
             responsive: true,
             maintainAspectRatio: false,
+            layout: { padding: { top: 20 } },
             plugins: {
               legend: { display: false },
               tooltip: {
@@ -8729,7 +10537,7 @@
                 borderColor: tooltipBorder,
                 borderWidth: 1,
                 callbacks: {
-                  label: (ctx) => ` ${ctx.parsed.y} tokens (${Math.round((ctx.parsed.y / Math.max(1, data.summary.total_launches)) * 100)}%)`
+                  label: (ctx) => ` ${ctx.parsed.y} tokens (${((ctx.parsed.y / totalLaunchesForPct) * 100).toFixed(1)}%)`
                 }
               }
             },
@@ -8739,7 +10547,9 @@
                 ticks: { color: textColor, font: { size: 10 } }
               },
               y: {
-                beginAtZero: true,
+                type: mcapScaleMode === 'logarithmic' ? 'logarithmic' : 'linear',
+                beginAtZero: mcapScaleMode !== 'logarithmic',
+                min: mcapScaleMode === 'logarithmic' ? 0.8 : 0,
                 grid: { color: gridColor },
                 ticks: { color: textColor, font: { size: 10 } }
               }
@@ -8769,11 +10579,29 @@
       let datasetValues = [];
       let datasetLabel = '';
       let isCurrency = true;
+      let isScore = false;
       let primaryColor = '#38bdf8';
       let gradientStart = 'rgba(56, 189, 248, 0.38)';
       let gradientEnd = 'rgba(56, 189, 248, 0.00)';
 
-      if (analyticsTimelineMetric === 'launches') {
+      if (analyticsTimelineMetric === 'score') {
+        const matrix = data.launch_calculator?.hourly_matrix || [];
+        datasetValues = Array.from({ length: 24 }, (_, h) => (matrix.find(m => m.hour === h)?.score || 0));
+        datasetLabel = 'Launch Score (0–100)';
+        isCurrency = false;
+        isScore = true;
+        primaryColor = '#00FFA3';
+        gradientStart = 'rgba(0, 255, 163, 0.36)';
+        gradientEnd = 'rgba(0, 255, 163, 0.00)';
+      } else if (analyticsTimelineMetric === 'median_vol') {
+        const matrix = data.launch_calculator?.hourly_matrix || [];
+        datasetValues = Array.from({ length: 24 }, (_, h) => (matrix.find(m => m.hour === h)?.median_vol || 0));
+        datasetLabel = 'Median Vol / Coin ($)';
+        isCurrency = true;
+        primaryColor = '#10b981';
+        gradientStart = 'rgba(16, 185, 129, 0.35)';
+        gradientEnd = 'rgba(16, 185, 129, 0.00)';
+      } else if (analyticsTimelineMetric === 'launches') {
         datasetValues = data.hourly_launches;
         datasetLabel = 'Token Launches (#)';
         isCurrency = false;
@@ -8814,13 +10642,14 @@
       });
 
       const badgeEl = document.getElementById('interactiveValueBadge');
-      const formatVal = (v) => isCurrency ? formatUsd(v) : `${v.toLocaleString()} launches`;
+      const formatVal = (v) => isCurrency ? formatUsd(v) : (isScore ? `${v}/100` : `${v.toLocaleString()} launches`);
       const resetBadge = () => {
         if (badgeEl) {
           badgeEl.innerHTML = `<span style="color:var(--text-muted); font-size:11px; font-weight:normal;">Peak:</span> ${formatVal(peakVal)} <span style="font-size:10.5px; opacity:0.8;">@ ${formatTimelineHourLabel(peakIdx, analyticsTimelineTz)}</span>`;
         }
       };
       resetBadge();
+      canvas.onmouseleave = resetBadge;
 
       const ctx = canvas.getContext('2d');
       const gradient = ctx.createLinearGradient(0, 0, 0, 300);
@@ -8828,6 +10657,93 @@
       gradient.addColorStop(1, gradientEnd);
 
       const chartType = analyticsTimelineType === 'bar' ? 'bar' : 'line';
+      const nowUtcHour = new Date().getUTCHours();
+      const bestWin = data.launch_calculator?.best_overall;
+      const optHour = bestWin ? bestWin.hour : null;
+
+      const heroOverlayPlugin = {
+        id: 'heroNowAndOptimalOverlay',
+        afterDatasetsDraw(chart) {
+          const { ctx: c, chartArea, scales } = chart;
+          const xScale = scales.x;
+          const yScale = scales.y;
+          if (!xScale || !yScale) return;
+          c.save();
+
+          // 1. Optimal Launch Window shaded vertical zone + pill callout
+          if (optHour !== null && optHour >= 0 && optHour < 24) {
+            const xOpt = xScale.getPixelForValue(optHour);
+            const bandW = Math.max(18, (chartArea.right - chartArea.left) / 24);
+            c.fillStyle = 'rgba(0, 255, 163, 0.09)';
+            c.fillRect(xOpt - bandW / 2, chartArea.top, bandW, chartArea.bottom - chartArea.top);
+            c.strokeStyle = 'rgba(0, 255, 163, 0.45)';
+            c.lineWidth = 1;
+            c.setLineDash([3, 3]);
+            c.beginPath();
+            c.moveTo(xOpt, chartArea.top);
+            c.lineTo(xOpt, chartArea.bottom);
+            c.stroke();
+            c.setLineDash([]);
+
+            const optTxt = `${formatTimelineHourLabel(optHour, analyticsTimelineTz)} • ${bestWin.grade} ${bestWin.score}`;
+            c.font = '700 10px ui-sans-serif, system-ui, sans-serif';
+            const tw = c.measureText(optTxt).width + 12;
+            const px = Math.min(chartArea.right - tw - 4, Math.max(chartArea.left + 4, xOpt - tw / 2));
+            c.fillStyle = 'rgba(6, 78, 59, 0.92)';
+            c.strokeStyle = '#00FFA3';
+            c.lineWidth = 1;
+            c.beginPath();
+            c.roundRect(px, chartArea.top + 4, tw, 18, 9);
+            c.fill();
+            c.stroke();
+            c.fillStyle = '#00FFA3';
+            c.textAlign = 'center';
+            c.textBaseline = 'middle';
+            c.fillText(optTxt, px + tw / 2, chartArea.top + 13);
+          }
+
+          // 2. Live "NOW" vertical indicator line + glowing dot + crisp pill
+          const xNow = xScale.getPixelForValue(nowUtcHour);
+          const nowVal = datasetValues[nowUtcHour] || 0;
+          const yNow = yScale.getPixelForValue(nowVal);
+          c.strokeStyle = '#fbbf24';
+          c.lineWidth = 1.6;
+          c.setLineDash([4, 3]);
+          c.beginPath();
+          c.moveTo(xNow, chartArea.top + 38);
+          c.lineTo(xNow, chartArea.bottom);
+          c.stroke();
+          c.setLineDash([]);
+
+          const nowPillW = 34;
+          const nowPillX = Math.min(chartArea.right - nowPillW - 2, Math.max(chartArea.left + 2, xNow - nowPillW / 2));
+          c.fillStyle = 'rgba(15, 23, 42, 0.94)';
+          c.strokeStyle = '#fbbf24';
+          c.lineWidth = 1;
+          c.beginPath();
+          c.roundRect(nowPillX, chartArea.top + 23, nowPillW, 15, 7);
+          c.fill();
+          c.stroke();
+
+          c.fillStyle = '#fbbf24';
+          c.font = '800 9px ui-sans-serif, system-ui, sans-serif';
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText('NOW', nowPillX + nowPillW / 2, chartArea.top + 30.5);
+
+          c.shadowColor = '#fbbf24';
+          c.shadowBlur = 10;
+          c.beginPath();
+          c.arc(xNow, yNow, 5, 0, Math.PI * 2);
+          c.fill();
+          c.shadowBlur = 0;
+          c.strokeStyle = '#ffffff';
+          c.lineWidth = 1.5;
+          c.stroke();
+
+          c.restore();
+        }
+      };
 
       analyticsActiveCharts.timelineInteractive = new Chart(canvas, {
         type: chartType,
@@ -8849,12 +10765,19 @@
             borderRadius: chartType === 'bar' ? 4 : 0
           }]
         },
+        plugins: [heroOverlayPlugin],
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          layout: { padding: { top: 6 } },
           interaction: {
             mode: 'index',
             intersect: false
+          },
+          onClick: (_event, activeElements) => {
+            if (activeElements && activeElements.length > 0) {
+              selectMatrixHour(activeElements[0].index);
+            }
           },
           onHover: (event, activeElements) => {
             if (activeElements && activeElements.length > 0) {
@@ -8865,6 +10788,7 @@
               }
             } else {
               resetBadge();
+      canvas.onmouseleave = resetBadge;
             }
           },
           plugins: {

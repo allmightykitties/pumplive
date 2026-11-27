@@ -3,7 +3,7 @@ import { readFileSync, existsSync, statSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
-import { queryCoins, getStats, getCoinByMint, getAnalytics } from './db.js';
+import { queryCoins, getStats, getCoinByMint, getAnalytics, getLaunchReadiness, getAlertSettings, saveAlertSettings, markAlertSent } from './db.js';
 import { startTracker, stopTracker, trackerStats } from './tracker.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -29,6 +29,65 @@ function sendJson(res, statusCode, data) {
     'Cache-Control': 'no-cache, no-store, must-revalidate'
   });
   res.end(JSON.stringify(data));
+}
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    let raw = '';
+    req.on('data', chunk => {
+      raw += chunk;
+      if (raw.length > 64 * 1024) {
+        reject(new Error('Payload too large'));
+      }
+    });
+    req.on('end', () => {
+      if (!raw.trim()) return resolve({});
+      try {
+        resolve(JSON.parse(raw));
+      } catch {
+        reject(new Error('Invalid JSON body'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+export async function dispatchAlertNotifications({ discord_webhook, telegram_bot_token, telegram_chat_id, title, body }) {
+  const results = [];
+  const text = `${title}\n${body}`;
+
+  if (discord_webhook && /^https:\/\/(discord\.com|discordapp\.com)\/api\/webhooks\//i.test(discord_webhook.trim())) {
+    try {
+      const r = await fetch(discord_webhook.trim(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: `**${title}**\n${body}` }),
+        signal: AbortSignal.timeout(5000)
+      });
+      results.push({ channel: 'discord', ok: r.ok, status: r.status });
+    } catch (e) {
+      results.push({ channel: 'discord', ok: false, error: e.message });
+    }
+  } else if (discord_webhook && discord_webhook.trim()) {
+    results.push({ channel: 'discord', ok: false, error: 'Invalid Discord webhook URL' });
+  }
+
+  if (telegram_bot_token && telegram_bot_token.trim() && telegram_chat_id && telegram_chat_id.trim()) {
+    try {
+      const tgUrl = `https://api.telegram.org/bot${encodeURIComponent(telegram_bot_token.trim())}/sendMessage`;
+      const r = await fetch(tgUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_id: telegram_chat_id.trim(), text }),
+        signal: AbortSignal.timeout(5000)
+      });
+      results.push({ channel: 'telegram', ok: r.ok, status: r.status });
+    } catch (e) {
+      results.push({ channel: 'telegram', ok: false, error: e.message });
+    }
+  }
+
+  return results;
 }
 
 let solPriceCache = { price: 0, change24h: 0, lastUpdated: 0 };
@@ -141,12 +200,12 @@ async function refreshMarketStatus() {
 refreshMarketStatus();
 setInterval(refreshMarketStatus, 20 * 60 * 1000);
 
-const server = createServer((req, res) => {
+const server = createServer(async (req, res) => {
   // CORS Preflight
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, OPTIONS',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type'
     });
     return res.end();
@@ -210,6 +269,66 @@ const server = createServer((req, res) => {
     return sendJson(res, 200, analytics);
   }
 
+  // API: Get "Is It Safe Now?" Launch Readiness Score
+  if (pathname === '/api/launch-readiness') {
+    const readiness = getLaunchReadiness({
+      solPrice: solPriceCache.price,
+      solChange24h: solPriceCache.change24h,
+      fearAndGreed: marketStatusCache.fear_and_greed
+    });
+    return sendJson(res, 200, readiness);
+  }
+
+  // API: Get / Save Launch Alert Settings (Discord & Telegram)
+  if (pathname === '/api/alerts/config') {
+    if (req.method === 'GET') {
+      return sendJson(res, 200, getAlertSettings());
+    }
+    if (req.method === 'POST') {
+      try {
+        const body = await readJsonBody(req);
+        const saved = saveAlertSettings(body);
+        return sendJson(res, 200, { ok: true, config: saved });
+      } catch (err) {
+        return sendJson(res, 400, { error: err.message });
+      }
+    }
+    return sendJson(res, 405, { error: 'Method not allowed' });
+  }
+
+  // API: Send Test Alert to configured Discord / Telegram
+  if (pathname === '/api/alerts/test' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const current = getAlertSettings();
+      const discord_webhook = body.discord_webhook ?? current.discord_webhook;
+      const telegram_bot_token = body.telegram_bot_token ?? current.telegram_bot_token;
+      const telegram_chat_id = body.telegram_chat_id ?? current.telegram_chat_id;
+
+      const hasDiscord = Boolean(discord_webhook && String(discord_webhook).trim());
+      const hasTelegram = Boolean(telegram_bot_token && String(telegram_bot_token).trim() && telegram_chat_id && String(telegram_chat_id).trim());
+      if (!hasDiscord && !hasTelegram) {
+        return sendJson(res, 400, { error: 'Configure a Discord Webhook URL or Telegram Bot Token + Chat ID first.' });
+      }
+
+      const readiness = getLaunchReadiness({
+        solPrice: solPriceCache.price,
+        solChange24h: solPriceCache.change24h,
+        fearAndGreed: marketStatusCache.fear_and_greed
+      });
+      const results = await dispatchAlertNotifications({
+        discord_webhook,
+        telegram_bot_token,
+        telegram_chat_id,
+        title: `🔔 PumpLiveTracker Test Alert (Safety: ${readiness.score}/100 — ${readiness.verdict})`,
+        body: readiness.signals.map(s => `• ${s.label}: ${s.text}`).join('\n')
+      });
+      return sendJson(res, 200, { ok: results.some(r => r.ok), results });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
   // API: Single coin lookup
   if (pathname.startsWith('/api/coins/')) {
     const mint = pathname.replace('/api/coins/', '').trim();
@@ -247,9 +366,54 @@ const server = createServer((req, res) => {
   }
 });
 
+async function runAlertSchedulerTick() {
+  try {
+    const cfg = getAlertSettings();
+    const hasChannel = Boolean((cfg.discord_webhook && cfg.discord_webhook.trim()) || (cfg.telegram_bot_token && cfg.telegram_bot_token.trim() && cfg.telegram_chat_id && cfg.telegram_chat_id.trim()));
+    if (!hasChannel || (!cfg.enable_score_alert && !cfg.enable_window_alert)) return;
+
+    const now = Date.now();
+    const cooldownMs = 60 * 60 * 1000;
+    const readiness = getLaunchReadiness({
+      solPrice: solPriceCache.price,
+      solChange24h: solPriceCache.change24h,
+      fearAndGreed: marketStatusCache.fear_and_greed,
+      now
+    });
+
+    if (cfg.enable_score_alert && readiness.score >= (cfg.score_threshold || 65) && (now - (cfg.last_score_alert_at || 0)) >= cooldownMs) {
+      const results = await dispatchAlertNotifications({
+        discord_webhook: cfg.discord_webhook,
+        telegram_bot_token: cfg.telegram_bot_token,
+        telegram_chat_id: cfg.telegram_chat_id,
+        title: `🟢 PumpLiveTracker Launch Safety Alert: ${readiness.score}/100 (${readiness.verdict})`,
+        body: readiness.signals.map(s => `• ${s.label}: ${s.text}`).join('\n')
+      });
+      if (results.some(r => r.ok)) markAlertSent('score', now);
+    }
+
+    const nw = readiness.next_window;
+    if (cfg.enable_window_alert && nw && ['A', 'A+'].includes(nw.grade) && nw.minutes_until > 0 && nw.minutes_until <= 15 && (now - (cfg.last_window_alert_at || 0)) >= cooldownMs) {
+      const crowdingSig = readiness.signals.find(s => s.key === 'crowding');
+      const results = await dispatchAlertNotifications({
+        discord_webhook: cfg.discord_webhook,
+        telegram_bot_token: cfg.telegram_bot_token,
+        telegram_chat_id: cfg.telegram_chat_id,
+        title: `⏰ Optimal Launch Window (${nw.grade} ${nw.score}/100) opens in ${nw.minutes_until}m`,
+        body: `Current Safety Score: ${readiness.score}/100 (${readiness.verdict})\nActive Competition: ${crowdingSig?.text || '--'}`
+      });
+      if (results.some(r => r.ok)) markAlertSent('window', now);
+    }
+  } catch (err) {
+    console.error('[AlertScheduler] Error:', err.message);
+  }
+}
+
+let alertTimer = null;
 // Start tracking if not in test mode
 if (process.env.NODE_ENV !== 'test') {
   startTracker();
+  alertTimer = setInterval(runAlertSchedulerTick, 5 * 60 * 1000);
 }
 
 server.on('error', (err) => {

@@ -1,5 +1,6 @@
 import assert from 'node:assert';
 import {
+  db,
   processLiveCoinsBatch,
   updateDexDataForCoins,
   queryCoins,
@@ -8,7 +9,15 @@ import {
   getCoinByMint,
   computeNormalizedVolumes,
   calcHourlyCandleOverlapSums,
-  updateCoinCandleHistory
+  updateCoinCandleHistory,
+  isZombieLiveStream,
+  isActiveLiveStream,
+  cleanupZombieLiveStreams,
+  calcMedian,
+  calcTrimmedMean,
+  getLaunchReadiness,
+  getAlertSettings,
+  saveAlertSettings
 } from './db.js';
 
 console.log('🧪 Starting extended self-check verification...');
@@ -213,7 +222,7 @@ assert(indexHtml.includes('function switchSettingsTab'), 'index.html must define
 console.log('✓ Test 12 Passed: Settings modal, tabs, and dedicated filter drawer DOM structure verified');
 
 // 13. Test Column Alignment & Spacious Default Layout in index.html
-assert(indexHtml.includes('id="settingColAlign"'), 'index.html must include id="settingColAlign"');
+assert(!indexHtml.includes('id="settingColAlign"'), 'Duplicate id="settingColAlign" must be removed from Columns & Widths tab');
 assert(indexHtml.includes('id="settingColAlignGeneral"'), 'index.html must include id="settingColAlignGeneral"');
 assert(indexHtml.includes('function setColAlign'), 'index.html must define setColAlign');
 assert(indexHtml.includes('function updateColAlignUI'), 'index.html must define updateColAlignUI');
@@ -550,6 +559,143 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   assert(!checkDb.includes('vol24h * 3.6'), 'Fake 7d multiplier must be removed from db.js');
 
   console.log('✓ Test 25 Passed: Accurate multi-timeframe volume (young coins, multi-pool Dex, OHLCV history, monotonic windows) verified');
+}
+
+// 26. Test Zombie/Stale Stream Filtering & Unified Live Counts
+{
+  const tNow = Date.now();
+  const zombieMint = 'ZOMBIE11111111111111111111111111111111111111';
+  db.prepare(`
+    INSERT OR REPLACE INTO coins (
+      mint, name, symbol, created_timestamp, is_currently_live,
+      first_seen_live_at, last_seen_live_at, volume_1h_usd, volume_24h_usd, num_participants
+    ) VALUES (?, 'ZombieCoin', 'ZOMB', ?, 1, ?, ?, 0, 0, 50)
+  `).run(zombieMint, tNow - 10 * 3600 * 1000, tNow - 99 * 3600 * 1000, tNow);
+
+  const zRow = getCoinByMint(zombieMint);
+  assert.strictEqual(isZombieLiveStream(zRow, tNow), true, '99h $0-volume stream must be flagged as zombie');
+  assert.strictEqual(isActiveLiveStream(zRow, tNow), false, 'Zombie stream must not count as active live stream');
+
+  const flipped = cleanupZombieLiveStreams(tNow);
+  assert(flipped >= 1, 'cleanupZombieLiveStreams must flip zombie stream to ended');
+  assert.strictEqual(getCoinByMint(zombieMint).is_currently_live, 0, 'Zombie stream must be marked is_currently_live = 0');
+
+  const statsAfter = getStats(tNow);
+  const analyticsAfter = getAnalytics('all', tNow);
+  assert.strictEqual(statsAfter.live_count, analyticsAfter.summary.live_count, 'Stats and Analytics live_count must match');
+  console.log('✓ Test 26 Passed: Zombie/stale stream filtering and unified live_count verified');
+}
+
+// 27. Test Outlier-Resistant Median, Trimmed Mean & Creator Fee Estimator
+{
+  const vals = [100, 200, 300, 400, 500, 1000000]; // 1M viral outlier
+  assert.strictEqual(calcMedian(vals), 350, 'Median must resist 1M outlier');
+  const trimmed = calcTrimmedMean(vals);
+  assert(trimmed < 300, `Trimmed mean (${trimmed}) must exclude top 2 outliers`);
+
+  const analytics = getAnalytics('all');
+  const m0 = analytics.launch_calculator.hourly_matrix[0];
+  assert(typeof m0.median_vol === 'number', 'hourly_matrix must include median_vol');
+  assert(typeof m0.trimmed_avg_vol === 'number', 'hourly_matrix must include trimmed_avg_vol');
+  assert(typeof m0.breakout_rate === 'number', 'hourly_matrix must include breakout_rate');
+  assert(typeof m0.est_creator_fee_bonding === 'number', 'hourly_matrix must include est_creator_fee_bonding');
+  assert(typeof m0.est_creator_fee_graduated === 'number', 'hourly_matrix must include est_creator_fee_graduated');
+  console.log('✓ Test 27 Passed: Outlier-resistant median, trimmed mean, and creator fee estimator verified');
+}
+
+// 28. Test "Is It Safe Now?" Launch Readiness Scoring & Extreme Fear Cap
+{
+  const fearRes = getLaunchReadiness({ solPrice: 150, solChange24h: 4.5, fearAndGreed: { value: 12, classification: 'Extreme Fear' } });
+  assert(fearRes.score >= 0 && fearRes.score <= 68, `Extreme Fear (12) must cap score <= 68, got ${fearRes.score}`);
+  assert(fearRes.verdict !== 'SAFE', 'Extreme Fear must never return SAFE green verdict');
+  assert.strictEqual(fearRes.signals.length, 4, 'Readiness must return 4 weighted signals');
+
+  const calmRes = getLaunchReadiness({ solPrice: 150, solChange24h: 3.0, fearAndGreed: { value: 65, classification: 'Greed' } });
+  assert(['SAFE', 'CAUTION', 'WAIT'].includes(calmRes.verdict), 'Verdict must be SAFE, CAUTION, or WAIT');
+  assert(Array.isArray(calmRes.fresh_launches), 'Readiness must return fresh_launches array for mini-chart');
+  assert(Array.isArray(calmRes.pulse_12h) && Array.isArray(calmRes.pulse_last10), 'Readiness must return pulse_12h and pulse_last10');
+  assert(Array.isArray(calmRes.unlock_checklist), 'Readiness must return unlock_checklist');
+  assert(calmRes.readiness_trend && Array.isArray(calmRes.readiness_trend.points), 'Readiness must return readiness_trend with points');
+  const volSig = calmRes.signals.find(s => s.key === 'volume');
+  assert(volSig && !/\+\d{4,}%/.test(volSig.text), `Live Vol vs Baseline must not show extreme uncalibrated % (${volSig?.text})`);
+  console.log('✓ Test 28 Passed: Launch Readiness scoring engine, Extreme Fear cap, trend, checklist, and baseline math verified');
+}
+
+// 29. Test Phase 1-4 & v2 Launch Co-Pilot UI Fixes
+{
+  const checkHtml = fs.readFileSync('public/index.html', 'utf8');
+  assert(checkHtml.includes("datetime: 'DateTime'"), 'switchSettingsTab must map datetime -> DateTime');
+  assert(checkHtml.includes('id="settingTimestampStyle"'), 'Date & Time tab must include Timestamp Display Style');
+  assert(!checkHtml.includes('Migrated (Raydium)'), 'Raydium labels must be replaced with PumpSwap');
+  assert(checkHtml.includes('Graduated (PumpSwap)'), 'PumpSwap labels must be present');
+  assert(checkHtml.includes('id="headerSafetyPill"'), 'Top header must include compact Safety status pill');
+  assert(checkHtml.includes('id="chartReadinessLaunches"'), 'Live Launches Pulse card must include chartReadinessLaunches');
+  assert(checkHtml.includes('class="analytics-stat-strip"'), 'Analytics must use compact single-row stat strip');
+  assert(checkHtml.includes('class="analytics-hero-grid"'), 'Analytics must use 65/35 hero grid');
+  assert(checkHtml.includes('class="analytics-second-row"'), 'Analytics must use 40/60 second row');
+  assert(checkHtml.includes('heroNowAndOptimalOverlay'), 'Hero chart must render NOW line and Optimal Launch Window');
+  assert(checkHtml.includes('id="top3WindowsRow"'), 'Launch Timing Analyzer must include Top 3 Ranked Windows');
+  assert(checkHtml.includes('id="winnerDnaCard"'), 'Analytics must include Winner DNA card');
+  assert(checkHtml.includes('body.view-analytics .controls-row-bottom'), 'Analytics must hide table filter rows');
+  assert(checkHtml.includes('toggleLaunchAlert'), 'Is It Safe Now must include Launch Alert toggles');
+  assert(checkHtml.includes('class="deep-dive-section"'), 'Analytics must wrap secondary charts in collapsible Deep Dive section');
+  const tsIdx = checkHtml.indexOf('id="chartTimelineInteractive"');
+  const ddIdx = checkHtml.indexOf('class="deep-dive-section"');
+  assert(tsIdx > 0 && ddIdx > tsIdx, 'Interactive Time-Series Chart must stay visible above collapsible Deep Dive section');
+  console.log('✓ Test 29 Passed: v2 Launch Co-Pilot (Top 3 Windows, Winner DNA, Alerts, Pulse, and Pro Polish) verified');
+}
+
+// 30. Test v2.1 Fixes (Persistent first_seen_live_at, Alert Settings DB, formatTicker, Low Buy Flow, Select CSS)
+{
+  const checkHtml = fs.readFileSync('public/index.html', 'utf8');
+  assert(checkHtml.includes('function formatTicker('), 'index.html must define formatTicker to prevent $$M');
+  assert(checkHtml.includes('function isLowBuyFlow('), 'index.html must define isLowBuyFlow');
+  assert(checkHtml.includes('id="hideLowBuyBtn"'), 'index.html must include Hide Low-Buy filter button');
+  assert(checkHtml.includes('id="tabBtnAlerts"') && checkHtml.includes('id="tabContentAlerts"'), 'Settings modal must include Launch Alerts tab');
+  assert(checkHtml.includes('min-height: 38px;'), 'analytics-calc-select must have min-height: 38px');
+
+  // Verify alert_settings SQLite persistence
+  const savedCfg = saveAlertSettings({
+    discord_webhook: '',
+    telegram_bot_token: '',
+    telegram_chat_id: '',
+    score_threshold: 70,
+    enable_score_alert: true,
+    enable_window_alert: true
+  });
+  assert.strictEqual(savedCfg.score_threshold, 70);
+  assert.strictEqual(savedCfg.enable_score_alert, 1);
+  assert.strictEqual(getAlertSettings().score_threshold, 70);
+
+  // Verify first_seen_live_at is preserved across repeated live batches (not overwritten on restart/poll)
+  const persistMint = 'PERSIST1111111111111111111111111111111111111';
+  processLiveCoinsBatch([{ mint: persistMint, name: 'Persist', symbol: '$PRS', usd_market_cap: 5000, volume_1h_usd: 500, volume_24h_usd: 1000, created_timestamp: Date.now() - 60000 }]);
+  const firstSeen1 = getCoinByMint(persistMint).first_seen_live_at;
+  processLiveCoinsBatch([{ mint: persistMint, name: 'Persist', symbol: '$PRS', usd_market_cap: 5500, volume_1h_usd: 600, volume_24h_usd: 1100, created_timestamp: Date.now() - 60000 }]);
+  const firstSeen2 = getCoinByMint(persistMint).first_seen_live_at;
+  assert.strictEqual(firstSeen1, firstSeen2, 'first_seen_live_at must persist while stream stays live');
+
+  console.log('✓ Test 30 Passed: v2.1 fixes (formatTicker, Low Buy Flow, Alert DB, Select CSS, persistent stream start) verified');
+}
+
+// 31. Test v3 Master Upgrade (Dual-Window, Pre-Launch Momentum, 7x24 Matrix, Narrative Pulse, Intel Drawer)
+{
+  const a = getAnalytics('all');
+  assert(Array.isArray(a.day_hour_matrix) && a.day_hour_matrix.length === 7, 'getAnalytics must return 7x24 day_hour_matrix');
+  assert(a.day_hour_matrix[0].hours.length === 24, 'Each day in day_hour_matrix must have 24 hours');
+  assert(Array.isArray(a.narrative_pulse) && a.narrative_pulse.length === 5, 'getAnalytics must return 5 narrative_pulse categories');
+
+  const r = getLaunchReadiness({ solPrice: 73, solChange24h: 2.5, fearAndGreed: { value: 12 } });
+  assert(r.momentum_30m && typeof r.momentum_30m.vol_delta_pct === 'number', 'getLaunchReadiness must return momentum_30m');
+  assert(typeof r.fresh_4h_total === 'number' && typeof r.pulse_12h_total === 'number', 'getLaunchReadiness must return exact 4h and 12h totals');
+  assert(r.best_window_today && typeof r.best_window_today.score === 'number', 'getLaunchReadiness must return best_window_today');
+
+  const checkHtml = fs.readFileSync('public/index.html', 'utf8');
+  assert(checkHtml.includes('function openTokenIntelDrawer('), 'index.html must define global Token Intelligence Drawer');
+  assert(checkHtml.includes('function setHeatmapViewMode('), 'index.html must define 7x24 heatmap view toggle');
+  assert(checkHtml.includes('function computeGoalAdjustedScore('), 'index.html must define goal-specific window re-ranking');
+  assert(checkHtml.includes('id="narrativePulseCard"'), 'index.html must include Live Meta Narrative Pulse card');
+  console.log('✓ Test 31 Passed: v3 Master Upgrade (7x24 matrix, Narrative Pulse, Momentum, Intel Drawer) verified');
 }
 
 console.log('🎉 ALL EXTENDED TESTS PASSED!');
