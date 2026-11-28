@@ -897,15 +897,42 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
 // 42. Test Tightened Outlier Trap Detection, Multi-Color Gradient Line Segments & 7d Default Timeframe
 {
   const checkDb = fs.readFileSync('db.js', 'utf8');
-  assert(checkDb.includes('h.launches >= 5 && h.volume > avg24hHourVol * 1.5 && h.top_coin_share_pct > 65 && h.score < 58'), 'db.js must enforce all 4 strict is_outlier_trap conditions');
+  assert(checkDb.includes('h.launches >= 5 && h.volume > avg24hHourVol * 1.5 && h.top_coin_share_pct > 65 && h.score < 60'), 'db.js must enforce all 4 strict is_outlier_trap conditions');
   assert(checkDb.includes('if (peakHoursRanking[0]) peakHoursRanking[0].is_outlier_trap = false;'), 'db.js must never flag #1 optimal window as outlier trap');
-  assert(checkDb.includes('n >= 5 && cellVol > avg24hHourVol * 1.5 && topShare > 65 && sc < 58'), 'db.js dayHourMatrix must enforce strict is_outlier_trap conditions');
+  assert(checkDb.includes('n >= 5 && cellVol > avg24hHourVol * 1.5 && topShare > 65 && sc < 60'), 'db.js dayHourMatrix must enforce strict is_outlier_trap conditions');
 
   const checkHtml = fs.readFileSync('public/index.html', 'utf8');
   assert(checkHtml.includes("return '7d';"), 'analyticsTimeframe must default to 7d when unset');
   assert(checkHtml.includes('ctx.createLinearGradient(p0.x, 0, p1.x, 0)'), 'Chart line segments must use smooth horizontal LinearGradient between adjacent tier colors');
   assert(checkHtml.includes("analyticsTimeframe === '24h' && hm.hour === optHour && hm.score >= 60"), '24h #1 optimal window with score >= 60 must render emerald');
   console.log('✓ Test 42 Passed: Tightened Outlier Trap Detection, Multi-Color Gradient Line Segments & 7d Default Timeframe verified');
+}
+
+// 43. Test Day-Filter Chart Edge Cases (Scaled Ghost Baseline, A-Grade Trap Exclusion, Empty Hours & Nice Y-Axis)
+{
+  const checkDb = fs.readFileSync('db.js', 'utf8');
+  assert(checkDb.includes('h.top_coin_share_pct > 70 && h.median_vol < 150'), 'db.js must apply single-coin skew penalty');
+  assert(checkDb.includes('h.top_coin_share_pct > 65 && h.score < 60'), 'db.js must exclude A-grade (>=65) from outlier trap');
+  const checkHtml = fs.readFileSync('public/index.html', 'utf8');
+  assert(checkHtml.includes('dayScale = isAdditiveMetric ? (dayCount / 7) : 1'), 'Ghost baseline must scale additive metrics by dayCount / 7');
+  assert(checkHtml.includes('(Dashed: Avg Day)'), 'Chart badge must show (Dashed: Avg Day) when day filter is active');
+  assert(checkHtml.includes("n === 0 ? 'No data' : item.grade"), 'Heatmap must render No data / — for n=0 hours');
+  assert(checkHtml.includes('niceCeil') && checkHtml.includes('maxTicksLimit: 6'), 'Y-axis must round max to nice step to prevent top tick collisions');
+  console.log('✓ Test 43 Passed: Day-Filter Chart Edge Cases verified');
+}
+
+// 44. Test Switchable Time Range / Day-of-Week Filter Bar, 3D Window, Date Query & Outlier Trap Staggering
+{
+  const checkDb = fs.readFileSync('db.js', 'utf8');
+  assert(checkDb.includes("'3d': 3"), 'db.js TIMEFRAME_DAYS must include 3d');
+  assert(checkDb.includes('validDate') && checkDb.includes('dateStartUtc'), 'db.js must support date=YYYY-MM-DD local calendar filtering');
+  const checkServer = fs.readFileSync('server.js', 'utf8');
+  assert(checkServer.includes("parsedUrl.searchParams.get('date')"), 'server.js must forward date param to getAnalytics');
+  const checkHtml = fs.readFileSync('public/index.html', 'utf8');
+  assert(checkHtml.includes("const VALID_TIMEFRAMES = ['24h', '3d', '7d'"), 'Frontend VALID_TIMEFRAMES must include 3d');
+  assert(checkHtml.includes('function setChartFilterMode(') && checkHtml.includes('function setAnalyticsDateFilter('), 'Frontend must define setChartFilterMode and setAnalyticsDateFilter');
+  assert(checkHtml.includes('Math.abs(b.x - xTrap) < 92'), 'OUTLIER TRAP badges must stagger vertically when <92px apart');
+  console.log('✓ Test 44 Passed: Switchable Time Range / Day-of-Week Bar, 3D Window & Trap Staggering verified');
 }
 
 console.log('🎉 ALL EXTENDED TESTS PASSED!');

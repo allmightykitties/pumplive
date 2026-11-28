@@ -420,18 +420,23 @@ const server = createServer(async (req, res) => {
   // API: Get Launch & Volume Analytics
   if (pathname === '/api/analytics') {
     const timeframe = parsedUrl.searchParams.get('timeframe') || parsedUrl.searchParams.get('range') || 'all';
-    const tzOffsetMin = parseInt(parsedUrl.searchParams.get('tzOffsetMin') || '0', 10) || 0;
-    const analytics = getAnalytics(timeframe, undefined, { tzOffsetMin });
+    const dateStr = parsedUrl.searchParams.get('date') || '';
+    const tzParam = parsedUrl.searchParams.get('tz') || '';
+    const tzOffsetMin = tzParam.toLowerCase() === 'utc' ? 0 : (parseInt(parsedUrl.searchParams.get('tzOffsetMin') || '0', 10) || 0);
+    const analytics = getAnalytics(timeframe, undefined, { tzOffsetMin, dateStr });
     return sendJson(res, 200, analytics);
   }
 
   // API: Get Adaptive Live Timeline Buckets
   if (pathname === '/api/timeline') {
     const timeframe = parsedUrl.searchParams.get('timeframe') || parsedUrl.searchParams.get('range') || 'all';
-    const tzOffsetMin = parseInt(parsedUrl.searchParams.get('tzOffsetMin') || '0', 10) || 0;
-    const analytics = getAnalytics(timeframe, undefined, { tzOffsetMin });
+    const dateStr = parsedUrl.searchParams.get('date') || '';
+    const tzParam = parsedUrl.searchParams.get('tz') || '';
+    const tzOffsetMin = tzParam.toLowerCase() === 'utc' ? 0 : (parseInt(parsedUrl.searchParams.get('tzOffsetMin') || '0', 10) || 0);
+    const analytics = getAnalytics(timeframe, undefined, { tzOffsetMin, dateStr });
     return sendJson(res, 200, {
       timeframe: analytics.timeframe,
+      date: analytics.date || null,
       coverage: analytics.coverage,
       live_timeline: analytics.live_timeline
     });

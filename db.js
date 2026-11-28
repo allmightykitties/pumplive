@@ -1333,6 +1333,7 @@ export function calcTrimmedMean(values) {
 
 const TIMEFRAME_DAYS = {
   '24h': 1,
+  '3d': 3,
   '7d': 7,
   '14d': 14,
   '1m': 30,
@@ -1345,12 +1346,13 @@ const TIMEFRAME_DAYS = {
 const ANALYTICS_CACHE = new Map();
 const ANALYTICS_CACHE_TTL_MS = 45000;
 
-export function getAnalytics(timeframeInput = 'all', nowArg = undefined, { tzOffsetMin = 0 } = {}) {
+export function getAnalytics(timeframeInput = 'all', nowArg = undefined, { tzOffsetMin = 0, dateStr = '' } = {}) {
   const tfRaw = String(timeframeInput || 'all').toLowerCase();
   const timeframe = Object.prototype.hasOwnProperty.call(TIMEFRAME_DAYS, tfRaw) ? tfRaw : 'all';
+  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || '').trim()) ? String(dateStr).trim() : '';
   const useCache = nowArg === undefined && process.env.DATABASE_PATH !== ':memory:';
   const now = nowArg !== undefined ? nowArg : Date.now();
-  const cacheKey = `${timeframe}:${tzOffsetMin}`;
+  const cacheKey = `${timeframe}:${tzOffsetMin}:${validDate}`;
   if (useCache) {
     const cached = ANALYTICS_CACHE.get(cacheKey);
     if (cached && (now - cached.ts) < ANALYTICS_CACHE_TTL_MS) {
@@ -1360,7 +1362,14 @@ export function getAnalytics(timeframeInput = 'all', nowArg = undefined, { tzOff
 
   const days = TIMEFRAME_DAYS[timeframe];
   let whereClause = 'WHERE 1=1';
-  if (days !== null) {
+  let dateStartUtc = 0;
+  let dateEndUtc = 0;
+  if (validDate) {
+    const [yy, mm, dd] = validDate.split('-').map(Number);
+    dateStartUtc = Date.UTC(yy, mm - 1, dd, 0, 0, 0) - tzOffsetMin * 60 * 1000;
+    dateEndUtc = dateStartUtc + 24 * 3600 * 1000;
+    whereClause += ` AND ((created_timestamp >= ${dateStartUtc} AND created_timestamp < ${dateEndUtc}) OR (created_timestamp < 10000000000 AND created_timestamp * 1000 >= ${dateStartUtc} AND created_timestamp * 1000 < ${dateEndUtc}))`;
+  } else if (days !== null) {
     const cutoff = now - days * 24 * 3600 * 1000;
     whereClause += ` AND (created_timestamp >= ${cutoff} OR (created_timestamp < 10000000000 AND created_timestamp * 1000 >= ${cutoff}))`;
   }
@@ -1456,7 +1465,7 @@ export function getAnalytics(timeframeInput = 'all', nowArg = undefined, { tzOff
     const vol24 = Number(c.volume_24h_usd || 0);
     const vol7d = Math.max(Number(c.volume_7d_usd || 0), vol24);
     const volAll = Math.max(Number(c.peak_observed_volume || 0), vol7d, vol24);
-    const volTf = timeframe === '24h' ? vol24 : (timeframe === '7d' ? vol7d : volAll);
+    const volTf = (timeframe === '24h' || validDate) ? vol24 : ((timeframe === '3d' || timeframe === '7d') ? vol7d : volAll);
     const vol = volTf;
     totalVolume24h += vol24;
     totalVolumeTimeframe += volTf;
@@ -1706,10 +1715,13 @@ return {
     } else {
       h.score = h.rawScore;
     }
-    h.grade = h.score >= 80 ? 'A+' : (h.score >= 65 ? 'A' : (h.score >= 50 ? 'B' : (h.score >= 35 ? 'C' : 'D')));
     const topVol = h.top_token ? Number(h.top_token.volume || 0) : 0;
     h.top_coin_share_pct = h.volume > 0 && topVol > 0 ? Math.min(100, Math.round((topVol / h.volume) * 100)) : 0;
-    h.is_outlier_trap = h.launches >= 5 && h.volume > avg24hHourVol * 1.5 && h.top_coin_share_pct > 65 && h.score < 58;
+    if (h.launches > 0 && h.top_coin_share_pct > 70 && h.median_vol < 150) {
+      h.score = Math.max(0, h.score - 12);
+    }
+    h.grade = h.score >= 80 ? 'A+' : (h.score >= 65 ? 'A' : (h.score >= 50 ? 'B' : (h.score >= 35 ? 'C' : 'D')));
+    h.is_outlier_trap = h.launches >= 5 && h.volume > avg24hHourVol * 1.5 && h.top_coin_share_pct > 65 && h.score < 60;
     h.is_dead_zone = h.score < 40 || h.launches === 0;
   }
 
@@ -1788,7 +1800,7 @@ return {
     const v24 = Number(c.volume_24h_usd || 0);
     const v7d = Math.max(Number(c.volume_7d_usd || 0), v24);
     const vAll = Math.max(Number(c.peak_observed_volume || 0), v7d, v24);
-    return timeframe === '24h' ? v24 : (timeframe === '7d' ? v7d : vAll);
+    return (timeframe === '24h' || validDate) ? v24 : ((timeframe === '3d' || timeframe === '7d') ? v7d : vAll);
   };
   for (const c of coins) {
     const isGrad = (c.is_migrated === 1 || (c.market_cap_usd || 0) >= gradMcapThreshold || (c.ath_market_cap || 0) >= gradMcapThreshold);
@@ -1855,11 +1867,14 @@ return {
       const allDaysHour = hourlyLaunchScores[utcH] || { score: 40, est_creator_fee_graduated: 0 };
       const confidence = n / (n + 4);
       const smoothed = n === 0 ? 0 : Math.round(confidence * rawCellScore + (1 - confidence) * allDaysHour.score);
-      const sc = n === 0 ? 0 : (n < 5 ? Math.min(64, smoothed) : smoothed);
-      const gr = sc >= 80 ? 'A+' : (sc >= 65 ? 'A' : (sc >= 50 ? 'B' : (sc >= 35 ? 'C' : 'D')));
+      let sc = n === 0 ? 0 : (n < 5 ? Math.min(64, smoothed) : smoothed);
       const cellVol = Math.round(cell.volume * 100) / 100;
       const topVol = cell.top_token ? Number(cell.top_token.volume || 0) : 0;
       const topShare = cellVol > 0 && topVol > 0 ? Math.min(100, Math.round((topVol / cellVol) * 100)) : 0;
+      if (n > 0 && topShare > 70 && med < 150) {
+        sc = Math.max(0, sc - 12);
+      }
+      const gr = sc >= 80 ? 'A+' : (sc >= 65 ? 'A' : (sc >= 50 ? 'B' : (sc >= 35 ? 'C' : 'D')));
       const activeMed = calcMedian(cell.activeVols);
       const cellGradCount = cell.gradVols.length;
       const gradIsGlobal = cellGradCount < 3;
@@ -1885,7 +1900,7 @@ return {
         grade: gr,
         top_token: cell.top_token,
         top_coin_share_pct: topShare,
-        is_outlier_trap: n >= 5 && cellVol > avg24hHourVol * 1.5 && topShare > 65 && sc < 58,
+        is_outlier_trap: n >= 5 && cellVol > avg24hHourVol * 1.5 && topShare > 65 && sc < 60,
         is_dead_zone: sc < 40 || n === 0,
         est_creator_fee_bonding: Math.round(activeMed * 0.003 * 100) / 100,
         est_creator_fee_graduated: Math.round(gradVolFee * 0.0095 * 100) / 100,
@@ -1990,6 +2005,7 @@ return {
   // Chronological Live Timeline buckets (adaptive granularity per timeframe)
   const TIMELINE_CFG = {
     '24h': { bucketMs: 15 * 60 * 1000, maxBuckets: 96, label: '15m' },
+    '3d': { bucketMs: 60 * 60 * 1000, maxBuckets: 72, label: '1H' },
     '7d': { bucketMs: 60 * 60 * 1000, maxBuckets: 168, label: '1H' },
     '14d': { bucketMs: 4 * 60 * 60 * 1000, maxBuckets: 84, label: '4H' },
     '1m': { bucketMs: 12 * 60 * 60 * 1000, maxBuckets: 60, label: '12H' },
@@ -2002,11 +2018,11 @@ return {
       label: '1W'
     }
   };
-  const tlCfg = TIMELINE_CFG[timeframe] || TIMELINE_CFG.all;
+  const tlCfg = validDate ? { bucketMs: 15 * 60 * 1000, maxBuckets: 96, label: '15m' } : (TIMELINE_CFG[timeframe] || TIMELINE_CFG.all);
   const bucketMs = tlCfg.bucketMs;
   const maxBuckets = tlCfg.maxBuckets;
-  const endBucketTs = Math.floor(now / bucketMs) * bucketMs;
-  const startBucketTs = endBucketTs - (maxBuckets - 1) * bucketMs;
+  const endBucketTs = validDate ? (dateEndUtc - bucketMs) : (Math.floor(now / bucketMs) * bucketMs);
+  const startBucketTs = validDate ? dateStartUtc : (endBucketTs - (maxBuckets - 1) * bucketMs);
   const tlMap = new Map();
   for (let bTs = startBucketTs; bTs <= endBucketTs; bTs += bucketMs) {
     tlMap.set(bTs, { ts: bTs, launches: 0, volume: 0, mcapSum: 0, vols: [], breakouts: 0, migrated: 0, top_token: null, graduations: [] });
@@ -2103,6 +2119,7 @@ return {
       buckets: liveTimelineBuckets
     },
     tz_offset_min: tzOffsetMin,
+    date: validDate || null,
     day_hour_matrix: dayHourMatrix,
     best_days_ranking: bestDaysRanking,
     winner_dna: winnerDna,
