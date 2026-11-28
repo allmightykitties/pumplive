@@ -5,10 +5,21 @@
   "main": "server.js",
   "type": "module",
   "scripts": {
+    "build": "node build.js",
     "start": "node server.js",
     "test": "DATABASE_PATH=:memory: node test.js"
   },
-  "keywords": ["pumpfun", "solana", "crypto", "tracker", "livestreams"],
+  "keywords": [
+    "pumpfun",
+    "solana",
+    "crypto",
+    "tracker",
+    "livestreams"
+  ],
   "author": "",
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "javascript-obfuscator": "^5.11.0"
+  }
 }

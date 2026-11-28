@@ -1,9 +1,10 @@
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, statSync } from 'node:fs';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
-import { queryCoins, getStats, getCoinByMint, getAnalytics, getLaunchReadiness, getAlertSettings, saveAlertSettings, markAlertSent } from './db.js';
+import { queryCoins, getStats, getCoinByMint, getAnalytics, getLaunchReadiness, getAlertSettings, saveAlertSettings, markAlertSent, getMyLaunches, addMyLaunch, removeMyLaunch, setLatestSolPriceUsd } from './db.js';
 import { startTracker, stopTracker, trackerStats } from './tracker.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -11,6 +12,95 @@ const __dirname = dirname(__filename);
 
 const PORT = parseInt(process.env.PORT || '8080', 10);
 const HOST = process.env.HOST || '0.0.0.0';
+const IS_PROD = process.env.NODE_ENV === 'production';
+const SESSION_SECRET = randomBytes(32);
+const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
+
+const BLOCKED_BOT_RE = /\b(httrack|wget|curl|python-requests|scrapy|firecrawl|diffbot|gptbot|chatgpt-user|claudebot|anthropic-ai|ccbot|bytespider|perplexitybot|amazonbot|meta-externalagent)\b/i;
+const HEADLESS_BOT_RE = /\b(headlesschrome|playwright|puppeteer)\b/i;
+
+const RATE_BUCKETS = new Map();
+function checkRateLimit(ip, bucketKey, maxPerMin) {
+  const now = Date.now();
+  const key = `${ip}:${bucketKey}`;
+  let arr = RATE_BUCKETS.get(key);
+  if (!arr) {
+    arr = [];
+    RATE_BUCKETS.set(key, arr);
+  }
+  while (arr.length && (now - arr[0]) > 60000) arr.shift();
+  if (arr.length >= maxPerMin) {
+    const retrySec = Math.max(1, Math.ceil((60000 - (now - arr[0])) / 1000));
+    return { allowed: false, retrySec };
+  }
+  arr.push(now);
+  if (RATE_BUCKETS.size > 5000) {
+    const first = RATE_BUCKETS.keys().next().value;
+    if (first) RATE_BUCKETS.delete(first);
+  }
+  return { allowed: true, retrySec: 0 };
+}
+
+function getClientIp(req) {
+  const fwd = req.headers['x-forwarded-for'] || req.headers['fly-client-ip'] || '';
+  if (fwd) return String(fwd).split(',')[0].trim();
+  return req.socket?.remoteAddress || 'unknown';
+}
+
+function signSessionToken(ts = Date.now()) {
+  const payload = String(ts);
+  const sig = createHmac('sha256', SESSION_SECRET).update(payload).digest('hex').slice(0, 32);
+  return `${payload}.${sig}`;
+}
+
+function verifySessionToken(token) {
+  if (!token || typeof token !== 'string') return false;
+  const parts = token.split('.');
+  if (parts.length !== 2) return false;
+  const ts = Number(parts[0]);
+  if (!Number.isFinite(ts) || ts <= 0 || (Date.now() - ts) > SESSION_TTL_MS) return false;
+  const expected = createHmac('sha256', SESSION_SECRET).update(parts[0]).digest('hex').slice(0, 32);
+  const a = Buffer.from(parts[1]);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+function parseCookie(req, name) {
+  const raw = req.headers.cookie || '';
+  for (const part of raw.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx > 0 && part.slice(0, idx).trim() === name) {
+      return decodeURIComponent(part.slice(idx + 1).trim());
+    }
+  }
+  return '';
+}
+
+const CSP_HEADER = [
+  "default-src 'self'",
+  "frame-ancestors 'none'",
+  "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: https: http:",
+  "connect-src 'self' https://api.binance.com https://api.coinbase.com https://api.dexscreener.com https://frontend-api-v3.pump.fun",
+  "font-src 'self' data:"
+].join('; ');
+
+function applySecurityHeaders(headers) {
+  headers['X-Frame-Options'] = 'DENY';
+  headers['X-Content-Type-Options'] = 'nosniff';
+  headers['Referrer-Policy'] = 'strict-origin-when-cross-origin';
+  headers['Content-Security-Policy'] = CSP_HEADER;
+  return headers;
+}
+
+const BUILD_HASH = (() => {
+  try {
+    return createHash('sha256').update(readFileSync(join(__dirname, 'public', 'index.html'))).digest('hex').slice(0, 8);
+  } catch {
+    return String(Date.now());
+  }
+})();
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -22,12 +112,12 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon'
 };
 
-function sendJson(res, statusCode, data) {
-  res.writeHead(statusCode, {
+function sendJson(res, statusCode, data, extraHeaders = {}) {
+  res.writeHead(statusCode, applySecurityHeaders({
     'Content-Type': 'application/json; charset=utf-8',
-    'Access-Control-Allow-Origin': '*',
-    'Cache-Control': 'no-cache, no-store, must-revalidate'
-  });
+    'Cache-Control': 'no-cache, no-store, must-revalidate',
+    ...extraHeaders
+  }));
   res.end(JSON.stringify(data));
 }
 
@@ -104,6 +194,7 @@ async function refreshSolPrice() {
       const ch = parseFloat(d.priceChangePercent);
       if (!isNaN(p) && p > 0) {
         solPriceCache = { price: p, change24h: isNaN(ch) ? 0 : ch, lastUpdated: Date.now() };
+        setLatestSolPriceUsd(p);
       }
     }
   } catch (e) {
@@ -114,6 +205,7 @@ async function refreshSolPrice() {
         const p = parseFloat(d.data?.amount);
         if (!isNaN(p) && p > 0) {
           solPriceCache = { price: p, change24h: solPriceCache.change24h || 0, lastUpdated: Date.now() };
+          setLatestSolPriceUsd(p);
         }
       }
     } catch (e2) {}
@@ -205,7 +297,7 @@ const server = createServer(async (req, res) => {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type'
     });
     return res.end();
@@ -214,7 +306,7 @@ const server = createServer(async (req, res) => {
   const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const pathname = parsedUrl.pathname;
 
-  // Health check for Docker / Cloud platforms
+  // Health check for Docker / Cloud platforms (unauthenticated)
   if (pathname === '/health') {
     const stats = getStats();
     return sendJson(res, 200, {
@@ -223,6 +315,69 @@ const server = createServer(async (req, res) => {
       stats,
       tracker: trackerStats
     });
+  }
+
+  // Strict robots.txt blocking AI / scraping crawlers
+  if (pathname === '/robots.txt') {
+    const robots = [
+      'User-agent: GPTBot', 'Disallow: /',
+      'User-agent: ChatGPT-User', 'Disallow: /',
+      'User-agent: ClaudeBot', 'Disallow: /',
+      'User-agent: anthropic-ai', 'Disallow: /',
+      'User-agent: CCBot', 'Disallow: /',
+      'User-agent: Bytespider', 'Disallow: /',
+      'User-agent: PerplexityBot', 'Disallow: /',
+      'User-agent: Amazonbot', 'Disallow: /',
+      'User-agent: Meta-ExternalAgent', 'Disallow: /',
+      'User-agent: Firecrawl', 'Disallow: /',
+      'User-agent: Diffbot', 'Disallow: /',
+      'User-agent: Scrapy', 'Disallow: /',
+      'User-agent: HTTrack', 'Disallow: /',
+      'User-agent: *', 'Disallow: /api/'
+    ].join('\n') + '\n';
+    res.writeHead(200, applySecurityHeaders({ 'Content-Type': 'text/plain; charset=utf-8' }));
+    return res.end(robots);
+  }
+
+  // Never serve source maps, TypeScript sources, .env, or .git
+  if (/\.(map|ts|env)$/i.test(pathname) || pathname.startsWith('/.git') || pathname.startsWith('/.env')) {
+    res.writeHead(404, applySecurityHeaders({ 'Content-Type': 'text/plain' }));
+    return res.end('Not Found');
+  }
+
+  // Block automated scraper / cloner User-Agents on HTML and /api/*
+  const ua = req.headers['user-agent'] || '';
+  if (BLOCKED_BOT_RE.test(ua) || (IS_PROD && HEADLESS_BOT_RE.test(ua))) {
+    return sendJson(res, 403, { error: 'Forbidden' });
+  }
+
+  // API Hardening: Same-Origin + Ephemeral Session Token + Per-IP Rate Limiting
+  if (pathname.startsWith('/api/')) {
+    const ip = getClientIp(req);
+    const isHeavy = pathname === '/api/analytics' || pathname === '/api/timeline';
+    const rl = checkRateLimit(ip, isHeavy ? 'heavy' : 'api', isHeavy ? 12 : 90);
+    if (!rl.allowed) {
+      return sendJson(res, 429, { error: 'Too Many Requests' }, { 'Retry-After': String(rl.retrySec) });
+    }
+
+    const host = (req.headers.host || '').toLowerCase();
+    const origin = req.headers.origin || '';
+    const referer = req.headers.referer || '';
+    if (origin) {
+      try {
+        if (new URL(origin).host.toLowerCase() !== host) return sendJson(res, 403, { error: 'Forbidden' });
+      } catch { return sendJson(res, 403, { error: 'Forbidden' }); }
+    } else if (referer) {
+      try {
+        if (new URL(referer).host.toLowerCase() !== host) return sendJson(res, 403, { error: 'Forbidden' });
+      } catch { return sendJson(res, 403, { error: 'Forbidden' }); }
+    }
+
+    const hdrToken = req.headers['x-plt-token'] || '';
+    const cookieToken = parseCookie(req, 'plt_sid');
+    if (!verifySessionToken(hdrToken) && !verifySessionToken(cookieToken)) {
+      return sendJson(res, 403, { error: 'Forbidden' });
+    }
   }
 
   // API: Get Coins list with filter/sort/search
@@ -264,9 +419,22 @@ const server = createServer(async (req, res) => {
 
   // API: Get Launch & Volume Analytics
   if (pathname === '/api/analytics') {
-    const timeframe = parsedUrl.searchParams.get('timeframe') || 'all';
-    const analytics = getAnalytics(timeframe);
+    const timeframe = parsedUrl.searchParams.get('timeframe') || parsedUrl.searchParams.get('range') || 'all';
+    const tzOffsetMin = parseInt(parsedUrl.searchParams.get('tzOffsetMin') || '0', 10) || 0;
+    const analytics = getAnalytics(timeframe, undefined, { tzOffsetMin });
     return sendJson(res, 200, analytics);
+  }
+
+  // API: Get Adaptive Live Timeline Buckets
+  if (pathname === '/api/timeline') {
+    const timeframe = parsedUrl.searchParams.get('timeframe') || parsedUrl.searchParams.get('range') || 'all';
+    const tzOffsetMin = parseInt(parsedUrl.searchParams.get('tzOffsetMin') || '0', 10) || 0;
+    const analytics = getAnalytics(timeframe, undefined, { tzOffsetMin });
+    return sendJson(res, 200, {
+      timeframe: analytics.timeframe,
+      coverage: analytics.coverage,
+      live_timeline: analytics.live_timeline
+    });
   }
 
   // API: Get "Is It Safe Now?" Launch Readiness Score
@@ -339,21 +507,54 @@ const server = createServer(async (req, res) => {
     return sendJson(res, 200, coin);
   }
 
-  // Serve Frontend / Static Files
-  let filePath = join(__dirname, 'public', pathname === '/' ? 'index.html' : pathname);
+  // API: My Launches (Personal Creator Fee Tracker)
+  if (pathname === '/api/my-launches') {
+    if (req.method === 'GET') {
+      return sendJson(res, 200, { launches: getMyLaunches() });
+    }
+    if (req.method === 'POST') {
+      try {
+        const body = await readJsonBody(req);
+        const launches = addMyLaunch(body);
+        return sendJson(res, 200, { ok: true, launches });
+      } catch (err) {
+        return sendJson(res, 400, { error: err.message });
+      }
+    }
+    return sendJson(res, 405, { error: 'Method not allowed' });
+  }
+
+  if (pathname.startsWith('/api/my-launches/') && req.method === 'DELETE') {
+    const mint = decodeURIComponent(pathname.slice('/api/my-launches/'.length));
+    const launches = removeMyLaunch(mint);
+    return sendJson(res, 200, { ok: true, launches });
+  }
+
+  // Serve Frontend / Static Files (production uses minified dist/index.html when built)
+  const useDistHtml = IS_PROD && existsSync(join(__dirname, 'public', 'dist', 'index.html'));
+  let filePath = join(__dirname, 'public', pathname === '/' ? (useDistHtml ? 'dist/index.html' : 'index.html') : pathname);
   if (existsSync(filePath) && statSync(filePath).isDirectory()) {
-    filePath = join(filePath, 'index.html');
+    filePath = join(filePath, useDistHtml ? 'dist/index.html' : 'index.html');
   }
   if (!existsSync(filePath) || !filePath.startsWith(join(__dirname, 'public'))) {
-    filePath = join(__dirname, 'public', 'index.html');
+    filePath = join(__dirname, 'public', useDistHtml ? 'dist/index.html' : 'index.html');
   }
 
   try {
     const ext = extname(filePath);
     const contentType = MIME_TYPES[ext] || 'text/html';
-    const content = readFileSync(filePath);
-    const headers = { 'Content-Type': contentType };
-    if (ext === '.html' || ext === '' || ext === '.ico' || ext === '.png' || ext === '.json') {
+    let content = readFileSync(filePath);
+    const headers = applySecurityHeaders({ 'Content-Type': contentType, 'X-Build-Hash': BUILD_HASH });
+    if (ext === '.html' || ext === '') {
+      const tok = signSessionToken();
+      const isHttps = req.headers['x-forwarded-proto'] === 'https' || IS_PROD;
+      headers['Set-Cookie'] = `plt_sid=${encodeURIComponent(tok)}; Path=/; HttpOnly; SameSite=Strict${isHttps ? '; Secure' : ''}`;
+      let htmlStr = content.toString('utf8').replace(/\?v=(?:20261124|20261128)/g, `?v=${BUILD_HASH}`);
+      const allowedDomains = process.env.ALLOWED_DOMAINS ? `<meta name="plt-allowed-hosts" content="${process.env.ALLOWED_DOMAINS}">` : '';
+      htmlStr = htmlStr.replace('<head>', `<head>\n  <meta name="plt-token" content="${tok}">${allowedDomains ? `\n  ${allowedDomains}` : ''}`);
+      content = Buffer.from(htmlStr, 'utf8');
+    }
+    if (ext === '.html' || ext === '' || ext === '.js' || ext === '.css' || ext === '.ico' || ext === '.png' || ext === '.json') {
       headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
       headers['Pragma'] = 'no-cache';
       headers['Expires'] = '0';

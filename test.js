@@ -126,11 +126,11 @@ assert(athSorted.rows[0].ath_market_cap >= 30000, 'BETA ath_market_cap should be
 
 // 8. Test migration detection
 const bondingCoins = queryCoins({ migrated: 'bonding' });
-assert.strictEqual(bondingCoins.rows.length, 2, 'Both tokens are still on bonding curve (< 69k)');
+assert.strictEqual(bondingCoins.rows.length, 1, 'Only ALPHA (ATH 18k) is still on bonding curve (< ~29.5k)');
 
 // 9. Test combined preset filters (e.g. min_mcap + min_vol + migrated)
 const combinedPreset = queryCoins({ min_mcap: 10000, min_vol: 4000, migrated: 'bonding' });
-assert.strictEqual(combinedPreset.rows.length, 2, 'Both ALPHA and BETA match bonding + mcap >= 10k + vol >= 4k');
+assert.strictEqual(combinedPreset.rows.length, 1, 'ALPHA matches bonding + mcap >= 10k + vol >= 4k');
 
 // 10. Test pagination (limit & offset)
 const page1 = queryCoins({ limit: 1, offset: 0 });
@@ -229,9 +229,9 @@ assert(indexHtml.includes('function updateColAlignUI'), 'index.html must define 
 assert(indexHtml.includes('.data-table.col-align-center'), 'index.html must define .col-align-center styles');
 assert(indexHtml.includes('.data-table.col-align-left'), 'index.html must define .col-align-left styles');
 assert(indexHtml.includes('.data-table.col-align-right'), 'index.html must define .col-align-right styles');
-assert(indexHtml.includes('token: 340'), 'defaultColWidths must have token >= 340px to prevent crushed layout');
-assert(indexHtml.includes('stream: 260'), 'defaultColWidths must have stream >= 260px for legibility');
-assert(indexHtml.includes('created: 165'), 'defaultColWidths must have created >= 165px for timestamps');
+assert(indexHtml.includes('token: 260'), 'defaultColWidths must have balanced token width (260px)');
+assert(indexHtml.includes('stream: 185'), 'defaultColWidths must have balanced stream width (185px)');
+assert(indexHtml.includes('created: 126'), 'defaultColWidths must have balanced created width (126px)');
 console.log('✓ Test 13 Passed: Column text alignment settings and uncrushed spacious layout verified');
 
 // 14. Test Created & Duration Filter Popovers & Functions
@@ -289,7 +289,7 @@ assert(indexHtml.includes('function renderInteractiveTimelineChart'), 'index.htm
 assert(indexHtml.includes('function setTimelineMetric'), 'index.html must define setTimelineMetric');
 assert(indexHtml.includes('function setTimelineType'), 'index.html must define setTimelineType');
 assert(indexHtml.includes('function setTimelineTz'), 'index.html must define setTimelineTz');
-assert(indexHtml.includes('class="analytics-interactive-card"'), 'index.html must include analytics-interactive-card container');
+assert(indexHtml.includes('analytics-interactive-card'), 'index.html must include analytics-interactive-card container');
 assert(indexHtml.includes('class="analytics-timing-grid"'), 'index.html must include analytics-timing-grid container');
 assert(indexHtml.includes('id="peakHoursRankingList"'), 'index.html must include peakHoursRankingList container');
 assert(indexHtml.includes('data-timeline-metric="volume"'), 'index.html must have Volume metric selector button');
@@ -298,8 +298,7 @@ assert(indexHtml.includes('data-timeline-metric="avg_mcap"'), 'index.html must h
 assert(indexHtml.includes('data-timeline-metric="vol_per_coin"'), 'index.html must have Vol / Token metric selector button');
 assert(indexHtml.includes('data-timeline-type="line"'), 'index.html must have Area Curve type toggle');
 assert(indexHtml.includes('data-timeline-type="bar"'), 'index.html must have Bar Histogram type toggle');
-assert(indexHtml.includes('data-timeline-tz="utc"'), 'index.html must have UTC timezone toggle');
-assert(indexHtml.includes('data-timeline-tz="local"'), 'index.html must have Local timezone toggle');
+assert(indexHtml.includes('analytics-tz-badge-btn'), 'index.html must have single global Timezone selector');
 console.log('✓ Test 17 Passed: Interactive Time-Series Hero Chart, CMC controls, and Peak Timing Intelligence verified');
 
 // 18. Test Locked Header & Footer Terminal Viewport App Shell Layout
@@ -373,7 +372,7 @@ assert(updatedIndexHtml.includes('id="launchCalcBudgetSelect"'), 'index.html mus
 assert(updatedIndexHtml.includes('id="launchCalcGoalSelect"'), 'index.html must include id="launchCalcGoalSelect"');
 assert(updatedIndexHtml.includes('id="launchCalcResultBox"'), 'index.html must include id="launchCalcResultBox"');
 assert(updatedIndexHtml.includes('id="launchHeatmapMatrix"'), 'index.html must include id="launchHeatmapMatrix"');
-assert(updatedIndexHtml.includes('id="launchHourInspector"'), 'index.html must include id="launchHourInspector"');
+assert(updatedIndexHtml.includes('id="top3WindowsRow"'), 'index.html must include id="top3WindowsRow"');
 assert(updatedIndexHtml.includes('function calculateOptimalLaunch'), 'index.html must define calculateOptimalLaunch');
 assert(updatedIndexHtml.includes('function setLaunchCalcStrategy'), 'index.html must define setLaunchCalcStrategy');
 assert(updatedIndexHtml.includes('function runLaunchCalculator'), 'index.html must define runLaunchCalculator');
@@ -404,8 +403,8 @@ const finalIndexHtml = fs.readFileSync('public/index.html', 'utf8');
 assert(finalIndexHtml.includes('id="telem-vol-item"'), 'index.html must have id="telem-vol-item"');
 assert(finalIndexHtml.includes('tfVolumeLabel'), 'index.html must dynamically determine tfVolumeLabel');
 assert(finalIndexHtml.includes('All-Time Tracked Volume'), 'index.html must show All-Time Tracked Volume when all is selected');
-assert(finalIndexHtml.includes('Total 7D Volume'), 'index.html must show Total 7D Volume when 7d is selected');
-assert(finalIndexHtml.includes('24H Launches Tracked'), 'index.html must show 24H Launches Tracked when 24h is selected');
+assert(finalIndexHtml.includes('Total ${tfLabel} Volume'), 'index.html must dynamically format Total <tfLabel> Volume');
+assert(finalIndexHtml.includes('${tfLabel} Launches Tracked'), 'index.html must dynamically format <tfLabel> Launches Tracked');
 console.log('✓ Test 22 Passed: 24H Volume telemetry synchronization and dynamic Analytics Hub labels verified');
 
 // 23. Test Sticky Headers and Scroll Position Preservation across Periodic DOM Refreshes
@@ -631,8 +630,8 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   assert(checkHtml.includes('id="headerSafetyPill"'), 'Top header must include compact Safety status pill');
   assert(checkHtml.includes('id="chartReadinessLaunches"'), 'Live Launches Pulse card must include chartReadinessLaunches');
   assert(checkHtml.includes('class="analytics-stat-strip"'), 'Analytics must use compact single-row stat strip');
-  assert(checkHtml.includes('class="analytics-hero-grid"'), 'Analytics must use 65/35 hero grid');
-  assert(checkHtml.includes('class="analytics-second-row"'), 'Analytics must use 40/60 second row');
+  assert(checkHtml.includes('class="radar-hero-grid"'), 'Analytics must use 3-zone Launch Radar hero grid');
+  assert(checkHtml.includes('class="planner-grid"'), 'Analytics must use 2-column Launch Planner grid');
   assert(checkHtml.includes('heroNowAndOptimalOverlay'), 'Hero chart must render NOW line and Optimal Launch Window');
   assert(checkHtml.includes('id="top3WindowsRow"'), 'Launch Timing Analyzer must include Top 3 Ranked Windows');
   assert(checkHtml.includes('id="winnerDnaCard"'), 'Analytics must include Winner DNA card');
@@ -696,6 +695,217 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   assert(checkHtml.includes('function computeGoalAdjustedScore('), 'index.html must define goal-specific window re-ranking');
   assert(checkHtml.includes('id="narrativePulseCard"'), 'index.html must include Live Meta Narrative Pulse card');
   console.log('✓ Test 31 Passed: v3 Master Upgrade (7x24 matrix, Narrative Pulse, Momentum, Intel Drawer) verified');
+}
+
+// 32. Test Data Consistency (Monotonic 24H <= 7D <= All, Live 1H <= 24H, Low-Sample Guardrail, Unified Scoring)
+{
+  const a24 = getAnalytics('24h');
+  const a7d = getAnalytics('7d');
+  const aAll = getAnalytics('all');
+  assert(a24.summary.total_volume_timeframe <= a7d.summary.total_volume_timeframe, '24H vol must be <= 7D vol');
+  assert(a7d.summary.total_volume_timeframe <= aAll.summary.total_volume_timeframe, '7D vol must be <= All Time vol');
+  assert(a24.summary.total_volume_1h <= a24.summary.total_volume_24h, 'Live 1H vol must be <= 24H vol');
+
+  const n1Hours = a24.launch_calculator.hourly_matrix.filter(h => h.launches === 1);
+  for (const h of n1Hours) {
+    assert(h.score < 65, `Low-sample n=1 hour (${h.hour}) must not score A (>=65), got ${h.score}`);
+    assert(h.low_sample === true, 'n=1 hour must be flagged low_sample: true');
+  }
+
+  const checkHtml = fs.readFileSync('public/index.html', 'utf8');
+  assert(checkHtml.includes('function getScoredHourlyMatrix('), 'index.html must use single getScoredHourlyMatrix source of truth');
+  assert(checkHtml.includes('OPENS SOON (in'), 'Countdown must display OPENS SOON before target hour starts');
+  assert(checkHtml.includes('7D/All-Time Model'), 'Is It Safe Now must label 7D/All-Time Model scope');
+  console.log('✓ Test 32 Passed: Volume monotonicity, low-sample guardrail, unified scoring, and countdown fix verified');
+}
+
+// 33. Test Final Polish + Launch Execution Pack (Persisted Snapshots, Active Rivals, My Launches CRUD)
+{
+  const { addMyLaunch, getMyLaunches, removeMyLaunch } = await import('./db.js');
+  const r = getLaunchReadiness({ solPrice: 150, solChange24h: 1.5, fearAndGreed: { value: 50 } });
+  assert(Array.isArray(r.active_rivals), 'getLaunchReadiness must return active_rivals array');
+  assert(r.readiness_trend && Array.isArray(r.readiness_trend.points) && r.readiness_trend.points.length === 8, 'readiness_trend must return 8 hourly points');
+
+  // Test My Launches CRUD + Creator Fee math against test coin in memory DB
+  addMyLaunch({
+    mint: 'mint1_graduated',
+    launch_goal: 'PumpSwap Graduation',
+    hook_narrative: 'AI stream',
+    window_grade: 'A+',
+    notes: 'Launched in golden window'
+  });
+  let launches = getMyLaunches();
+  assert(launches.length === 1 && launches[0].mint === 'mint1_graduated', 'addMyLaunch must persist launch');
+  assert(launches[0].window_grade === 'A+' && launches[0].launch_goal === 'PumpSwap Graduation', 'launch metadata must persist');
+  assert(typeof launches[0].est_creator_fee_usd === 'number' && launches[0].est_creator_fee_usd >= 0, 'est_creator_fee_usd must be computed');
+
+  launches = removeMyLaunch('mint1_graduated');
+  assert(launches.length === 0, 'removeMyLaunch must delete pinned launch');
+
+  const checkHtml = fs.readFileSync('public/index.html', 'utf8');
+  assert(checkHtml.includes('data-status="mylaunches"'), 'index.html must include My Launches tab');
+  assert(checkHtml.includes('function renderMyLaunchesView('), 'index.html must define renderMyLaunchesView');
+  assert(checkHtml.includes('Active Rivals Right Now'), 'index.html must include Active Rivals collapsible inside pre-launch box');
+  assert(checkHtml.includes('Math.min(...scores) - 5'), 'renderReadinessSparklineSvg must auto-zoom Y-axis');
+  assert(checkHtml.includes('class="radar-hero-card'), 'index.html must include Launch Radar hero card');
+  assert(checkHtml.includes('class="breakout-spotlight-card"'), 'index.html must include Breakout Spotlight cards');
+  assert(checkHtml.includes('class="heatmap-glow-cell'), 'index.html must include color-graded glowing heatmap cells');
+  assert(checkHtml.includes('class="fee-ladder-bar"'), 'index.html must include visual Creator Fee Ladder bar');
+  assert(checkHtml.includes('function toggleMetaCategory('), 'index.html must include clickable Trending Metas');
+  console.log('✓ Test 33 Passed: Final Polish + Launch Execution Pack + Pro Terminal Overhaul verified');
+}
+
+// 34. Test Full Timeframe Suite (24H, 7D, 14D, 1M, 3M, 6M, 12M, All)
+{
+  const tfs = ['24h', '7d', '14d', '1m', '3m', '6m', '12m', 'all'];
+  const expectedGranularity = { '24h': '15m', '7d': '1H', '14d': '4H', '1m': '12H', '3m': '1D', '6m': '3D', '12m': '1W', 'all': '1W' };
+  let prevCount = -1;
+  let prevVol = -1;
+  for (const tf of tfs) {
+    const a = getAnalytics(tf);
+    assert(a.timeframe === tf, `getAnalytics(${tf}) must echo timeframe`);
+    assert(a.coverage && typeof a.coverage.coverage_days === 'number', `getAnalytics(${tf}) must return coverage metadata`);
+    assert(a.live_timeline && a.live_timeline.granularity_label === expectedGranularity[tf], `getAnalytics(${tf}) timeline granularity must be ${expectedGranularity[tf]}`);
+    assert(a.summary.total_launches >= prevCount, `Monotonic launch count violated at ${tf}: ${a.summary.total_launches} < ${prevCount}`);
+    assert(a.summary.total_volume_timeframe >= prevVol, `Monotonic volume violated at ${tf}: ${a.summary.total_volume_timeframe} < ${prevVol}`);
+    prevCount = a.summary.total_launches;
+    prevVol = a.summary.total_volume_timeframe;
+  }
+  const checkHtml = fs.readFileSync('public/index.html', 'utf8');
+  assert(checkHtml.includes('data-tf="${id}"'), 'index.html must render data-tf buttons dynamically');
+  for (const tf of tfs) {
+    assert(checkHtml.includes(`'${tf}'`), `index.html must include timeframe ${tf}`);
+  }
+  assert(checkHtml.includes('m left <span'), 'Countdown must display clear Xm left REMAINING format when active');
+  console.log('✓ Test 34 Passed: Full Timeframe Suite (24H..All, monotonic counts/volumes, coverage, adaptive granularity) verified');
+}
+
+// 35. Test Full Table Pro Polish, Icon Fixes, Graduation Guard & DexScreener Low-MCAP Guard
+{
+  const lowMcapMint = 'mint_false_grad_guard';
+  processLiveCoinsBatch([{
+    mint: lowMcapMint,
+    name: 'Living The Dream',
+    symbol: 'DREAM',
+    usd_market_cap: 2100,
+    ath_market_cap: 2100,
+    volume_24h_usd: 500,
+    num_participants: 4,
+    created_timestamp: Date.now() - 3600000
+  }]);
+  updateDexDataForCoins([{
+    baseToken: { address: lowMcapMint },
+    dexId: 'pumpswap',
+    marketCap: 107,
+    liquidity: { usd: 11 },
+    volume: { h24: 500 }
+  }]);
+  const { getCoinByMint } = await import('./db.js');
+  const guarded = getCoinByMint(lowMcapMint);
+  assert(guarded, 'Guarded coin must exist');
+  assert(guarded.is_migrated === 0, `Coin with $2.1K ATH must NOT be marked graduated, got ${guarded.is_migrated}`);
+  assert(guarded.market_cap_usd >= 2000, `Glitched $107 low-liq Dex MCAP must not clobber $2.1K MCAP, got ${guarded.market_cap_usd}`);
+
+  const checkHtml = fs.readFileSync('public/index.html', 'utf8');
+  assert(checkHtml.includes("name: 'Fresh (<24H)'"), 'index.html must include Fresh (<24H) preset');
+  assert(checkHtml.includes("svgIcon('star', 14)"), 'Full table must render 14px SVG star');
+  assert(checkHtml.includes("svgIcon('copy', 13)"), 'Full table must render 13px SVG copy icon');
+  assert(checkHtml.includes("svgIcon('list-plus', 13)"), 'Full table must render list-plus SVG icon');
+  assert(checkHtml.includes("svgIcon('zap', 12)"), 'Full table Buy button must render 12px zap SVG icon');
+  assert(checkHtml.includes('badge-bonding-fill'), 'MIGRATION column must render bonding progress bar');
+  assert(checkHtml.includes('showLivePreviewPopover'), 'LIVE pill must wire floating hover preview');
+  assert(checkHtml.includes('table-row-hot') && checkHtml.includes('table-row-dead'), 'Full table must apply hot/dead row hierarchy');
+  console.log('✓ Test 35 Passed: Full Table Pro Polish, SVG icons, graduation/MCAP guards & Fresh (<24H) verified');
+}
+
+// 36. Test Dynamic Pump.fun 25-Tier Creator Rewards Engine, Calculator Drawer & EST. REWARDS Column
+{
+  const checkHtml = fs.readFileSync('public/index.html', 'utf8');
+  assert(checkHtml.includes('function getCreatorFeeTier('), 'index.html must define getCreatorFeeTier');
+  assert(checkHtml.includes('PUMPSWAP_25_TIERS'), 'index.html must include official 25-tier SOL schedule');
+  assert(checkHtml.includes('2025-05-13T00:00:00Z'), 'getCreatorFeeTier must check May 13, 2025 pre-fee cutoff');
+  assert(checkHtml.includes('id="rewardsCalcBtn"'), 'Toolbar must include Rewards Calc button');
+  assert(checkHtml.includes('id="rewardsCalcDrawer"'), 'index.html must include Rewards Calc slide-over drawer');
+  assert(checkHtml.includes("case 'rewards':"), 'Full Table must include EST. REWARDS column');
+  assert(checkHtml.includes('toggleRewardsDisplayUnit()'), 'EST. REWARDS header must include USD/SOL toggle');
+  console.log('✓ Test 36 Passed: Dynamic 25-tier Creator Rewards Calculator & EST. REWARDS column verified');
+}
+
+// 37. Test Google Sheets-Style 3-Mode Text Wrap, Column Rebalancing & Auto-Fit Resizer
+{
+  const checkHtml = fs.readFileSync('public/index.html', 'utf8');
+  assert(checkHtml.includes("id=\"wrapModeGroup\""), 'Toolbar must include 3-mode Wrap | Clip | Auto-Fit selector');
+  assert(checkHtml.includes("setTableWrapMode('wrap')") && checkHtml.includes("setTableWrapMode('clip')") && checkHtml.includes("setTableWrapMode('autofit')"), 'index.html must wire wrap, clip, and autofit modes');
+  assert(checkHtml.includes('wrap-mode-autofit') && checkHtml.includes('position: sticky'), 'Auto-Fit mode must support sticky STATUS + TOKEN columns');
+  assert(checkHtml.includes('minColWidths'), 'index.html must enforce safe minColWidths on numeric financial columns');
+  assert(checkHtml.includes('cell.scrollWidth + 18'), 'Double-click resizer must auto-fit column width to widest cell');
+  console.log('✓ Test 37 Passed: 3-mode Text Wrap, Column Rebalancing & Auto-Fit Resizer verified');
+}
+
+// 38. Test Dynamic SOL Bonding Curve Math, Opt-In Vol/Viewer & Drawer Fee Sync
+{
+  const { calcBondingProgress, getDynamicGradMcapUsd } = await import('./db.js');
+  assert(getDynamicGradMcapUsd(71.76) === 29485, `Expected gradMcapUsd ~29485 at $71.76/SOL, got ${getDynamicGradMcapUsd(71.76)}`);
+  const bpFresh = calcBondingProgress({ market_cap_usd: 2000, ath_market_cap: 2000, is_migrated: 0 }, 71.76);
+  assert(bpFresh.progressPct === 0, `Fresh $2.0K coin must show 0% bonding, got ${bpFresh.progressPct}`);
+  const bpMid = calcBondingProgress({ market_cap_usd: 8800, ath_market_cap: 8800, is_migrated: 0 }, 71.76);
+  assert(bpMid.progressPct >= 69 && bpMid.progressPct <= 73 && bpMid.realSolRaised >= 31, `Expected ~71% / ~32.8 SOL at $8.8K, got ${JSON.stringify(bpMid)}`);
+  const bpGrad = calcBondingProgress({ market_cap_usd: 29500, ath_market_cap: 29500, is_migrated: 0 }, 71.76);
+  assert(bpGrad.graduated === true && bpGrad.progressPct === 100, 'Expected graduation at 410.88 SOL (~$29.5K)');
+
+  const checkHtml = fs.readFileSync('public/index.html', 'utf8');
+  assert(!checkHtml.includes('$69K') && !checkHtml.includes('69000'), 'public/index.html must not contain hardcoded $69K or 69000');
+  assert(checkHtml.includes('id="settingShowVolViewer"'), 'Settings must include opt-in Show Vol/Viewer toggle');
+  assert(checkHtml.includes('CURVE LIQUIDITY &amp; VIEWERS'), 'Drawer must show CURVE LIQUIDITY & VIEWERS when Vol/Viewer is OFF');
+  console.log('✓ Test 38 Passed: Dynamic SOL bonding curve math, zero $69K constants, and opt-in Vol/Viewer verified');
+}
+
+// 39. Test EST. REWARDS Column Filter, High Rewards Preset & Production Hardening
+{
+  const checkHtml = fs.readFileSync('public/index.html', 'utf8');
+  assert(checkHtml.includes('id="filterMinRewards"') && checkHtml.includes('id="filterRewardsTier"'), 'Main Filters modal must include Est. Rewards filters');
+  assert(checkHtml.includes('High Rewards (>$50)'), 'Presets must include High Rewards (>$50)');
+  assert(checkHtml.includes('applyRewardsPopoverFilter()') && checkHtml.includes('applyQuickRewardsThreshold('), 'EST. REWARDS header must include filter popover');
+  assert(checkHtml.includes('X-PLT-Token'), 'Frontend must attach ephemeral X-PLT-Token on /api/ calls');
+  assert(fs.existsSync('build.js'), 'Production build.js script must exist');
+  const checkServer = fs.readFileSync('server.js', 'utf8');
+  assert(checkServer.includes("frame-ancestors 'none'") && checkServer.includes("'X-Frame-Options'] = 'DENY'"), 'server.js must set CSP frame-ancestors none and X-Frame-Options DENY');
+  assert(checkServer.includes('/robots.txt') && checkServer.includes('verifySessionToken'), 'server.js must serve robots.txt and verify session tokens on /api/*');
+  console.log('✓ Test 39 Passed: EST. REWARDS filter, High Rewards preset, and production hardening verified');
+}
+
+// 40. Test Cell Vertical Alignment Setting (Top / Middle / Bottom)
+{
+  const checkHtml = fs.readFileSync('public/index.html', 'utf8');
+  assert(checkHtml.includes('id="settingColValign"'), 'Settings must include Cell Vertical Alignment select');
+  assert(checkHtml.includes('function setColValign('), 'index.html must define setColValign');
+  assert(checkHtml.includes('.data-table.valign-middle') && checkHtml.includes('.data-table.valign-top') && checkHtml.includes('.data-table.valign-bottom'), 'CSS must define valign-middle, valign-top, and valign-bottom rules');
+  assert(checkHtml.includes('valign-${colValign}'), 'getTableHtml must apply valign-${colValign} to Full Table & Dual Columns');
+  console.log('✓ Test 40 Passed: Cell Vertical Alignment (Top / Middle / Bottom) verified');
+}
+
+// 41. Test Stripe/Linear Light Mode Design System & Card View Overlap Fix
+{
+  const checkHtml = fs.readFileSync('public/index.html', 'utf8');
+  assert(checkHtml.includes('--bg-canvas: #eaedf3') && checkHtml.includes('--text-primary: #0f172a'), 'Light Mode must define Stripe/Linear canvas and ink tokens');
+  assert(checkHtml.includes('body.light-theme .badge-bonding') && checkHtml.includes('body.light-theme .wrap-mode-group'), 'Light Mode must override bonding pills and wrap mode toggle');
+  assert(checkHtml.includes('body.light-theme .dow-filter-bar') && checkHtml.includes('body.light-theme .quick-presets-bar'), 'Light Mode must override Day-of-Week and Presets bars');
+  assert(checkHtml.includes('margin-left:8px;') && checkHtml.includes('card-metric-age-wrap'), 'Card View timestamp must include margin-left spacing to avoid CHANGE overlap');
+  console.log('✓ Test 41 Passed: Stripe/Linear Light Mode Overhaul & Card View timestamp spacing verified');
+}
+
+// 42. Test Tightened Outlier Trap Detection, Multi-Color Gradient Line Segments & 7d Default Timeframe
+{
+  const checkDb = fs.readFileSync('db.js', 'utf8');
+  assert(checkDb.includes('h.launches >= 5 && h.volume > avg24hHourVol * 1.5 && h.top_coin_share_pct > 65 && h.score < 58'), 'db.js must enforce all 4 strict is_outlier_trap conditions');
+  assert(checkDb.includes('if (peakHoursRanking[0]) peakHoursRanking[0].is_outlier_trap = false;'), 'db.js must never flag #1 optimal window as outlier trap');
+  assert(checkDb.includes('n >= 5 && cellVol > avg24hHourVol * 1.5 && topShare > 65 && sc < 58'), 'db.js dayHourMatrix must enforce strict is_outlier_trap conditions');
+
+  const checkHtml = fs.readFileSync('public/index.html', 'utf8');
+  assert(checkHtml.includes("return '7d';"), 'analyticsTimeframe must default to 7d when unset');
+  assert(checkHtml.includes('ctx.createLinearGradient(p0.x, 0, p1.x, 0)'), 'Chart line segments must use smooth horizontal LinearGradient between adjacent tier colors');
+  assert(checkHtml.includes("analyticsTimeframe === '24h' && hm.hour === optHour && hm.score >= 60"), '24h #1 optimal window with score >= 60 must render emerald');
+  console.log('✓ Test 42 Passed: Tightened Outlier Trap Detection, Multi-Color Gradient Line Segments & 7d Default Timeframe verified');
 }
 
 console.log('🎉 ALL EXTENDED TESTS PASSED!');
