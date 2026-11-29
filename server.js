@@ -307,10 +307,12 @@ const server = createServer(async (req, res) => {
   const pathname = parsedUrl.pathname;
 
   // Health check for Docker / Cloud platforms (unauthenticated)
-  if (pathname === '/health') {
+  if (pathname === '/health' || pathname === '/api/health') {
     const stats = getStats();
     return sendJson(res, 200, {
-      status: 'ok',
+      status: trackerStats.status === 'stalled' ? 'degraded' : 'ok',
+      pollerStatus: trackerStats.status,
+      lastSyncAgoSec: trackerStats.lastSyncAgoSec,
       uptime_sec: Math.round(process.uptime()),
       stats,
       tracker: trackerStats
@@ -407,6 +409,8 @@ const server = createServer(async (req, res) => {
       ...stats,
       sol_price: solPriceCache.price,
       sol_change_24h: solPriceCache.change24h,
+      pollerStatus: trackerStats.status,
+      lastSyncAgoSec: trackerStats.lastSyncAgoSec,
       tracker: trackerStats,
       market_status: marketStatusCache
     });
@@ -444,9 +448,14 @@ const server = createServer(async (req, res) => {
 
   // API: Get "Is It Safe Now?" Launch Readiness Score
   if (pathname === '/api/launch-readiness') {
+    const qPrice = parseFloat(parsedUrl.searchParams.get('solPrice')) || solPriceCache.price;
+    const qChgParam = parsedUrl.searchParams.get('solChange24h');
+    const qChg = (qChgParam !== null && qChgParam !== '' && !isNaN(parseFloat(qChgParam)))
+      ? parseFloat(qChgParam)
+      : solPriceCache.change24h;
     const readiness = getLaunchReadiness({
-      solPrice: solPriceCache.price,
-      solChange24h: solPriceCache.change24h,
+      solPrice: qPrice,
+      solChange24h: qChg,
       fearAndGreed: marketStatusCache.fear_and_greed
     });
     return sendJson(res, 200, readiness);
@@ -555,8 +564,7 @@ const server = createServer(async (req, res) => {
       const isHttps = req.headers['x-forwarded-proto'] === 'https' || IS_PROD;
       headers['Set-Cookie'] = `plt_sid=${encodeURIComponent(tok)}; Path=/; HttpOnly; SameSite=Strict${isHttps ? '; Secure' : ''}`;
       let htmlStr = content.toString('utf8').replace(/\?v=(?:20261124|20261128)/g, `?v=${BUILD_HASH}`);
-      const allowedDomains = process.env.ALLOWED_DOMAINS ? `<meta name="plt-allowed-hosts" content="${process.env.ALLOWED_DOMAINS}">` : '';
-      htmlStr = htmlStr.replace('<head>', `<head>\n  <meta name="plt-token" content="${tok}">${allowedDomains ? `\n  ${allowedDomains}` : ''}`);
+      htmlStr = htmlStr.replace('<head>', `<head>\n  <meta name="plt-token" content="${tok}">`);
       content = Buffer.from(htmlStr, 'utf8');
     }
     if (ext === '.html' || ext === '' || ext === '.js' || ext === '.css' || ext === '.ico' || ext === '.png' || ext === '.json') {

@@ -135,6 +135,14 @@ for (const [col, type] of newCols) {
     } catch {}
   }
 }
+
+// Reconcile any legacy coins that ended but have stream_ended_at IS NULL
+try {
+  db.exec(`
+    UPDATE coins SET stream_ended_at = COALESCE(last_seen_live_at, updated_at, created_timestamp, ${Date.now()})
+    WHERE (is_currently_live = 0 OR is_currently_live IS NULL) AND stream_ended_at IS NULL;
+  `);
+} catch (e) {}
 export const PUMP_GRAD_MCAP_SOL = 410.88;
 let latestSolPriceUsd = 71.76;
 
@@ -1081,7 +1089,7 @@ export function queryCoins({
   if (status === 'live') {
     whereClauses.push('is_currently_live = 1');
   } else if (status === 'ended') {
-    whereClauses.push('is_currently_live = 0 AND stream_ended_at IS NOT NULL');
+    whereClauses.push('COALESCE(is_currently_live, 0) = 0');
   }
 
   const gradMcap = getDynamicGradMcapUsd();
@@ -1270,10 +1278,11 @@ export function getLive1hVolume(now = Date.now()) {
 
 export function getStats(now = Date.now()) {
   const cutoff24h = now - 24 * 3600 * 1000;
+  cleanupZombieLiveStreams(now);
 
   const row = db.prepare(`
     SELECT
-      COUNT(CASE WHEN is_currently_live = 0 AND stream_ended_at IS NOT NULL THEN 1 END) as ended_count,
+      COUNT(CASE WHEN COALESCE(is_currently_live, 0) = 0 THEN 1 END) as ended_count,
       COUNT(*) as total_tracked,
       COALESCE(SUM(CASE WHEN created_timestamp >= ? OR (created_timestamp < 10000000000 AND created_timestamp * 1000 >= ?) THEN volume_24h_usd ELSE 0 END), 0) as total_volume_24h,
       COALESCE(SUM(volume_24h_usd), 0) as all_time_volume_24h,
@@ -1289,18 +1298,21 @@ export function getStats(now = Date.now()) {
     FROM coins WHERE is_currently_live = 1
   `).all();
 
-  let live_count = 0;
+  const live_count = liveRows.length;
   let active_live_count = 0;
   for (const r of liveRows) {
-    if (isActiveLiveStream(r, now, { requireTradingVolume: false })) {
-      live_count++;
-      if (isActiveLiveStream(r, now, { requireTradingVolume: true })) {
-        active_live_count++;
-      }
+    if (isActiveLiveStream(r, now, { requireTradingVolume: true })) {
+      active_live_count++;
     }
   }
-return {
-    ...(row || { ended_count: 0, total_tracked: 0, total_volume_24h: 0, all_time_volume_24h: 0, max_peak_viewers: 0 }),
+
+  const total_tracked = Number(row?.total_tracked || 0);
+  const ended_count = Math.max(0, total_tracked - live_count);
+
+  return {
+    ...(row || { total_tracked: 0, total_volume_24h: 0, all_time_volume_24h: 0, max_peak_viewers: 0 }),
+    ended_count,
+    total_tracked,
     total_volume_1h,
     live_count,
     active_live_count
@@ -2191,7 +2203,7 @@ return {
       ath_mcap_usd: Math.round(ath),
       peak_mcap_usd: Math.round(peakMc),
       vol_usd: Math.round(vol),
-      vol_1h_usd: Math.round(Number(c.volume_1h_usd || 0)),
+      vol_1h_usd: (tsMs > 0 && (now - tsMs) > 3600000 && Math.round(Number(c.volume_1h_usd || 0)) >= Math.round(vol)) ? 0 : Math.round(Number(c.volume_1h_usd || 0)),
       num_participants: Number(c.num_participants || 0),
       social_twitter: c.social_twitter || null,
       social_telegram: c.social_telegram || null,

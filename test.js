@@ -935,4 +935,28 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   console.log('✓ Test 44 Passed: Switchable Time Range / Day-of-Week Bar, 3D Window & Trap Staggering verified');
 }
 
+// 45. Test Live Poller Watchdog, Ghost Coin Reconciliation, Tooltip Clamping & Removal of Unauthorized Mirror Lockout
+{
+  const checkTracker = fs.readFileSync('tracker.js', 'utf8');
+  assert(checkTracker.includes('runPollerWatchdog') && checkTracker.includes('AbortController'), 'tracker.js must implement runPollerWatchdog and AbortController timeout');
+  assert(checkTracker.includes('get status()') && checkTracker.includes('lastSyncAgoSec'), 'trackerStats must expose status and lastSyncAgoSec');
+
+  const checkServer = fs.readFileSync('server.js', 'utf8');
+  assert(checkServer.includes('pollerStatus') && checkServer.includes('lastSyncAgoSec'), 'server.js must expose pollerStatus and lastSyncAgoSec in health and stats endpoints');
+  assert(!checkServer.includes('plt-allowed-hosts'), 'server.js must not inject plt-allowed-hosts');
+
+  const checkDb = fs.readFileSync('db.js', 'utf8');
+  assert(checkDb.includes('COALESCE(is_currently_live, 0) = 0'), 'db.js queryCoins must filter ended coins by COALESCE(is_currently_live, 0) = 0');
+  const stats = getStats();
+  assert(stats.ended_count + stats.live_count === stats.total_tracked, `Stats live (${stats.live_count}) + ended (${stats.ended_count}) must equal total (${stats.total_tracked})`);
+
+  const checkHtml = fs.readFileSync('public/index.html', 'utf8');
+  assert(!checkHtml.includes('Unauthorized Mirror'), 'public/index.html must not contain Unauthorized Mirror blocker');
+  assert(!checkHtml.includes('Unauthorized domain'), 'public/index.html must not contain Unauthorized domain throw');
+  assert(checkHtml.includes('id="pollerDelayPill"'), 'public/index.html must include poller delay pill');
+  assert(checkHtml.includes('Chart.Tooltip.positioners.topClamped'), 'public/index.html must register topClamped tooltip positioner');
+  assert(checkHtml.includes('Math.min(chartArea.bottom - 22, chartPointer.y - 8)'), 'public/index.html must clamp Y-axis crosshair pill above bottom tick label');
+  console.log('✓ Test 45 Passed: Live Poller Watchdog, Ghost Coin Reconciliation, Tooltip Clamping & Removal of Unauthorized Mirror Lockout verified');
+}
+
 console.log('🎉 ALL EXTENDED TESTS PASSED!');

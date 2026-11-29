@@ -565,6 +565,11 @@
     body.light-theme .telemetry-divider {
       background: #e2e8f0 !important;
     }
+    body.light-theme #pollerDelayPill {
+      color: #b45309 !important;
+      background: #fef3c7 !important;
+      border-color: #fde68a !important;
+    }
     body.light-theme .market-status-popover {
       background: #ffffff !important;
       border: 1px solid #e2e8f0 !important;
@@ -1398,6 +1403,7 @@
       position: relative;
       width: 100%;
       height: 320px;
+      overflow: visible;
     }
 
     .analytics-tz-badge-btn {
@@ -5671,6 +5677,7 @@
             <span class="telemetry-label">24H VOL</span>
             <span class="telemetry-val text-green" id="stat-vol">--</span>
           </div>
+          <span id="pollerDelayPill" style="display:none; font-size:10px; font-weight:700; color:#fbbf24; background:rgba(251,191,36,0.12); border:1px solid rgba(251,191,36,0.3); padding:1px 6px; border-radius:9999px; margin-left:4px; vertical-align:middle;">Feed Delayed</span>
         </div>
 
         <!-- Action Buttons -->
@@ -6421,16 +6428,6 @@
   <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
   <script>
     (function() {
-      const hn = (window.location.hostname || '').toLowerCase();
-      const envHostsRaw = document.querySelector('meta[name="plt-allowed-hosts"]')?.getAttribute('content') || '';
-      if (envHostsRaw) {
-        const allowList = envHostsRaw.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
-        const isAllowed = allowList.includes(hn) || hn === 'localhost' || hn === '127.0.0.1' || hn === '0.0.0.0' || hn.endsWith('.fly.dev');
-        if (!isAllowed) {
-          document.body.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100vh;background:#06090f;color:#94a3b8;font-family:sans-serif;text-align:center;padding:24px;"><div><h2 style="color:var(--accent-red);margin-bottom:8px;">Unauthorized Mirror</h2><p>PumpLiveTracker is only authorized to run on its official domain.</p></div></div>';
-          throw new Error('Unauthorized domain');
-        }
-      }
       const origFetch = window.fetch.bind(window);
       window.fetch = function(input, init) {
         const url = typeof input === 'string' ? input : (input && input.url) || '';
@@ -8624,6 +8621,7 @@
         const solEl = document.getElementById('stat-sol-price');
         if (solEl && stats.sol_price) {
           window.liveSolPriceUsd = Number(stats.sol_price);
+          window.liveSolChange24h = Number(stats.sol_change_24h || 0);
           const sign = stats.sol_change_24h >= 0 ? '+' : '';
           const cls = stats.sol_change_24h >= 0 ? 'text-green' : 'text-red';
           solEl.innerHTML = `$${Number(stats.sol_price).toFixed(2)} <span class="sol-change ${cls}">${sign}${Number(stats.sol_change_24h || 0).toFixed(1)}%</span>`;
@@ -8635,12 +8633,24 @@
               const ch = parseFloat(d.priceChangePercent);
               if (solEl && p > 0) {
                 window.liveSolPriceUsd = p;
+                window.liveSolChange24h = ch;
                 const sign = ch >= 0 ? '+' : '';
                 const cls = ch >= 0 ? 'text-green' : 'text-red';
                 solEl.innerHTML = `$${p.toFixed(2)} <span class="sol-change ${cls}">${sign}${ch.toFixed(1)}%</span>`;
               }
             })
             .catch(() => {});
+        }
+        const delayPill = document.getElementById('pollerDelayPill');
+        if (delayPill) {
+          const isStalled = stats.pollerStatus === 'stalled' || (stats.lastSyncAgoSec && stats.lastSyncAgoSec > 300);
+          if (isStalled) {
+            const minAgo = Math.max(1, Math.round((stats.lastSyncAgoSec || 300) / 60));
+            delayPill.textContent = `Feed Delayed (${minAgo}m)`;
+            delayPill.style.display = 'inline-block';
+          } else {
+            delayPill.style.display = 'none';
+          }
         }
         const liveEl = document.getElementById('stat-live');
         if (liveEl) liveEl.textContent = stats.live_count || 0;
@@ -10169,31 +10179,33 @@
     }
 
     function getDayAwareNextWindow(r) {
-      if (radarWindowMode !== 'day_aware' || !lastAnalyticsData?.day_hour_matrix) return r?.next_window || null;
-      const dhm = lastAnalyticsData.day_hour_matrix;
-      const todayDow = getLocalTodayDow();
-      const nowLocalH = getLocalNowHour();
-      const nowM = new Date().getUTCMinutes();
-      for (let offsetH = 0; offsetH < 24; offsetH++) {
-        const localH = (nowLocalH + offsetH) % 24;
-        const dow = (nowLocalH + offsetH >= 24) ? (todayDow + 1) % 7 : todayDow;
-        const cell = dhm[dow]?.hours?.[localH];
-        if (cell && cell.score >= 60 && cell.launches > 0) {
-          const minsUntil = offsetH === 0 ? 0 : (offsetH * 60 - nowM);
-          return {
-            hour_utc: cell.utc_hour,
-            score: cell.score,
-            grade: cell.grade,
-            migration_rate: cell.migration_rate,
-            breakout_rate: cell.breakout_rate,
-            median_vol: cell.median_vol,
-            est_creator_fee_usd: cell.est_creator_fee_bonding,
-            minutes_until: Math.max(0, minsUntil),
-            day_label: DAY_NAMES_SHORT[dow]
-          };
+      if (radarWindowMode === 'day_aware' && lastAnalyticsData?.day_hour_matrix) {
+        const dhm = lastAnalyticsData.day_hour_matrix;
+        const todayDow = getLocalTodayDow();
+        const nowLocalH = getLocalNowHour();
+        const nowM = new Date().getUTCMinutes();
+        for (let offsetH = 0; offsetH < 24; offsetH++) {
+          const localH = (nowLocalH + offsetH) % 24;
+          const dow = (nowLocalH + offsetH >= 24) ? (todayDow + 1) % 7 : todayDow;
+          const cell = dhm[dow]?.hours?.[localH];
+          if (cell && cell.score >= 60 && cell.launches > 0) {
+            const minsUntil = offsetH === 0 ? 0 : (offsetH * 60 - nowM);
+            return {
+              hour_utc: cell.utc_hour,
+              score: cell.score,
+              grade: cell.grade,
+              migration_rate: cell.migration_rate,
+              breakout_rate: cell.breakout_rate,
+              median_vol: cell.median_vol,
+              est_creator_fee_usd: cell.est_creator_fee_bonding,
+              minutes_until: Math.max(0, minsUntil),
+              day_label: DAY_NAMES_SHORT[dow],
+              scope_label: 'Today/Day Profile'
+            };
+          }
         }
       }
-      return r?.next_window || null;
+      return r?.next_window ? { ...r.next_window, scope_label: '7D/All-Days' } : null;
     }
     let chartYZoomFactor = 1.0;
     let isChartDragging = false;
@@ -11243,7 +11255,15 @@
 
     async function fetchLaunchReadiness(forceRender = false) {
       try {
-        const res = await fetch('/api/launch-readiness');
+        const queryParams = new URLSearchParams();
+        if (typeof window.liveSolPriceUsd === 'number' && Number.isFinite(window.liveSolPriceUsd) && window.liveSolPriceUsd > 0) {
+          queryParams.set('solPrice', window.liveSolPriceUsd.toFixed(2));
+        }
+        if (typeof window.liveSolChange24h === 'number' && Number.isFinite(window.liveSolChange24h)) {
+          queryParams.set('solChange24h', window.liveSolChange24h.toFixed(2));
+        }
+        const qs = queryParams.toString();
+        const res = await fetch('/api/launch-readiness' + (qs ? `?${qs}` : ''));
         if (!res.ok) return null;
         lastReadinessData = await res.json();
         updateHeaderSafetyPill(lastReadinessData);
@@ -11347,14 +11367,20 @@
         const icon = sig.status === 'ok' ? '●' : (sig.status === 'warn' ? '◐' : '○');
         const pct = sig.max > 0 ? Math.round((sig.score / sig.max) * 100) : 0;
         const shortLbl = sig.key === 'survival' ? 'Fresh Survival' : (sig.key === 'volume' ? 'Live Vol' : (sig.key === 'macro' ? 'Macro & SOL' : 'Crowding'));
+        let sigText = sig.text;
+        if (sig.key === 'macro' && typeof window.liveSolChange24h === 'number' && Number.isFinite(window.liveSolChange24h)) {
+          const sign = window.liveSolChange24h >= 0 ? '+' : '';
+          const fngText = r.fear_and_greed?.label ? `${r.fear_and_greed.label} (${r.fear_and_greed.value})` : 'Neutral';
+          sigText = `${fngText} • SOL ${sign}${window.liveSolChange24h.toFixed(1)}%`;
+        }
         return `
-          <div class="radar-sig-chip" title="${escapeHtml(sig.label)}: ${escapeHtml(sig.text)}">
+          <div class="radar-sig-chip" title="${escapeHtml(sig.label)}: ${escapeHtml(sigText)}">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
               <span style="font-size:11px; font-weight:700; color:var(--text);"><span style="color:${barColor};">${icon}</span> ${shortLbl}</span>
               <span style="font-size:11px; font-weight:800; color:${barColor}; font-variant-numeric:tabular-nums;">${sig.score}/${sig.max}</span>
             </div>
             <div class="radar-sig-bar-track"><div class="radar-sig-bar-fill" style="width:${pct}%; background:${barColor};"></div></div>
-            <div style="font-size:10.5px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(sig.text)}</div>
+            <div style="font-size:10.5px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(sigText)}</div>
           </div>
         `;
       }).join('');
@@ -11414,7 +11440,7 @@
                   <button class="analytics-pill-btn ${launchAlertsConfig.window15m ? 'active' : ''}" onclick="toggleLaunchAlert('window15m')" style="font-size:10.5px; padding:3px 9px;">
                     ${svgIcon("bell", 12)} ${launchAlertsConfig.window15m ? 'Alert ON' : 'Alert'}
                   </button>
-                  ${mom ? `<span style="font-size:10px; font-weight:700; color:${mom.vol_delta_pct >= 0 ? '#00FFA3' : '#fbbf24'};">${escapeHtml(mom.label)}</span>` : ''}
+                  ${mom ? `<span style="font-size:10px; font-weight:700; color:${(mom.label && mom.label.includes('0 launches')) ? '#fbbf24' : (mom.vol_delta_pct >= 0 ? '#00FFA3' : '#fbbf24')};">${escapeHtml(mom.label)}</span>` : ''}
                 </div>
               </div>
               <div class="radar-sig-bar-track" style="height:5px;">
@@ -11494,6 +11520,7 @@
               const estFees = pulseTier.eligible ? (vol24 * pulseTier.rate) : 0;
               const bp = getBondingProgress({ mcap_usd: mcapVal, ath_mcap_usd: athVal, is_migrated: item.is_migrated ? 1 : 0 });
               const bondPct = bp.progressPct;
+              const vol1hVal = (item.age_min > 60 && (item.vol_1h_usd || 0) >= vol24) ? 0 : (item.vol_1h_usd || 0);
               return `
                 <div class="breakout-spotlight-card" onclick="openTokenIntelDrawer('${escapeHtml(item.mint)}')">
                   <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
@@ -11510,7 +11537,7 @@
                     <div style="text-align:right; font-variant-numeric:tabular-nums; flex-shrink:0;">
                       <div style="font-size:9px; font-weight:700; color:var(--text-muted); letter-spacing:0.04em;">24H VOL</div>
                       <div style="font-size:15px; font-weight:900; color:var(--accent-green); line-height:1.1;">${formatUsd(vol24)}</div>
-                      <div style="font-size:10px; color:var(--accent-cyan); font-weight:700; margin-top:2px;">1H: ${formatUsd(item.vol_1h_usd || 0)}</div>
+                      <div style="font-size:10px; color:var(--accent-cyan); font-weight:700; margin-top:2px;">1H: ${formatUsd(vol1hVal)}</div>
                     </div>
                   </div>
                   <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; white-space:nowrap; font-size:10.5px; color:var(--text-muted); font-variant-numeric:tabular-nums;">
@@ -13592,14 +13619,15 @@
             const yTxt = formatVal(Math.max(0, yVal));
             c.font = '700 9.5px ui-monospace, monospace';
             const yW = c.measureText(yTxt).width + 10;
+            const pillY = Math.max(chartArea.top + 2, Math.min(chartArea.bottom - 22, chartPointer.y - 8));
             c.fillStyle = 'rgba(15, 23, 42, 0.92)';
             c.beginPath();
-            c.roundRect(Math.max(2, chartArea.left - yW - 4), chartPointer.y - 8, yW, 16, 4);
+            c.roundRect(Math.max(2, chartArea.left - yW - 4), pillY, yW, 16, 4);
             c.fill();
             c.fillStyle = '#e2e8f0';
             c.textAlign = 'center';
             c.textBaseline = 'middle';
-            c.fillText(yTxt, Math.max(2, chartArea.left - yW - 4) + yW / 2, chartPointer.y);
+            c.fillText(yTxt, Math.max(2, chartArea.left - yW - 4) + yW / 2, pillY + 8);
 
             const xIdx = Math.max(0, Math.min(totalLen - 1, Math.round(xScale.getValueForPixel(chartPointer.x))));
             const xTxt = labels[xIdx] || '';
@@ -13709,6 +13737,20 @@
       };
       const cleanYMax = isLog ? rawYMax : niceCeil(rawYMax);
 
+      if (typeof Chart !== 'undefined' && Chart.Tooltip && Chart.Tooltip.positioners && !Chart.Tooltip.positioners.topClamped) {
+        Chart.Tooltip.positioners.topClamped = function(items, eventPosition) {
+          const pos = Chart.Tooltip.positioners.average.call(this, items, eventPosition);
+          if (!pos) return false;
+          const chart = this.chart;
+          const area = chart.chartArea;
+          const clampedY = pos.y < (area.top + 130) ? (pos.y + 110) : pos.y;
+          return {
+            x: Math.max(area.left + 70, Math.min(area.right - 70, pos.x)),
+            y: Math.max(area.top + 12, clampedY)
+          };
+        };
+      }
+
       analyticsActiveCharts.timelineInteractive = new Chart(canvas, {
         type: chartType,
         data: { labels, datasets },
@@ -13716,7 +13758,7 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          layout: { padding: { top: 8 } },
+          layout: { padding: { top: 28, left: 4, right: 8, bottom: 4 } },
           interaction: {
             mode: 'index',
             intersect: false
@@ -13741,6 +13783,7 @@
           plugins: {
             legend: { display: false },
             tooltip: {
+              position: 'topClamped',
               animation: { duration: 0 },
               backgroundColor: tooltipBg,
               titleColor: tooltipText,

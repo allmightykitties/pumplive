@@ -565,6 +565,11 @@
     body.light-theme .telemetry-divider {
       background: #e2e8f0 !important;
     }
+    body.light-theme #pollerDelayPill {
+      color: #b45309 !important;
+      background: #fef3c7 !important;
+      border-color: #fde68a !important;
+    }
     body.light-theme .market-status-popover {
       background: #ffffff !important;
       border: 1px solid #e2e8f0 !important;
@@ -1398,6 +1403,7 @@
       position: relative;
       width: 100%;
       height: 320px;
+      overflow: visible;
     }
 
     .analytics-tz-badge-btn {
@@ -5671,6 +5677,7 @@
             <span class="telemetry-label">24H VOL</span>
             <span class="telemetry-val text-green" id="stat-vol">--</span>
           </div>
+          <span id="pollerDelayPill" style="display:none; font-size:10px; font-weight:700; color:#fbbf24; background:rgba(251,191,36,0.12); border:1px solid rgba(251,191,36,0.3); padding:1px 6px; border-radius:9999px; margin-left:4px; vertical-align:middle;">Feed Delayed</span>
         </div>
 
         
@@ -6419,6 +6426,6 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
-  <script src="/dist/app.89bd450419.js?v=89bd450419" defer></script>
+  <script src="/dist/app.1a96323c22.js?v=1a96323c22" defer></script>
 </body>
 </html>

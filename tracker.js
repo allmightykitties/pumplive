@@ -22,26 +22,92 @@ const HEADERS = {
 let liveTimer = null;
 let dexTimer = null;
 let historyTimer = null;
+let watchdogTimer = null;
 let isPollingLive = false;
+let pollingLiveStartedAt = 0;
 let isPollingDex = false;
 let isPollingHistory = false;
 let gtBackoffUntil = 0;
+let baseLiveIntervalMs = 12000;
+let currentLiveIntervalMs = 12000;
 
 export const trackerStats = {
   lastLivePoll: 0,
+  lastSuccessfulIngestAt: 0,
   lastDexPoll: 0,
   lastHistoryPoll: 0,
   totalLivePolls: 0,
+  totalSuccessfulIngests: 0,
   consecutiveLiveErrors: 0,
-  lastError: null
+  lastError: null,
+  get status() {
+    const now = Date.now();
+    const last = this.lastSuccessfulIngestAt || 0;
+    if (last === 0) return this.totalLivePolls > 0 ? (this.consecutiveLiveErrors > 0 ? 'degraded' : 'healthy') : 'starting';
+    const elapsed = now - last;
+    if (elapsed > 5 * 60 * 1000 || this.consecutiveLiveErrors >= 5) return 'stalled';
+    if (elapsed > 2 * 60 * 1000 || this.consecutiveLiveErrors >= 2) return 'degraded';
+    return 'healthy';
+  },
+  get lastSyncAgoSec() {
+    const last = this.lastSuccessfulIngestAt || 0;
+    return last > 0 ? Math.max(0, Math.round((Date.now() - last) / 1000)) : null;
+  },
+  toJSON() {
+    return {
+      lastLivePoll: this.lastLivePoll,
+      lastSuccessfulIngestAt: this.lastSuccessfulIngestAt,
+      lastDexPoll: this.lastDexPoll,
+      lastHistoryPoll: this.lastHistoryPoll,
+      totalLivePolls: this.totalLivePolls,
+      totalSuccessfulIngests: this.totalSuccessfulIngests,
+      consecutiveLiveErrors: this.consecutiveLiveErrors,
+      lastError: this.lastError,
+      status: this.status,
+      pollerStatus: this.status,
+      lastSyncAgoSec: this.lastSyncAgoSec
+    };
+  }
 };
 
+function handleLivePollFailure() {
+  const errs = trackerStats.consecutiveLiveErrors;
+  currentLiveIntervalMs = Math.min(60000, Math.round(baseLiveIntervalMs * Math.pow(1.5, Math.min(errs, 4))));
+  resetLiveTimer(currentLiveIntervalMs);
+}
+
+function resetLiveTimer(intervalMs) {
+  if (liveTimer) clearInterval(liveTimer);
+  liveTimer = setInterval(fetchLiveCoins, intervalMs);
+}
+
 export async function fetchLiveCoins() {
+  const now = Date.now();
+  if (isPollingLive && now - pollingLiveStartedAt > 25000) {
+    console.warn('[Tracker] Force-clearing hung isPollingLive lock after 25s');
+    isPollingLive = false;
+  }
   if (isPollingLive) return;
   isPollingLive = true;
+  pollingLiveStartedAt = Date.now();
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => {
+    controller.abort(new Error('Pump.fun live fetch timeout (11s)'));
+  }, 11000);
 
   try {
-    const res = await fetch(PUMP_LIVE_URL, { headers: HEADERS, signal: AbortSignal.timeout(10000) });
+    const res = await fetch(PUMP_LIVE_URL, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        'Origin': 'https://pump.fun',
+        'Referer': 'https://pump.fun/',
+        'Accept': 'application/json',
+        'Accept-Language': 'en-US,en;q=0.9',
+        'Cache-Control': 'no-cache'
+      },
+      signal: controller.signal
+    });
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}: ${res.statusText}`);
     }
@@ -52,20 +118,32 @@ export async function fetchLiveCoins() {
 
     const result = processLiveCoinsBatch(data);
     trackerStats.lastLivePoll = Date.now();
+    trackerStats.lastSuccessfulIngestAt = Date.now();
     trackerStats.totalLivePolls++;
+    trackerStats.totalSuccessfulIngests++;
     trackerStats.consecutiveLiveErrors = 0;
     trackerStats.lastError = null;
+
+    if (currentLiveIntervalMs !== baseLiveIntervalMs) {
+      currentLiveIntervalMs = baseLiveIntervalMs;
+      resetLiveTimer(baseLiveIntervalMs);
+    }
 
     if (process.env.DEBUG) {
       console.log(`[Tracker] Poll #${trackerStats.totalLivePolls}: ${result.newLiveCount} live, ${result.endedCount} ended`);
     }
     return result;
   } catch (err) {
+    trackerStats.lastLivePoll = Date.now();
+    trackerStats.totalLivePolls++;
     trackerStats.consecutiveLiveErrors++;
     trackerStats.lastError = err.message;
     console.error(`[Tracker] Live fetch error (${trackerStats.consecutiveLiveErrors}): ${err.message}`);
+    handleLivePollFailure();
   } finally {
+    clearTimeout(timeoutId);
     isPollingLive = false;
+    pollingLiveStartedAt = 0;
   }
 }
 
@@ -176,7 +254,23 @@ export async function updateHistoricalVolumes() {
   }
 }
 
+function runPollerWatchdog() {
+  const now = Date.now();
+  const lastSuccess = trackerStats.lastSuccessfulIngestAt || trackerStats.lastLivePoll || 0;
+  const elapsedSinceSuccess = now - lastSuccess;
+
+  // Stalled for > 3 minutes (180,000ms) or consecutive errors >= 3
+  if ((lastSuccess > 0 && elapsedSinceSuccess > 180000) || trackerStats.consecutiveLiveErrors >= 3) {
+    console.warn(`[Tracker Watchdog] Feed delayed/stalled (${Math.round(elapsedSinceSuccess / 1000)}s since last ingest, ${trackerStats.consecutiveLiveErrors} errors). Resetting connection & retrying immediately...`);
+    isPollingLive = false;
+    pollingLiveStartedAt = 0;
+    fetchLiveCoins().catch(e => console.error('[Tracker Watchdog] Immediate retry failed:', e.message));
+  }
+}
+
 export function startTracker({ liveIntervalMs = 12000, dexIntervalMs = 15000, historyIntervalMs = 2500 } = {}) {
+  baseLiveIntervalMs = liveIntervalMs;
+  currentLiveIntervalMs = liveIntervalMs;
   console.log(`[Tracker] Starting 24/7 background tracking (live: ${liveIntervalMs}ms, dex: ${dexIntervalMs}ms, history: ${historyIntervalMs}ms)...`);
 
   // Initial immediate fetch
@@ -188,14 +282,17 @@ export function startTracker({ liveIntervalMs = 12000, dexIntervalMs = 15000, hi
   liveTimer = setInterval(fetchLiveCoins, liveIntervalMs);
   dexTimer = setInterval(updateDexscreenerMetrics, dexIntervalMs);
   historyTimer = setInterval(updateHistoricalVolumes, historyIntervalMs);
+  watchdogTimer = setInterval(runPollerWatchdog, 30000);
 }
 
 export function stopTracker() {
   if (liveTimer) clearInterval(liveTimer);
   if (dexTimer) clearInterval(dexTimer);
   if (historyTimer) clearInterval(historyTimer);
+  if (watchdogTimer) clearInterval(watchdogTimer);
   liveTimer = null;
   dexTimer = null;
   historyTimer = null;
+  watchdogTimer = null;
   console.log('[Tracker] Stopped background tracking.');
 }
