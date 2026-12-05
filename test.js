@@ -986,6 +986,9 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   assert(summary.windows && summary.windows.tz === 'Asia/Dubai' && summary.windows.dayMode === 'day-aware', 'windows must reflect tz and dayMode');
   assert(summary.windows.nextUp && typeof summary.windows.nextUp.hourLabel === 'string' && ['active', 'upcoming'].includes(summary.windows.nextUp.state), 'windows.nextUp must be structured');
   assert(summary.windows.peakToday && typeof summary.windows.peakToday.hourLabel === 'string', 'windows.peakToday must be structured');
+  assert(summary.hourlyShape && Array.isArray(summary.hourlyShape.scores) && summary.hourlyShape.scores.length === 24, 'hourlyShape.scores must have 24 items');
+  assert(Array.isArray(summary.hourlyShape.grades) && summary.hourlyShape.grades.length === 24, 'hourlyShape.grades must have 24 items');
+  assert(typeof summary.hourlyShape.currentHourLocal === 'number' && summary.hourlyShape.currentHourLocal >= 0 && summary.hourlyShape.currentHourLocal < 24, 'hourlyShape.currentHourLocal must be 0..23');
   assert(Array.isArray(summary.hotBreakouts) && Array.isArray(summary.activeRivals), 'hotBreakouts and activeRivals must be arrays');
 
   const jsonBytes = Buffer.byteLength(JSON.stringify(summary), 'utf8');

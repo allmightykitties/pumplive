@@ -3039,6 +3039,31 @@ export function getWidgetSummary({
   const trendDir = readiness.readiness_trend?.direction;
   const trendStr = trendDir === 'up' ? 'warming' : (trendDir === 'down' ? 'cooling' : 'flat');
 
+  // Compact 24-hour local shape for widget sparkbars
+  const tzOffHours = Math.round(tzOffsetMin / 60);
+  const allHourlyMatrix = analyticsAll.launch_calculator?.hourly_matrix || [];
+  const shapeScores = [];
+  const shapeGrades = [];
+  for (let localH = 0; localH < 24; localH++) {
+    let cell = null;
+    if (validDayMode === 'day-aware' && Array.isArray(analyticsAll.day_hour_matrix) && analyticsAll.day_hour_matrix.length === 7) {
+      cell = analyticsAll.day_hour_matrix[curLocalDow]?.hours?.[localH] || null;
+    } else {
+      const utcH = ((localH - tzOffHours) % 24 + 24) % 24;
+      cell = allHourlyMatrix.find(m => m.hour === utcH) || null;
+    }
+    const sc = cell ? scoreMatrixCellForStrategy(cell, validStrategy) : 0;
+    shapeScores.push(sc);
+    shapeGrades.push(gradeFromScore(sc));
+  }
+  const hourlyShape = {
+    currentHourLocal: curLocalH,
+    peakHourLocal: peakCand ? ((curLocalH + peakCand.offsetH) % 24) : null,
+    nextHourLocal: nextCand ? ((curLocalH + nextCand.offsetH) % 24) : null,
+    scores: shapeScores,
+    grades: shapeGrades
+  };
+
   return {
     schemaVersion: 1,
     generatedAt: new Date(now).toISOString(),
@@ -3073,6 +3098,7 @@ export function getWidgetSummary({
       nextUp,
       peakToday
     },
+    hourlyShape,
     hotBreakouts,
     activeRivals
   };
