@@ -2831,6 +2831,9 @@ function scoreMatrixCellForStrategy(m, strategy = 'balanced') {
   const launches = Number(m.launches ?? m.sample_size ?? 0);
   if (launches === 0) return 0;
   let s = Number(m.score || 0);
+  if (strategy === 'balanced') {
+    return Math.max(0, Math.min(100, Math.round(s)));
+  }
   if (strategy === 'low-dilution') {
     const dilutionBonus = launches <= 15 ? 12 : (launches <= 25 ? 5 : -8);
     const vpcBonus = Math.min(18, Math.round(Math.log1p(m.trimmed_avg_vol || m.vol_per_coin || 0) * 1.6));
@@ -2915,45 +2918,62 @@ export function getWidgetSummary({
   const curUtcH = new Date(now).getUTCHours();
 
   const startOffset = curMin === 0 ? 0 : 1;
-  const candidates = [];
-  if (validDayMode === 'day-aware' && Array.isArray(analyticsAll.day_hour_matrix) && analyticsAll.day_hour_matrix.length === 7) {
-    for (let i = 0; i < 24; i++) {
-      const offsetH = startOffset + i;
-      const localH = (curLocalH + offsetH) % 24;
-      const dow = (curLocalH + offsetH >= 24) ? (curLocalDow + 1) % 7 : curLocalDow;
-      const cell = analyticsAll.day_hour_matrix[dow]?.hours?.[localH];
-      if (!cell) continue;
-      const sc = scoreMatrixCellForStrategy(cell, validStrategy);
-      candidates.push({
-        offsetH,
-        startsAtMs: hourBucketStartMs + offsetH * 3600000,
-        score: sc,
-        grade: gradeFromScore(sc),
-        launches: Number(cell.launches || 0),
-        median_vol: Number(cell.median_vol || 0)
-      });
-    }
-  } else {
-    const matrix = analyticsAll.launch_calculator?.hourly_matrix || [];
-    for (let i = 0; i < 24; i++) {
-      const offsetH = startOffset + i;
-      const utcH = (curUtcH + offsetH) % 24;
-      const cell = matrix.find(m => m.hour === utcH);
-      if (!cell) continue;
-      const sc = scoreMatrixCellForStrategy(cell, validStrategy);
-      candidates.push({
-        offsetH,
-        startsAtMs: hourBucketStartMs + offsetH * 3600000,
-        score: sc,
-        grade: gradeFromScore(sc),
-        launches: Number(cell.sample_size || 0),
-        median_vol: Number(cell.median_vol || 0)
-      });
-    }
-  }
+  let peakCand = null;
+  let nextCand = null;
 
-  const peakCand = [...candidates].sort((a, b) => b.score - a.score || b.median_vol - a.median_vol || a.offsetH - b.offsetH)[0] || null;
-  const nextCand = candidates.find(c => c.score >= 60 && c.launches > 0) || peakCand;
+  if (validDayMode === 'all-days' && validStrategy === 'balanced' && readiness.next_window) {
+    const toCand = (w) => {
+      if (!w) return null;
+      const offsetH = Math.max(0, Math.round((Number(w.minutes_until || 0) + curMin) / 60));
+      return {
+        offsetH,
+        startsAtMs: hourBucketStartMs + offsetH * 3600000,
+        score: w.score,
+        grade: w.grade
+      };
+    };
+    nextCand = toCand(readiness.next_window);
+    peakCand = toCand(readiness.best_window_today) || nextCand;
+  } else {
+    const candidates = [];
+    if (validDayMode === 'day-aware' && Array.isArray(analyticsAll.day_hour_matrix) && analyticsAll.day_hour_matrix.length === 7) {
+      for (let i = 0; i < 24; i++) {
+        const offsetH = startOffset + i;
+        const localH = (curLocalH + offsetH) % 24;
+        const dow = (curLocalH + offsetH >= 24) ? (curLocalDow + 1) % 7 : curLocalDow;
+        const cell = analyticsAll.day_hour_matrix[dow]?.hours?.[localH];
+        if (!cell) continue;
+        const sc = scoreMatrixCellForStrategy(cell, validStrategy);
+        candidates.push({
+          offsetH,
+          startsAtMs: hourBucketStartMs + offsetH * 3600000,
+          score: sc,
+          grade: gradeFromScore(sc),
+          launches: Number(cell.launches || 0),
+          median_vol: Number(cell.median_vol || 0)
+        });
+      }
+    } else {
+      const matrix = analyticsAll.launch_calculator?.hourly_matrix || [];
+      for (let i = 0; i < 24; i++) {
+        const offsetH = startOffset + i;
+        const utcH = (curUtcH + offsetH) % 24;
+        const cell = matrix.find(m => m.hour === utcH);
+        if (!cell) continue;
+        const sc = scoreMatrixCellForStrategy(cell, validStrategy);
+        candidates.push({
+          offsetH,
+          startsAtMs: hourBucketStartMs + offsetH * 3600000,
+          score: sc,
+          grade: gradeFromScore(sc),
+          launches: Number(cell.sample_size || 0),
+          median_vol: Number(cell.median_vol || 0)
+        });
+      }
+    }
+    peakCand = [...candidates].sort((a, b) => b.score - a.score || b.median_vol - a.median_vol || a.offsetH - b.offsetH)[0] || null;
+    nextCand = candidates.find(c => c.score >= 60 && c.launches > 0) || peakCand;
+  }
 
   const mom = readiness.momentum_30m || {};
   const launchesLast60m = Number(mom.launches_last_30m || 0) + Number(mom.launches_prior_30m || 0);
