@@ -1,0 +1,51 @@
+name: Android APK Build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'appbuilds/pumplive-android/**'
+      - '.github/workflows/android-apk.yml'
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: appbuilds/pumplive-android
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Run unit tests & build APK
+        env:
+          WIDGET_API_KEY: ${{ secrets.WIDGET_API_KEY }}
+        run: |
+          if [ -n "$WIDGET_API_KEY" ]; then
+            gradle testDebugUnitTest assembleDebug --no-daemon -PwidgetApiKey="$WIDGET_API_KEY"
+          else
+            gradle testDebugUnitTest assembleDebug --no-daemon
+          fi
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/PumpLive-Android.apk
+          ls -lh dist/PumpLive-Android.apk
+
+      - name: Upload PumpLive-Android.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: PumpLive-Android-APK
+          path: appbuilds/pumplive-android/dist/PumpLive-Android.apk
+          retention-days: 30
