@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PumpLive</string>
+    <string name="widget_mini_pill_name">PumpLive Mini Pill (2x1)</string>
+    <string name="widget_mini_pill_desc">Compact readiness score, verdict, and next optimal launch window.</string>
+    <string name="widget_macro_ticker_name">PumpLive Macro Ticker (4x1)</string>
+    <string name="widget_macro_ticker_desc">CoinMarketCap-style live bar with readiness score, next window, and SOL price.</string>
+    <string name="widget_launch_radar_name">PumpLive Launch Radar (4x2)</string>
+    <string name="widget_launch_radar_desc">Full readiness breakdown, 4 live signals, and 24-hour opportunity wave.</string>
+    <string name="widget_live_pulse_name">PumpLive Watchlist (4x3)</string>
+    <string name="widget_live_pulse_desc">Resizable live feed switching between Hot Breakouts and Active Rivals.</string>
+</resources>
