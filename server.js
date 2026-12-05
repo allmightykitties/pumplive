@@ -218,29 +218,13 @@ async function refreshSolPrice() {
   if (isFetchingSol) return;
   isFetchingSol = true;
   try {
-    // 1. Binance 24h ticker
+    // 1. Coinbase Exchange 24h rolling stats (open + last)
     try {
-      const res = await fetch('https://api.binance.com/api/v3/ticker/24hr?symbol=SOLUSDT', { signal: AbortSignal.timeout(3500) });
-      if (res.ok) {
-        const d = await res.json();
-        const p = parseFloat(d.lastPrice);
-        const ch = parseFloat(d.priceChangePercent);
-        if (!isNaN(p) && p > 0) {
-          solPriceCache = { price: p, change24h: isNaN(ch) ? 0 : ch, lastUpdated: Date.now() };
-          setLatestSolPriceUsd(p);
-          return;
-        }
-      }
-    } catch {}
-
-    // 2. Kraken public Ticker (returns both last price and 24h open)
-    try {
-      const krRes = await fetch('https://api.kraken.com/0/public/Ticker?pair=SOLUSD', { signal: AbortSignal.timeout(3500) });
-      if (krRes.ok) {
-        const d = await krRes.json();
-        const t = d?.result?.SOLUSD;
-        const p = parseFloat(t?.c?.[0]);
-        const open = parseFloat(t?.o);
+      const cbExRes = await fetch('https://api.exchange.coinbase.com/products/SOL-USD/stats', { signal: AbortSignal.timeout(3500) });
+      if (cbExRes.ok) {
+        const d = await cbExRes.json();
+        const p = parseFloat(d?.last);
+        const open = parseFloat(d?.open);
         if (!isNaN(p) && p > 0) {
           const ch = (!isNaN(open) && open > 0) ? ((p - open) / open) * 100 : (solPriceCache.change24h || 0);
           solPriceCache = { price: p, change24h: Math.round(ch * 100) / 100, lastUpdated: Date.now() };
@@ -250,7 +234,7 @@ async function refreshSolPrice() {
       }
     } catch {}
 
-    // 3. CoinGecko simple price + 24h change
+    // 2. CoinGecko simple price + rolling 24h change
     try {
       const cgRes = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd&include_24hr_change=true', { signal: AbortSignal.timeout(3500) });
       if (cgRes.ok) {
@@ -265,15 +249,34 @@ async function refreshSolPrice() {
       }
     } catch {}
 
-    // 4. Coinbase spot fallback
+    // 3. Binance 24h ticker
     try {
-      const cbRes = await fetch('https://api.coinbase.com/v2/prices/SOL-USD/spot', { signal: AbortSignal.timeout(3500) });
-      if (cbRes.ok) {
-        const d = await cbRes.json();
-        const p = parseFloat(d.data?.amount);
+      const res = await fetch('https://api.binance.com/api/v3/ticker/24hr?symbol=SOLUSDT', { signal: AbortSignal.timeout(3500) });
+      if (res.ok) {
+        const d = await res.json();
+        const p = parseFloat(d.lastPrice);
+        const ch = parseFloat(d.priceChangePercent);
         if (!isNaN(p) && p > 0) {
-          solPriceCache = { price: p, change24h: solPriceCache.change24h || 0, lastUpdated: Date.now() };
+          solPriceCache = { price: p, change24h: isNaN(ch) ? 0 : ch, lastUpdated: Date.now() };
           setLatestSolPriceUsd(p);
+          return;
+        }
+      }
+    } catch {}
+
+    // 4. Kraken public Ticker (UTC midnight open fallback)
+    try {
+      const krRes = await fetch('https://api.kraken.com/0/public/Ticker?pair=SOLUSD', { signal: AbortSignal.timeout(3500) });
+      if (krRes.ok) {
+        const d = await krRes.json();
+        const t = d?.result?.SOLUSD;
+        const p = parseFloat(t?.c?.[0]);
+        const open = parseFloat(t?.o);
+        if (!isNaN(p) && p > 0) {
+          const ch = (!isNaN(open) && open > 0) ? ((p - open) / open) * 100 : (solPriceCache.change24h || 0);
+          solPriceCache = { price: p, change24h: Math.round(ch * 100) / 100, lastUpdated: Date.now() };
+          setLatestSolPriceUsd(p);
+          return;
         }
       }
     } catch {}
