@@ -989,7 +989,21 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   assert(Array.isArray(summary.hotBreakouts) && Array.isArray(summary.activeRivals), 'hotBreakouts and activeRivals must be arrays');
 
   const jsonBytes = Buffer.byteLength(JSON.stringify(summary), 'utf8');
-  assert(jsonBytes < 2500, `Widget summary JSON (${jsonBytes} bytes) must be < 2500 bytes`);
+  assert(jsonBytes < 3500, `Widget summary JSON (${jsonBytes} bytes) must remain compact`);
+
+  // Verify 1:1 sync between getLaunchReadiness and getWidgetSummary(dayMode: 'all-days') at :20 past hour
+  const testNow = Date.UTC(2026, 11, 5, 6, 20, 0); // 10:20 AM Asia/Dubai
+  const lrSync = getLaunchReadiness({ solPrice: 57.66, solChange24h: -14.2, fearAndGreed: { value: 28, classification: 'Fear' }, now: testNow });
+  const wsSync = getWidgetSummary({ tz: 'Asia/Dubai', dayMode: 'all-days', strategy: 'balanced', solPrice: 57.66, solChange24h: -14.2, fearAndGreed: { value: 28, classification: 'Fear' }, now: testNow });
+  assert.strictEqual(wsSync.readiness.score, lrSync.score, 'Widget readiness.score must match getLaunchReadiness().score');
+  const expectedTrend = lrSync.readiness_trend.direction === 'up' ? 'warming' : (lrSync.readiness_trend.direction === 'down' ? 'cooling' : 'flat');
+  assert.strictEqual(wsSync.readiness.trend, expectedTrend, 'Widget readiness.trend must match getLaunchReadiness().readiness_trend');
+  if (lrSync.next_window && wsSync.windows.nextUp) {
+    assert.strictEqual(wsSync.windows.nextUp.score, lrSync.next_window.score, 'nextUp.score must match next_window.score');
+    assert.strictEqual(wsSync.windows.nextUp.grade, lrSync.next_window.grade, 'nextUp.grade must match next_window.grade');
+    assert.strictEqual(wsSync.windows.nextUp.minutesUntilStart, lrSync.next_window.minutes_until, 'nextUp.minutesUntilStart must match next_window.minutes_until');
+    assert.strictEqual(wsSync.windows.nextUp.state, 'upcoming', 'At :20 past the hour, nextUp.state must be upcoming');
+  }
 
   const checkServer = fs.readFileSync('server.js', 'utf8');
   const widgetIdx = checkServer.indexOf("pathname === '/api/v1/widget-summary'");

@@ -2914,9 +2914,11 @@ export function getWidgetSummary({
   const curMin = new Date(now).getUTCMinutes();
   const curUtcH = new Date(now).getUTCHours();
 
+  const startOffset = curMin === 0 ? 0 : 1;
   const candidates = [];
   if (validDayMode === 'day-aware' && Array.isArray(analyticsAll.day_hour_matrix) && analyticsAll.day_hour_matrix.length === 7) {
-    for (let offsetH = 0; offsetH < 24; offsetH++) {
+    for (let i = 0; i < 24; i++) {
+      const offsetH = startOffset + i;
       const localH = (curLocalH + offsetH) % 24;
       const dow = (curLocalH + offsetH >= 24) ? (curLocalDow + 1) % 7 : curLocalDow;
       const cell = analyticsAll.day_hour_matrix[dow]?.hours?.[localH];
@@ -2933,7 +2935,8 @@ export function getWidgetSummary({
     }
   } else {
     const matrix = analyticsAll.launch_calculator?.hourly_matrix || [];
-    for (let offsetH = 0; offsetH < 24; offsetH++) {
+    for (let i = 0; i < 24; i++) {
+      const offsetH = startOffset + i;
       const utcH = (curUtcH + offsetH) % 24;
       const cell = matrix.find(m => m.hour === utcH);
       if (!cell) continue;
@@ -2976,13 +2979,13 @@ export function getWidgetSummary({
     minutesUntilStart: peakCand.offsetH === 0 ? 0 : Math.max(0, peakCand.offsetH * 60 - curMin)
   } : null;
 
-  // Hot Breakouts: reuse fresh_launches (>=3) else pulse_last10 / pulse_12h, survived only, top 4 by vol_usd
+  // Hot Breakouts: reuse fresh_launches (>=3) else pulse_last10 / pulse_12h, survived only, top 5 by vol_usd
   const f4 = readiness.fresh_launches || [];
   const rawPulse = f4.length >= 3 ? f4 : ((readiness.pulse_last10?.length ? readiness.pulse_last10 : readiness.pulse_12h) || []);
   const hotBreakouts = rawPulse
     .filter(item => item.survived)
     .sort((a, b) => (b.vol_usd || 0) - (a.vol_usd || 0))
-    .slice(0, 3)
+    .slice(0, 5)
     .map(item => {
       const mcapUsd = Math.round(Number(item.mcap_usd || 0));
       const volUsd = Math.round(Number(item.vol_usd || 0));
@@ -3000,9 +3003,9 @@ export function getWidgetSummary({
       };
     });
 
-  // Active Rivals: top 3 from readiness.active_rivals
+  // Active Rivals: top 5 from readiness.active_rivals
   const activeRivals = (readiness.active_rivals || [])
-    .slice(0, 3)
+    .slice(0, 5)
     .map(rv => ({
       mint: rv.mint,
       ticker: formatWidgetTicker(rv.symbol, rv.name, rv.mint),

@@ -218,17 +218,54 @@ async function refreshSolPrice() {
   if (isFetchingSol) return;
   isFetchingSol = true;
   try {
-    const res = await fetch('https://api.binance.com/api/v3/ticker/24hr?symbol=SOLUSDT', { signal: AbortSignal.timeout(3500) });
-    if (res.ok) {
-      const d = await res.json();
-      const p = parseFloat(d.lastPrice);
-      const ch = parseFloat(d.priceChangePercent);
-      if (!isNaN(p) && p > 0) {
-        solPriceCache = { price: p, change24h: isNaN(ch) ? 0 : ch, lastUpdated: Date.now() };
-        setLatestSolPriceUsd(p);
+    // 1. Binance 24h ticker
+    try {
+      const res = await fetch('https://api.binance.com/api/v3/ticker/24hr?symbol=SOLUSDT', { signal: AbortSignal.timeout(3500) });
+      if (res.ok) {
+        const d = await res.json();
+        const p = parseFloat(d.lastPrice);
+        const ch = parseFloat(d.priceChangePercent);
+        if (!isNaN(p) && p > 0) {
+          solPriceCache = { price: p, change24h: isNaN(ch) ? 0 : ch, lastUpdated: Date.now() };
+          setLatestSolPriceUsd(p);
+          return;
+        }
       }
-    }
-  } catch (e) {
+    } catch {}
+
+    // 2. Kraken public Ticker (returns both last price and 24h open)
+    try {
+      const krRes = await fetch('https://api.kraken.com/0/public/Ticker?pair=SOLUSD', { signal: AbortSignal.timeout(3500) });
+      if (krRes.ok) {
+        const d = await krRes.json();
+        const t = d?.result?.SOLUSD;
+        const p = parseFloat(t?.c?.[0]);
+        const open = parseFloat(t?.o);
+        if (!isNaN(p) && p > 0) {
+          const ch = (!isNaN(open) && open > 0) ? ((p - open) / open) * 100 : (solPriceCache.change24h || 0);
+          solPriceCache = { price: p, change24h: Math.round(ch * 100) / 100, lastUpdated: Date.now() };
+          setLatestSolPriceUsd(p);
+          return;
+        }
+      }
+    } catch {}
+
+    // 3. CoinGecko simple price + 24h change
+    try {
+      const cgRes = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd&include_24hr_change=true', { signal: AbortSignal.timeout(3500) });
+      if (cgRes.ok) {
+        const d = await cgRes.json();
+        const p = parseFloat(d?.solana?.usd);
+        const ch = parseFloat(d?.solana?.usd_24h_change);
+        if (!isNaN(p) && p > 0) {
+          solPriceCache = { price: p, change24h: isNaN(ch) ? (solPriceCache.change24h || 0) : Math.round(ch * 100) / 100, lastUpdated: Date.now() };
+          setLatestSolPriceUsd(p);
+          return;
+        }
+      }
+    } catch {}
+
+    // 4. Coinbase spot fallback
     try {
       const cbRes = await fetch('https://api.coinbase.com/v2/prices/SOL-USD/spot', { signal: AbortSignal.timeout(3500) });
       if (cbRes.ok) {
@@ -239,7 +276,7 @@ async function refreshSolPrice() {
           setLatestSolPriceUsd(p);
         }
       }
-    } catch (e2) {}
+    } catch {}
   } finally {
     isFetchingSol = false;
   }
@@ -402,6 +439,9 @@ const server = createServer(async (req, res) => {
     const now = Date.now();
     let entry = WIDGET_CACHE.get(cacheKey);
     if (!entry || entry.expiresAt <= now) {
+      if (solPriceCache.price <= 0) {
+        await refreshSolPrice();
+      }
       const payload = getWidgetSummary({
         tz,
         dayMode,
