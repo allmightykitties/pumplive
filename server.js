@@ -1,10 +1,11 @@
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { gzipSync, brotliCompressSync } from 'node:zlib';
 import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
-import { queryCoins, getStats, getCoinByMint, getAnalytics, getLaunchReadiness, getAlertSettings, saveAlertSettings, markAlertSent, getMyLaunches, addMyLaunch, removeMyLaunch, setLatestSolPriceUsd } from './db.js';
+import { queryCoins, getStats, getCoinByMint, getAnalytics, getLaunchReadiness, getAlertSettings, saveAlertSettings, markAlertSent, getMyLaunches, addMyLaunch, removeMyLaunch, setLatestSolPriceUsd, getWidgetSummary, validateTimezone } from './db.js';
 import { startTracker, stopTracker, trackerStats } from './tracker.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -15,6 +16,36 @@ const HOST = process.env.HOST || '0.0.0.0';
 const IS_PROD = process.env.NODE_ENV === 'production';
 const SESSION_SECRET = randomBytes(32);
 const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
+const WIDGET_API_KEY = (process.env.WIDGET_API_KEY || '').trim();
+if (!WIDGET_API_KEY) {
+  console.log('[Server] WIDGET_API_KEY is unset — /api/v1/widget-summary running in open local-dev mode');
+}
+
+const WIDGET_CACHE_TTL_MS = 20000;
+const WIDGET_CACHE = new Map();
+
+function safeEqualStrings(a, b) {
+  const bufA = Buffer.from(String(a || ''), 'utf8');
+  const bufB = Buffer.from(String(b || ''), 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return timingSafeEqual(bufA, bufB);
+}
+
+function verifyWidgetApiKey(req) {
+  if (!WIDGET_API_KEY) return true;
+  const xKey = req.headers['x-widget-key'];
+  if (typeof xKey === 'string' && safeEqualStrings(xKey.trim(), WIDGET_API_KEY)) {
+    return true;
+  }
+  const auth = req.headers.authorization;
+  if (typeof auth === 'string') {
+    const match = auth.match(/^Bearer\s+(.+)$/i);
+    if (match && safeEqualStrings(match[1].trim(), WIDGET_API_KEY)) {
+      return true;
+    }
+  }
+  return false;
+}
 
 const BLOCKED_BOT_RE = /\b(httrack|wget|curl|python-requests|scrapy|firecrawl|diffbot|gptbot|chatgpt-user|claudebot|anthropic-ai|ccbot|bytespider|perplexitybot|amazonbot|meta-externalagent)\b/i;
 const HEADLESS_BOT_RE = /\b(headlesschrome|playwright|puppeteer)\b/i;
@@ -345,6 +376,82 @@ const server = createServer(async (req, res) => {
   if (/\.(map|ts|env)$/i.test(pathname) || pathname.startsWith('/.git') || pathname.startsWith('/.env')) {
     res.writeHead(404, applySecurityHeaders({ 'Content-Type': 'text/plain' }));
     return res.end('Not Found');
+  }
+
+  // Lightweight Native Widget Endpoint (exempt from browser-only UA/Origin/Cookie checks)
+  if (pathname === '/api/v1/widget-summary') {
+    if (req.method !== 'GET') {
+      return sendJson(res, 405, { error: 'Method Not Allowed' });
+    }
+    const ip = getClientIp(req);
+    const rl = checkRateLimit(ip, 'widget', 60);
+    if (!rl.allowed) {
+      return sendJson(res, 429, { error: 'Too Many Requests' }, { 'Retry-After': String(rl.retrySec) });
+    }
+    if (!verifyWidgetApiKey(req)) {
+      return sendJson(res, 401, { error: 'Invalid or missing widget key' });
+    }
+
+    const tz = validateTimezone(parsedUrl.searchParams.get('tz') || 'Asia/Dubai', 'Asia/Dubai');
+    const rawDayMode = parsedUrl.searchParams.get('dayMode') || 'day-aware';
+    const dayMode = rawDayMode === 'all-days' ? 'all-days' : 'day-aware';
+    const rawStrategy = parsedUrl.searchParams.get('strategy') || 'balanced';
+    const strategy = ['balanced', 'volume', 'graduation', 'low-dilution'].includes(rawStrategy) ? rawStrategy : 'balanced';
+
+    const cacheKey = `${tz}:${dayMode}:${strategy}`;
+    const now = Date.now();
+    let entry = WIDGET_CACHE.get(cacheKey);
+    if (!entry || entry.expiresAt <= now) {
+      const payload = getWidgetSummary({
+        tz,
+        dayMode,
+        strategy,
+        solPrice: solPriceCache.price,
+        solChange24h: solPriceCache.change24h,
+        fearAndGreed: marketStatusCache.fear_and_greed,
+        pollerStatus: trackerStats.status,
+        lastSyncAgoSec: trackerStats.lastSyncAgoSec,
+        dashboardUrl: process.env.DASHBOARD_URL || 'https://pumplive.fly.dev/',
+        now
+      });
+      const jsonStr = JSON.stringify(payload);
+      const coreForEtag = JSON.stringify({ ...payload, generatedAt: undefined });
+      const etag = `W/"${createHash('sha1').update(coreForEtag).digest('hex').slice(0, 16)}"`;
+      entry = { jsonStr, etag, expiresAt: now + WIDGET_CACHE_TTL_MS };
+      WIDGET_CACHE.set(cacheKey, entry);
+      if (WIDGET_CACHE.size > 100) {
+        const firstKey = WIDGET_CACHE.keys().next().value;
+        if (firstKey) WIDGET_CACHE.delete(firstKey);
+      }
+    }
+
+    const baseHeaders = applySecurityHeaders({
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'private, max-age=15, must-revalidate',
+      'ETag': entry.etag,
+      'Vary': 'Accept-Encoding'
+    });
+
+    const ifNoneMatch = req.headers['if-none-match'];
+    if (ifNoneMatch) {
+      const tags = String(ifNoneMatch).split(',').map(s => s.trim());
+      if (tags.includes('*') || tags.includes(entry.etag)) {
+        res.writeHead(304, baseHeaders);
+        return res.end();
+      }
+    }
+
+    const acceptEnc = String(req.headers['accept-encoding'] || '').toLowerCase();
+    let bodyBuf = Buffer.from(entry.jsonStr, 'utf8');
+    if (/\bbr\b/.test(acceptEnc)) {
+      bodyBuf = brotliCompressSync(bodyBuf);
+      baseHeaders['Content-Encoding'] = 'br';
+    } else if (/\bgzip\b/.test(acceptEnc)) {
+      bodyBuf = gzipSync(bodyBuf);
+      baseHeaders['Content-Encoding'] = 'gzip';
+    }
+    res.writeHead(200, baseHeaders);
+    return res.end(bodyBuf);
   }
 
   // Block automated scraper / cloner User-Agents on HTML and /api/*

@@ -2750,3 +2750,307 @@ export function removeMyLaunch(mint) {
   db.prepare('DELETE FROM my_launches WHERE mint = ?').run(cleanMint);
   return getMyLaunches();
 }
+
+const PUMPSWAP_25_TIERS = [
+  [420, 0.003], [1470, 0.0095], [2460, 0.009], [3440, 0.0085], [4420, 0.008],
+  [9820, 0.0075], [14740, 0.007], [19650, 0.0065], [24560, 0.006], [29470, 0.0055],
+  [34380, 0.005], [39300, 0.0045], [44210, 0.004], [49120, 0.0035], [54030, 0.003],
+  [58940, 0.00275], [63860, 0.0025], [68770, 0.00225], [73681, 0.002], [78590, 0.00175],
+  [83500, 0.0015], [88400, 0.00125], [93330, 0.001], [98240, 0.00075], [Infinity, 0.0005]
+];
+
+export function validateTimezone(tz, fallback = 'Asia/Dubai') {
+  const raw = String(tz || '').trim();
+  if (!raw) return fallback;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: raw });
+    return raw;
+  } catch {
+    return fallback;
+  }
+}
+
+function getTzOffsetMinutes(tz, nowMs = Date.now()) {
+  try {
+    const dtf = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false
+    });
+    const parts = Object.fromEntries(dtf.formatToParts(new Date(nowMs)).map(p => [p.type, p.value]));
+    const h = parts.hour === '24' ? 0 : Number(parts.hour);
+    const localAsUtc = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), h, Number(parts.minute), Number(parts.second));
+    const truncatedNow = Math.floor(nowMs / 1000) * 1000;
+    return Math.round((localAsUtc - truncatedNow) / 60000);
+  } catch {
+    return 240; // Asia/Dubai UTC+4 fallback
+  }
+}
+
+function formatHourLabelInTz(ms, tz) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hour12: true }).formatToParts(new Date(ms));
+    const hour = parts.find(p => p.type === 'hour')?.value || '12';
+    const dayPeriod = (parts.find(p => p.type === 'dayPeriod')?.value || 'AM').toUpperCase();
+    return `${hour}:00 ${dayPeriod}`;
+  } catch {
+    const d = new Date(ms);
+    const h = d.getUTCHours();
+    return `${h % 12 || 12}:00 ${h >= 12 ? 'PM' : 'AM'}`;
+  }
+}
+
+function formatWidgetTicker(symbol, name = '', mint = '') {
+  const cleanSym = String(symbol || '').replace(/[\u200B-\u200D\uFEFF]/g, '').trim().replace(/^[\s$]+/, '').trim();
+  if (cleanSym) return `$${cleanSym}`;
+  const cleanName = String(name || '').trim();
+  if (cleanName) return cleanName.slice(0, 12);
+  return mint ? `${mint.slice(0, 4)}…` : 'TOKEN';
+}
+
+function calcWidgetEstFeeUsd({ isGraduated, mcapUsd, volUsd, solPrice }) {
+  if (!isGraduated) return Math.round(volUsd * 0.003);
+  const effSol = solPrice > 0 ? solPrice : latestSolPriceUsd;
+  const mcapSol = effSol > 0 ? Math.max(0, Number(mcapUsd || 0)) / effSol : 0;
+  let rate = 0.0005;
+  for (let i = 0; i < PUMPSWAP_25_TIERS.length; i++) {
+    if (mcapSol <= PUMPSWAP_25_TIERS[i][0] || i === PUMPSWAP_25_TIERS.length - 1) {
+      rate = PUMPSWAP_25_TIERS[i][1];
+      break;
+    }
+  }
+  return Math.round(volUsd * rate);
+}
+
+function scoreMatrixCellForStrategy(m, strategy = 'balanced') {
+  const launches = Number(m.launches ?? m.sample_size ?? 0);
+  if (launches === 0) return 0;
+  let s = Number(m.score || 0);
+  if (strategy === 'low-dilution') {
+    const dilutionBonus = launches <= 15 ? 12 : (launches <= 25 ? 5 : -8);
+    const vpcBonus = Math.min(18, Math.round(Math.log1p(m.trimmed_avg_vol || m.vol_per_coin || 0) * 1.6));
+    s = Math.round(s * 0.65 + dilutionBonus + vpcBonus);
+  } else if (strategy === 'graduation') {
+    const gradBonus = Math.min(20, Math.round((m.migration_rate || 0) * 1.1));
+    s = Math.round(s * 0.78 + gradBonus);
+  } else if (strategy === 'volume') {
+    s = Math.round(s * 0.7 + Math.min(28, Math.round(Math.log1p(m.median_vol || 0) * 3.5)));
+  }
+  if ((m.top_coin_share_pct || 0) > 70 && (m.median_vol || 0) < 150) {
+    s -= 12;
+  }
+  return Math.max(0, Math.min(100, s));
+}
+
+function gradeFromScore(score) {
+  if (score >= 80) return 'A+';
+  if (score >= 65) return 'A';
+  if (score >= 50) return 'B';
+  if (score >= 35) return 'C';
+  return 'D';
+}
+
+export function getWidgetSummary({
+  tz = 'Asia/Dubai',
+  dayMode = 'day-aware',
+  strategy = 'balanced',
+  solPrice = 0,
+  solChange24h = 0,
+  fearAndGreed = null,
+  pollerStatus = 'healthy',
+  lastSyncAgoSec = null,
+  dashboardUrl = 'https://pumplive.fly.dev/',
+  now = Date.now()
+} = {}) {
+  const validTz = validateTimezone(tz, 'Asia/Dubai');
+  const validDayMode = dayMode === 'all-days' ? 'all-days' : 'day-aware';
+  const validStrategy = ['balanced', 'volume', 'graduation', 'low-dilution'].includes(strategy) ? strategy : 'balanced';
+
+  const readiness = getLaunchReadiness({ solPrice, solChange24h, fearAndGreed, now });
+  const tzOffsetMin = getTzOffsetMinutes(validTz, now);
+  const analyticsAll = getAnalytics('all', now, { tzOffsetMin });
+
+  const fmtShort = (v) => {
+    if (v >= 1000000) return `$${(v / 1000000).toFixed(2)}M`;
+    if (v >= 1000) return `$${(v / 1000).toFixed(1)}K`;
+    return `$${Math.round(v)}`;
+  };
+
+  const sigByKey = Object.fromEntries((readiness.signals || []).map(s => [s.key, s]));
+  const survSig = sigByKey.survival || { status: 'warn', score: 0, max: 30, text: '', meta: {} };
+  const volSig = sigByKey.volume || { status: 'warn', score: 0, max: 25, text: '', meta: {} };
+  const macroSig = sigByKey.macro || { status: 'warn', score: 0, max: 25, text: '', meta: {} };
+  const crowdSig = sigByKey.crowding || { status: 'warn', score: 0, max: 20, text: '', meta: {} };
+
+  const survValueText = `${survSig.meta?.gt_5k ?? 0}/${survSig.meta?.fresh_count ?? 0} >$5K`;
+  let volValueText = volSig.text || 'Live 1H: $0';
+  if ((volSig.meta?.distinct_days ?? 0) >= 3 && (volSig.meta?.baseline_1h_usd ?? 0) >= 250) {
+    const l1h = Number(volSig.meta.live_1h_usd || 0);
+    const b1h = Number(volSig.meta.baseline_1h_usd || 0);
+    const rawDiff = Math.round(((l1h / b1h) - 1) * 100);
+    const clampedDiff = Math.max(-95, Math.min(300, rawDiff));
+    const diffStr = rawDiff > 300 ? '+300%+' : `${clampedDiff >= 0 ? '+' : ''}${clampedDiff}%`;
+    volValueText = `${fmtShort(l1h)} vs ${fmtShort(b1h)} (${diffStr})`;
+  }
+
+  const solChgNum = Number(solChange24h || 0);
+  const solSign = solChgNum >= 0 ? '+' : '';
+  const fngVal = fearAndGreed && fearAndGreed.value !== undefined && fearAndGreed.value !== null
+    ? Number(fearAndGreed.value)
+    : null;
+  const macroValueText = `SOL ${solSign}${solChgNum.toFixed(1)}%${fngVal !== null ? ` · F&G ${fngVal}` : ''}`;
+  const crowdValueText = `${crowdSig.meta?.active_live_streams ?? 0} active / ${crowdSig.meta?.total_live_streams ?? 0} live`;
+
+  // Compute windows (nextUp + peakToday) using tz, dayMode, strategy
+  const hourBucketStartMs = Math.floor(now / 3600000) * 3600000;
+  const localShifted = new Date(now + tzOffsetMin * 60000);
+  const curLocalH = localShifted.getUTCHours();
+  const curLocalDow = localShifted.getUTCDay();
+  const curMin = new Date(now).getUTCMinutes();
+  const curUtcH = new Date(now).getUTCHours();
+
+  const candidates = [];
+  if (validDayMode === 'day-aware' && Array.isArray(analyticsAll.day_hour_matrix) && analyticsAll.day_hour_matrix.length === 7) {
+    for (let offsetH = 0; offsetH < 24; offsetH++) {
+      const localH = (curLocalH + offsetH) % 24;
+      const dow = (curLocalH + offsetH >= 24) ? (curLocalDow + 1) % 7 : curLocalDow;
+      const cell = analyticsAll.day_hour_matrix[dow]?.hours?.[localH];
+      if (!cell) continue;
+      const sc = scoreMatrixCellForStrategy(cell, validStrategy);
+      candidates.push({
+        offsetH,
+        startsAtMs: hourBucketStartMs + offsetH * 3600000,
+        score: sc,
+        grade: gradeFromScore(sc),
+        launches: Number(cell.launches || 0),
+        median_vol: Number(cell.median_vol || 0)
+      });
+    }
+  } else {
+    const matrix = analyticsAll.launch_calculator?.hourly_matrix || [];
+    for (let offsetH = 0; offsetH < 24; offsetH++) {
+      const utcH = (curUtcH + offsetH) % 24;
+      const cell = matrix.find(m => m.hour === utcH);
+      if (!cell) continue;
+      const sc = scoreMatrixCellForStrategy(cell, validStrategy);
+      candidates.push({
+        offsetH,
+        startsAtMs: hourBucketStartMs + offsetH * 3600000,
+        score: sc,
+        grade: gradeFromScore(sc),
+        launches: Number(cell.sample_size || 0),
+        median_vol: Number(cell.median_vol || 0)
+      });
+    }
+  }
+
+  const peakCand = [...candidates].sort((a, b) => b.score - a.score || b.median_vol - a.median_vol || a.offsetH - b.offsetH)[0] || null;
+  const nextCand = candidates.find(c => c.score >= 60 && c.launches > 0) || peakCand;
+
+  const mom = readiness.momentum_30m || {};
+  const launchesLast60m = Number(mom.launches_last_30m || 0) + Number(mom.launches_prior_30m || 0);
+
+  const nextUp = nextCand ? {
+    hourLabel: formatHourLabelInTz(nextCand.startsAtMs, validTz),
+    grade: nextCand.grade,
+    score: nextCand.score,
+    state: nextCand.offsetH === 0 ? 'active' : 'upcoming',
+    startsAt: new Date(nextCand.startsAtMs).toISOString(),
+    endsAt: new Date(nextCand.startsAtMs + 3600000).toISOString(),
+    minutesUntilStart: nextCand.offsetH === 0 ? 0 : Math.max(0, nextCand.offsetH * 60 - curMin),
+    minutesRemaining: nextCand.offsetH === 0 ? Math.max(0, 59 - curMin) : null,
+    leadInDeltaPct: Number(mom.vol_delta_pct ?? 0),
+    launchesLast60m
+  } : null;
+
+  const peakToday = peakCand ? {
+    hourLabel: formatHourLabelInTz(peakCand.startsAtMs, validTz),
+    grade: peakCand.grade,
+    score: peakCand.score,
+    startsAt: new Date(peakCand.startsAtMs).toISOString(),
+    minutesUntilStart: peakCand.offsetH === 0 ? 0 : Math.max(0, peakCand.offsetH * 60 - curMin)
+  } : null;
+
+  // Hot Breakouts: reuse fresh_launches (>=3) else pulse_last10 / pulse_12h, survived only, top 4 by vol_usd
+  const f4 = readiness.fresh_launches || [];
+  const rawPulse = f4.length >= 3 ? f4 : ((readiness.pulse_last10?.length ? readiness.pulse_last10 : readiness.pulse_12h) || []);
+  const hotBreakouts = rawPulse
+    .filter(item => item.survived)
+    .sort((a, b) => (b.vol_usd || 0) - (a.vol_usd || 0))
+    .slice(0, 3)
+    .map(item => {
+      const mcapUsd = Math.round(Number(item.mcap_usd || 0));
+      const volUsd = Math.round(Number(item.vol_usd || 0));
+      const graduated = Boolean(item.is_migrated);
+      return {
+        mint: item.mint,
+        ticker: formatWidgetTicker(item.symbol, item.name, item.mint),
+        name: String(item.name || '').slice(0, 32),
+        ageMin: Number(item.age_min || 0),
+        mcapUsd,
+        volUsd,
+        estFeesUsd: calcWidgetEstFeeUsd({ isGraduated: graduated, mcapUsd, volUsd, solPrice }),
+        graduated,
+        isLive: Boolean(item.is_currently_live)
+      };
+    });
+
+  // Active Rivals: top 3 from readiness.active_rivals
+  const activeRivals = (readiness.active_rivals || [])
+    .slice(0, 3)
+    .map(rv => ({
+      mint: rv.mint,
+      ticker: formatWidgetTicker(rv.symbol, rv.name, rv.mint),
+      name: String(rv.name || '').slice(0, 32),
+      viewers: Number(rv.num_participants || 0),
+      volUsd: Math.round(Math.max(Number(rv.vol_1h_usd || 0), Number(rv.vol_24h_usd || 0))),
+      ageMin: Number(rv.age_min || 0),
+      category: rv.narrative || 'Meme'
+    }));
+
+  const trendDir = readiness.readiness_trend?.direction;
+  const trendStr = trendDir === 'up' ? 'warming' : (trendDir === 'down' ? 'cooling' : 'flat');
+
+  return {
+    schemaVersion: 1,
+    generatedAt: new Date(now).toISOString(),
+    dashboardUrl,
+    feed: {
+      status: pollerStatus,
+      lastSyncAgoSec
+    },
+    readiness: {
+      score: readiness.score,
+      verdict: readiness.verdict,
+      trend: trendStr,
+      takeaway: readiness.takeaway,
+      signals: {
+        freshSurvival: { status: survSig.status, valueText: survValueText, score: survSig.score, max: survSig.max },
+        liveVol: { status: volSig.status, valueText: volValueText, score: volSig.score, max: volSig.max },
+        macroSol: { status: macroSig.status, valueText: macroValueText, score: macroSig.score, max: macroSig.max },
+        crowding: { status: crowdSig.status, valueText: crowdValueText, score: crowdSig.score, max: crowdSig.max }
+      }
+    },
+    macro: {
+      solPriceUsd: solPrice > 0 ? Math.round(solPrice * 100) / 100 : null,
+      solChange24hPct: solPrice > 0 ? Math.round(solChgNum * 10) / 10 : null,
+      fearGreed: fngVal,
+      liveStreams: Number(crowdSig.meta?.total_live_streams ?? 0),
+      activeStreams: Number(crowdSig.meta?.active_live_streams ?? 0),
+      live1hVolUsd: Math.round(Number(volSig.meta?.live_1h_usd ?? 0))
+    },
+    windows: {
+      tz: validTz,
+      dayMode: validDayMode,
+      nextUp,
+      peakToday
+    },
+    hotBreakouts,
+    activeRivals
+  };
+}

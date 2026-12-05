@@ -17,7 +17,9 @@ import {
   calcTrimmedMean,
   getLaunchReadiness,
   getAlertSettings,
-  saveAlertSettings
+  saveAlertSettings,
+  getWidgetSummary,
+  validateTimezone
 } from './db.js';
 
 console.log('🧪 Starting extended self-check verification...');
@@ -957,6 +959,46 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   assert(checkHtml.includes('Chart.Tooltip.positioners.topClamped'), 'public/index.html must register topClamped tooltip positioner');
   assert(checkHtml.includes('Math.min(chartArea.bottom - 22, chartPointer.y - 8)'), 'public/index.html must clamp Y-axis crosshair pill above bottom tick label');
   console.log('✓ Test 45 Passed: Live Poller Watchdog, Ghost Coin Reconciliation, Tooltip Clamping & Removal of Unauthorized Mirror Lockout verified');
+}
+
+// 46. Test Lightweight /api/v1/widget-summary Endpoint, Schema, Cache/ETag, Auth & Size
+{
+  assert.strictEqual(validateTimezone('America/New_York'), 'America/New_York', 'Valid IANA tz must be accepted');
+  assert.strictEqual(validateTimezone('Invalid/Timezone_XYZ'), 'Asia/Dubai', 'Invalid tz must fall back to Asia/Dubai');
+
+  const summary = getWidgetSummary({
+    tz: 'Asia/Dubai',
+    dayMode: 'day-aware',
+    strategy: 'balanced',
+    solPrice: 142.5,
+    solChange24h: 2.9,
+    fearAndGreed: { value: 28, classification: 'Fear' },
+    pollerStatus: 'healthy',
+    lastSyncAgoSec: 12
+  });
+
+  assert.strictEqual(summary.schemaVersion, 1, 'schemaVersion must be 1');
+  assert(typeof summary.generatedAt === 'string' && summary.generatedAt.endsWith('Z'), 'generatedAt must be ISO string');
+  assert(summary.feed && summary.feed.status === 'healthy' && summary.feed.lastSyncAgoSec === 12, 'feed status & lastSyncAgoSec must match');
+  assert(summary.readiness && typeof summary.readiness.score === 'number' && summary.readiness.verdict, 'readiness must include score and verdict');
+  assert(summary.readiness.signals?.freshSurvival && summary.readiness.signals?.liveVol && summary.readiness.signals?.macroSol && summary.readiness.signals?.crowding, 'readiness.signals must contain all 4 keys');
+  assert(summary.macro && summary.macro.solPriceUsd === 142.5 && summary.macro.fearGreed === 28, 'macro must include solPriceUsd and fearGreed');
+  assert(summary.windows && summary.windows.tz === 'Asia/Dubai' && summary.windows.dayMode === 'day-aware', 'windows must reflect tz and dayMode');
+  assert(summary.windows.nextUp && typeof summary.windows.nextUp.hourLabel === 'string' && ['active', 'upcoming'].includes(summary.windows.nextUp.state), 'windows.nextUp must be structured');
+  assert(summary.windows.peakToday && typeof summary.windows.peakToday.hourLabel === 'string', 'windows.peakToday must be structured');
+  assert(Array.isArray(summary.hotBreakouts) && Array.isArray(summary.activeRivals), 'hotBreakouts and activeRivals must be arrays');
+
+  const jsonBytes = Buffer.byteLength(JSON.stringify(summary), 'utf8');
+  assert(jsonBytes < 2500, `Widget summary JSON (${jsonBytes} bytes) must be < 2500 bytes`);
+
+  const checkServer = fs.readFileSync('server.js', 'utf8');
+  const widgetIdx = checkServer.indexOf("pathname === '/api/v1/widget-summary'");
+  const botIdx = checkServer.indexOf('BLOCKED_BOT_RE.test(ua)');
+  assert(widgetIdx !== -1 && botIdx !== -1 && widgetIdx < botIdx, '/api/v1/widget-summary must be registered before BLOCKED_BOT_RE / browser-only checks');
+  assert(checkServer.includes('WIDGET_API_KEY') && checkServer.includes('verifyWidgetApiKey'), 'server.js must enforce WIDGET_API_KEY auth');
+  assert(checkServer.includes("checkRateLimit(ip, 'widget', 60)"), 'server.js must rate limit widget endpoint at 60 req/min');
+  assert(checkServer.includes('304') && checkServer.includes('if-none-match') && checkServer.includes('brotliCompressSync') && checkServer.includes('gzipSync'), 'server.js must support ETag 304 and gzip/br compression');
+  console.log(`✓ Test 46 Passed: /api/v1/widget-summary schema, tz fallback, auth carve-out, ETag/compression & payload size (${jsonBytes} B) verified`);
 }
 
 console.log('🎉 ALL EXTENDED TESTS PASSED!');
