@@ -14362,10 +14362,15 @@
       `;
     }
 
-    // Auto-refresh every 12 seconds
+    // Auto-refresh every 12 seconds while tab is visible (pause in background to save bandwidth)
     loadMyLaunches();
     fetchData();
-    setInterval(fetchData, 12000);
+    setInterval(() => {
+      if (!document.hidden) fetchData();
+    }, 12000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) fetchData();
+    });
   </script>
 </body>
 </html>

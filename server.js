@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { gzipSync, brotliCompressSync } from 'node:zlib';
+import { gzipSync, brotliCompressSync, constants as zlibConstants } from 'node:zlib';
 import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
@@ -143,13 +143,49 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon'
 };
 
+function matchesETag(req, etag) {
+  const ifNoneMatch = req?.headers['if-none-match'];
+  if (!ifNoneMatch || !etag) return false;
+  const tags = String(ifNoneMatch).split(',').map(s => s.trim());
+  return tags.includes('*') || tags.includes(etag);
+}
+
+function compressBuffer(req, headers, bodyBuf) {
+  if (bodyBuf.length < 256) return bodyBuf;
+  const acceptEnc = String(req?.headers['accept-encoding'] || '').toLowerCase();
+  if (/\bbr\b/.test(acceptEnc)) {
+    headers['Content-Encoding'] = 'br';
+    return brotliCompressSync(bodyBuf, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 4 } });
+  }
+  if (/\bgzip\b/.test(acceptEnc)) {
+    headers['Content-Encoding'] = 'gzip';
+    return gzipSync(bodyBuf);
+  }
+  return bodyBuf;
+}
+
 function sendJson(res, statusCode, data, extraHeaders = {}) {
-  res.writeHead(statusCode, applySecurityHeaders({
+  const req = res._req;
+  let bodyBuf = Buffer.from(JSON.stringify(data), 'utf8');
+  const headers = applySecurityHeaders({
     'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-cache, no-store, must-revalidate',
+    'Cache-Control': statusCode === 200 ? 'private, no-cache, must-revalidate' : 'no-cache, no-store, must-revalidate',
+    'Vary': 'Accept-Encoding',
     ...extraHeaders
-  }));
-  res.end(JSON.stringify(data));
+  });
+
+  if (statusCode === 200 && bodyBuf.length >= 256) {
+    const etag = `"${createHash('sha1').update(bodyBuf).digest('base64url').slice(0, 16)}"`;
+    headers['ETag'] = etag;
+    if (matchesETag(req, etag)) {
+      res.writeHead(304, headers);
+      return res.end();
+    }
+  }
+
+  bodyBuf = compressBuffer(req, headers, bodyBuf);
+  res.writeHead(statusCode, headers);
+  res.end(bodyBuf);
 }
 
 function readJsonBody(req) {
@@ -364,6 +400,7 @@ refreshMarketStatus();
 setInterval(refreshMarketStatus, 20 * 60 * 1000);
 
 const server = createServer(async (req, res) => {
+  res._req = req;
   // CORS Preflight
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
@@ -708,7 +745,7 @@ const server = createServer(async (req, res) => {
     const ext = extname(filePath);
     const contentType = MIME_TYPES[ext] || 'text/html';
     let content = readFileSync(filePath);
-    const headers = applySecurityHeaders({ 'Content-Type': contentType, 'X-Build-Hash': BUILD_HASH });
+    const headers = applySecurityHeaders({ 'Content-Type': contentType, 'X-Build-Hash': BUILD_HASH, 'Vary': 'Accept-Encoding' });
     if (ext === '.html' || ext === '') {
       const tok = signSessionToken();
       const isHttps = req.headers['x-forwarded-proto'] === 'https' || IS_PROD;
@@ -716,11 +753,25 @@ const server = createServer(async (req, res) => {
       let htmlStr = content.toString('utf8').replace(/\?v=(?:20261124|20261128)/g, `?v=${BUILD_HASH}`);
       htmlStr = htmlStr.replace('<head>', `<head>\n  <meta name="plt-token" content="${tok}">`);
       content = Buffer.from(htmlStr, 'utf8');
-    }
-    if (ext === '.html' || ext === '' || ext === '.js' || ext === '.css' || ext === '.ico' || ext === '.png' || ext === '.json') {
       headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
-      headers['Pragma'] = 'no-cache';
-      headers['Expires'] = '0';
+    } else if (pathname.startsWith('/dist/') && ext === '.js') {
+      headers['Cache-Control'] = 'public, max-age=31536000, immutable';
+      headers['ETag'] = `"${BUILD_HASH}"`;
+    } else if (ext === '.ico' || ext === '.png' || ext === '.svg') {
+      headers['Cache-Control'] = 'public, max-age=86400';
+      headers['ETag'] = `"${createHash('sha1').update(content).digest('base64url').slice(0, 16)}"`;
+    } else {
+      headers['Cache-Control'] = 'public, max-age=300, must-revalidate';
+      headers['ETag'] = `"${createHash('sha1').update(content).digest('base64url').slice(0, 16)}"`;
+    }
+
+    if (headers['ETag'] && matchesETag(req, headers['ETag'])) {
+      res.writeHead(304, headers);
+      return res.end();
+    }
+
+    if (ext === '.html' || ext === '' || ext === '.js' || ext === '.css' || ext === '.json' || ext === '.svg') {
+      content = compressBuffer(req, headers, content);
     }
     res.writeHead(200, headers);
     res.end(content);
