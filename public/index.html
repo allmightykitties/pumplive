@@ -8288,9 +8288,9 @@
         if (minDuration > 0) {
           let durSec = 0;
           if (c.is_currently_live === 1) {
-            durSec = Math.max(0, Math.floor((Date.now() - (c.first_seen_live_at || Date.now())) / 1000));
+            durSec = isLegacyUntrackedStream(c) ? 0 : Math.max(0, Math.floor((Date.now() - (c.first_seen_live_at || Date.now())) / 1000));
           } else {
-            durSec = c.total_stream_duration_sec || 0;
+            durSec = isLegacyUntrackedStream(c) ? 0 : (c.total_stream_duration_sec || 0);
           }
           if (durSec < minDuration) return false;
         }
@@ -8973,8 +8973,11 @@
             const avatarFallback = getCoinLogoFallback(c);
             const vol = getVolumeForTf(c, currentTf);
             const hasRealThumb = c.thumbnail && !c.thumbnail.includes('default.png');
-            const liveSecSoFar = isLive ? Math.max(0, Math.floor((Date.now() - (c.first_seen_live_at || Date.now())) / 1000)) : 0;
-            const durationText = isLive ? `Streaming for ${formatDuration(liveSecSoFar)}` : `Ran for ${formatDuration(c.total_stream_duration_sec)} • Ended ${timeAgo(c.stream_ended_at)}`;
+            const isLegacy = isLegacyUntrackedStream(c);
+            const liveSecSoFar = (isLive && !isLegacy) ? Math.max(0, Math.floor((Date.now() - (c.first_seen_live_at || Date.now())) / 1000)) : 0;
+            const durationText = isLive
+              ? (isLegacy ? 'Pre-sync stream' : `Streaming for ${formatDuration(liveSecSoFar)}`)
+              : (isLegacy ? `Ended ${timeAgo(c.stream_ended_at)}` : `Ran for ${formatDuration(c.total_stream_duration_sec)} • Ended ${timeAgo(c.stream_ended_at)}`);
             const streamDesc = c.livestream_title || (isLive ? 'Live Stream' : '');
 
             return `
@@ -9016,12 +9019,20 @@
                         ${isLowBuyFlow(c) ? `<span title="Low Buy Flow: $${((c.volume_24h_usd || 0) / Math.max(1, c.num_participants || 1)).toFixed(2)}/viewer (${c.num_participants} viewers, ${formatUsd(c.volume_24h_usd)} 24H vol)" style="font-size:9.5px; color:#94a3b8; background:rgba(148,163,184,0.12); border:1px solid rgba(148,163,184,0.25); padding:1px 5px; border-radius:4px; white-space:nowrap;">Low Buy Flow</span>` : ''}
                       </div>
                     </div>
-                    ${colConfig.vol ? `
-                      <div class="card-vol-box" title="${currentTf.toUpperCase()} Volume">
-                        <span class="card-vol-lbl">${currentTf.toUpperCase()} VOL</span>
-                        <span class="card-vol-val ${getVolColorClass(vol)}">${formatUsd(vol)}</span>
-                      </div>
-                    ` : ''}
+                    ${colConfig.vol ? (() => {
+                      const cViewers = Number(c.num_participants || 0);
+                      const cPerV = cViewers > 0 ? (vol / cViewers) : 0;
+                      const cPvHtml = (showVolPerViewer && isLive && cViewers > 0)
+                        ? `<span style="font-size:10px; color:${cPerV >= 5 ? '#38bdf8' : '#f59e0b'}; font-family:ui-monospace,monospace; font-variant-numeric:tabular-nums;">${formatUsd(cPerV)}/v</span>`
+                        : '';
+                      return `
+                        <div class="card-vol-box" title="${currentTf.toUpperCase()} Volume${(isLive && cViewers > 0) ? ` (${formatUsd(cPerV)}/viewer)` : ''}">
+                          <span class="card-vol-lbl">${currentTf.toUpperCase()} VOL</span>
+                          <span class="card-vol-val ${getVolColorClass(vol)}">${formatUsd(vol)}</span>
+                          ${cPvHtml}
+                        </div>
+                      `;
+                    })() : ''}
                   </div>
 
                   ${colConfig.stream && streamDesc ? `
@@ -9060,18 +9071,18 @@
                   ${colConfig.actions ? `
                     <div class="card-footer-row">
                       <div class="card-footer-actions">
-                        <a href="https://pump.fun/coin/${c.mint}" target="_blank" class="gmgn-action-btn" title="View on Pump.fun" onclick="event.stopPropagation()">
-                          <img src="/icons/pump.png" alt="Pump">
-                        </a>
+                        ${renderSocialLinksHtml(c, 'card')}
                         <a href="https://dexscreener.com/solana/${c.mint}" target="_blank" class="gmgn-action-btn" title="View on DexScreener" onclick="event.stopPropagation()">
                           <img src="/icons/dex.png" alt="Dex">
+                        </a>
+                        <a href="https://pump.fun/coin/${c.mint}" target="_blank" class="gmgn-action-btn" title="View on Pump.fun" onclick="event.stopPropagation()">
+                          <img src="/icons/pump.png" alt="Pump">
                         </a>
                         <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="gmgn-action-btn" title="View on GMGN" onclick="event.stopPropagation()">
                           <img src="/icons/gmgn.png" alt="GMGN">
                         </a>
-                        <button class="gmgn-action-btn copy-btn" onclick="event.stopPropagation(); copyMint('${c.mint}', this)" title="Copy Mint Address">${svgIcon('copy', 13)}</button>
                         <button class="gmgn-action-btn" onclick="event.stopPropagation(); openCoinListsModal('${c.mint}', '${escapeHtml(c.name)}', '${escapeHtml(c.symbol)}')" title="Add to Custom List">${svgIcon('list-plus', 13)}</button>
-                        ${renderSocialLinksHtml(c, 'card')}
+                        <button class="gmgn-action-btn copy-btn" onclick="event.stopPropagation(); copyMint('${c.mint}', this)" title="Copy Mint Address">${svgIcon('copy', 13)}</button>
                       </div>
                       ${renderDevLaunchesBadgeHtml(c, 'card')}
                     </div>
@@ -9504,17 +9515,17 @@
                     </div>
                     ${colConfig.actions ? `
                       <div class="token-action-icons">
-                        <a href="https://pump.fun/coin/${c.mint}" target="_blank" class="tbl-action-btn btn-tbl-pump" title="View & Stream on Pump.fun">
-                          <img src="/icons/pump.png" class="table-btn-icon" alt="Pump">
-                        </a>
+                        ${renderSocialLinksHtml(c, 'table')}
                         <a href="https://dexscreener.com/solana/${c.mint}" target="_blank" class="tbl-action-btn btn-tbl-dex" title="View on DexScreener">
                           <img src="/icons/dex.png" class="table-btn-icon" alt="Dex">
+                        </a>
+                        <a href="https://pump.fun/coin/${c.mint}" target="_blank" class="tbl-action-btn btn-tbl-pump" title="View & Stream on Pump.fun">
+                          <img src="/icons/pump.png" class="table-btn-icon" alt="Pump">
                         </a>
                         <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="tbl-action-btn btn-tbl-gmgn" title="Trade on GMGN.ai">
                           <img src="/icons/gmgn.png" class="table-btn-icon" alt="GMGN">
                         </a>
                         <button class="tbl-action-btn" onclick="event.stopPropagation(); openCoinListsModal('${c.mint}', '${escapeHtml(c.name)}', '${escapeHtml(c.symbol)}')" title="Add to Custom List">${svgIcon('list-plus', 13)}</button>
-                        ${renderSocialLinksHtml(c, 'table')}
                       </div>
                     ` : ''}
                   </div>
@@ -9559,8 +9570,8 @@
           const viewers = Number(c.num_participants || 0);
           const perViewer = viewers > 0 ? (vol / viewers) : 0;
           const pvColor = perViewer >= 5 ? '#38bdf8' : '#f59e0b';
-          const viewerSub = (showVolPerViewer && viewers > 0)
-            ? `<div style="font-size:10.5px; color:${pvColor}; font-family:ui-monospace,monospace; margin-top:1px; white-space:nowrap;">${formatUsd(perViewer)}/v</div>`
+          const viewerSub = (showVolPerViewer && isLive && viewers > 0)
+            ? `<div style="font-size:10.5px; color:${pvColor}; font-family:ui-monospace,monospace; margin-top:1px; white-space:nowrap; font-variant-numeric:tabular-nums;">${formatUsd(perViewer)}/v</div>`
             : '';
           return `
             <td data-col="vol" style="font-variant-numeric:tabular-nums; min-width:96px; white-space:nowrap;">
@@ -9634,16 +9645,19 @@
       const avatarFallback = getCoinLogoFallback(c);
       const vol = getVolumeForTf(c, currentTf);
 
+      const isLegacy = isLegacyUntrackedStream(c);
       let durationHtml = '';
       if (isLive) {
-        const liveSecSoFar = Math.max(0, Math.floor((Date.now() - (c.first_seen_live_at || Date.now())) / 1000));
-        const createdMs = c.created_timestamp ? (c.created_timestamp < 1e11 ? c.created_timestamp * 1000 : c.created_timestamp) : 0;
-        const isLegacyTracked = createdMs > 0 && ((c.first_seen_live_at || 0) - createdMs) > 6 * 3600 * 1000;
-        durationHtml = isLegacyTracked
-          ? `<div style="color:#94a3b8; font-weight:600;">${formatDuration(liveSecSoFar)}</div><div style="color:#64748b; font-size:10.5px;">&middot; legacy</div>`
-          : `<div style="color:#f1f5f9; font-weight:600;">${formatDuration(liveSecSoFar)}</div><div style="color:#64748b; font-size:10.5px;">(ongoing)</div>`;
+        if (isLegacy) {
+          durationHtml = `<span style="font-size:10.5px; font-weight:600; color:#94a3b8; background:rgba(148,163,184,0.12); border:1px solid rgba(148,163,184,0.22); padding:2px 7px; border-radius:999px;" title="Stream started before tracker sync">Pre-sync</span>`;
+        } else {
+          const liveSecSoFar = Math.max(0, Math.floor((Date.now() - (c.first_seen_live_at || Date.now())) / 1000));
+          durationHtml = `<div style="color:#f1f5f9; font-weight:600;">${formatDuration(liveSecSoFar)}</div><div style="color:#64748b; font-size:10.5px;">(ongoing)</div>`;
+        }
       } else {
-        durationHtml = `<div style="color:#cbd5e1; font-weight:600;">${formatDuration(c.total_stream_duration_sec)}</div><div style="color:#64748b; font-size:10.5px;">(ended ${timeAgo(c.stream_ended_at)})</div>`;
+        durationHtml = isLegacy
+          ? `<span style="font-size:10.5px; font-weight:600; color:#94a3b8; background:rgba(148,163,184,0.12); border:1px solid rgba(148,163,184,0.22); padding:2px 7px; border-radius:999px;" title="Ended ${timeAgo(c.stream_ended_at)}">Pre-sync</span>`
+          : `<div style="color:#cbd5e1; font-weight:600;">${formatDuration(c.total_stream_duration_sec)}</div><div style="color:#64748b; font-size:10.5px;">(ended ${timeAgo(c.stream_ended_at)})</div>`;
       }
 
       const isHotRunner = isLive && (vol >= 5000 || ((c.num_participants || 0) >= 5 && vol >= 1000));
@@ -9965,6 +9979,13 @@
       return mint ? `${mint.slice(0, 4)}…` : 'TOKEN';
     }
 
+    function isLegacyUntrackedStream(c) {
+      if (!c || !c.created_timestamp || !c.first_seen_live_at) return false;
+      const createdMs = c.created_timestamp < 1e11 ? c.created_timestamp * 1000 : c.created_timestamp;
+      const firstSeenMs = c.first_seen_live_at < 1e11 ? c.first_seen_live_at * 1000 : c.first_seen_live_at;
+      return createdMs > 0 && firstSeenMs > 0 && (firstSeenMs - createdMs) > 6 * 3600 * 1000 && Number(c.stream_count || 1) <= 1;
+    }
+
     function isLowBuyFlow(c) {
       if (!c || c.is_currently_live !== 1) return false;
       const viewers = Number(c.num_participants || 0);
@@ -10025,10 +10046,11 @@
       const tw = safeSocialUrl(c.social_twitter);
       const tg = safeSocialUrl(c.social_telegram);
       const out = [];
-      if (web) out.push(`<a href="${escapeHtml(web)}" target="_blank" rel="noopener noreferrer" class="${cls}" title="Website" onclick="event.stopPropagation()">${svgIcon('globe', 13)}</a>`);
       if (tw) out.push(`<a href="${escapeHtml(tw)}" target="_blank" rel="noopener noreferrer" class="${cls}" title="X / Twitter" onclick="event.stopPropagation()" style="font-weight:800; font-size:12px;">𝕏</a>`);
       if (tg) out.push(`<a href="${escapeHtml(tg)}" target="_blank" rel="noopener noreferrer" class="${cls}" title="Telegram" onclick="event.stopPropagation()">${svgIcon('send', 12)}</a>`);
-      return out.join('');
+      if (web) out.push(`<a href="${escapeHtml(web)}" target="_blank" rel="noopener noreferrer" class="${cls}" title="Website" onclick="event.stopPropagation()">${svgIcon('globe', 13)}</a>`);
+      if (out.length === 0) return '';
+      return out.join('') + '<span aria-hidden="true" style="width:1px; height:14px; background:rgba(148,163,184,0.28); margin:0 2px; flex-shrink:0; display:inline-block;"></span>';
     }
 
     function getDevTrackRecord(c) {
@@ -10820,7 +10842,7 @@
     const GRAD_REAL_SOL = 85.005;
     const GRAD_MCAP_SOL = 410.88;
 
-    let showVolPerViewer = localStorage.getItem('pump_show_vol_viewer') === '1';
+    let showVolPerViewer = localStorage.getItem('pump_show_vol_viewer') !== '0';
     function toggleShowVolViewer(checked) {
       showVolPerViewer = Boolean(checked);
       try { localStorage.setItem('pump_show_vol_viewer', showVolPerViewer ? '1' : '0'); } catch (e) {}
@@ -11274,9 +11296,12 @@
       const lowFlow = isLowBuyFlow(c);
       const rw = calcCoinCreatorRewards(c, currentTf);
       const feeDispUsd = rw.usd >= 10 ? `$${Math.round(rw.usd).toLocaleString()}` : formatUsd(rw.usd);
-      const durSec = c.is_currently_live === 1 && c.first_seen_live_at
-        ? Math.max(0, Math.floor((Date.now() - c.first_seen_live_at) / 1000))
-        : (c.total_stream_duration_sec || 0);
+      const isLegacy = isLegacyUntrackedStream(c);
+      const durSec = isLegacy
+        ? 0
+        : (c.is_currently_live === 1 && c.first_seen_live_at
+            ? Math.max(0, Math.floor((Date.now() - c.first_seen_live_at) / 1000))
+            : (c.total_stream_duration_sec || 0));
 
       drawer.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; border-bottom:1px solid var(--card-border); padding-bottom:12px;">
@@ -11340,7 +11365,7 @@
         <div class="winner-dna-box">
           <div style="font-size:11px; color:var(--text-muted);">
             Created: <strong>${timeAgo(c.created_timestamp)}</strong> (${formatExactDateTime(c.created_timestamp)}) &bull;
-            Stream Duration: <strong>${durSec > 0 ? formatDuration(durSec) : '0s'}</strong>
+            Stream Duration: <strong>${isLegacy ? 'Pre-sync' : (durSec > 0 ? formatDuration(durSec) : '0s')}</strong>
           </div>
           <div style="font-size:11px; color:var(--text-muted); margin-top:4px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
             <span>Dev Track Record: <strong>${escapeHtml(getDevTrackRecord(c).summary)}</strong></span>
@@ -14404,21 +14429,38 @@
     function renderMyLaunchesView(container) {
       const gradMedSec = lastAnalyticsData?.winner_dna?.graduated_median_duration_sec || 0;
       const gradMedMin = gradMedSec > 0 ? Math.round(gradMedSec / 60) : 0;
-      const totalFees = myLaunchesList.reduce((acc, x) => acc + Number(x.est_creator_fee_usd || 0), 0);
-      const gradCount = myLaunchesList.filter(x => x.is_migrated).length;
+      const enrichedLaunches = myLaunchesList.map(item => {
+        const rw = calcCoinCreatorRewards({
+          ...item,
+          volume_24h_usd: item.total_volume_usd,
+          ath_market_cap: item.ath_market_cap,
+          market_cap_usd: item.market_cap_usd,
+          is_migrated: item.is_migrated ? 1 : 0
+        }, '24h');
+        const feeUsd = rw.tier.eligible ? rw.usd : Number(item.est_creator_fee_usd || 0);
+        const liveDurSec = (item.is_currently_live && item.first_seen_live_at && !isLegacyUntrackedStream(item))
+          ? Math.max(0, Math.floor((Date.now() - item.first_seen_live_at) / 1000))
+          : Number(item.total_stream_duration_sec || 0);
+        return { ...item, rw, feeUsd, liveDurSec };
+      });
+      const totalFees = enrichedLaunches.reduce((acc, x) => acc + x.feeUsd, 0);
+      const gradCount = enrichedLaunches.filter(x => x.is_migrated).length;
 
-      const cardsHtml = myLaunchesList.length === 0
+      const cardsHtml = enrichedLaunches.length === 0
         ? `<div class="empty-state" style="padding:36px 20px;">
             <div style="font-size:34px; margin-bottom:8px;"></div>
             <h3>No Pinned Launches Yet</h3>
-            <p>Pin any tracked mint address above to monitor Bonding Curve % (→ ${formatUsd(getGradMcapUsd())} PumpSwap), live Estimated Creator Fees, and Predicted Window Grade vs. Actual Outcome.</p>
+            <p>Pin any tracked mint address above to monitor Bonding Curve % (→ ${formatUsd(getGradMcapUsd())} PumpSwap), live 25-tier Estimated Creator Fees, and Predicted Window Grade vs. Actual Outcome.</p>
           </div>`
         : `<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(340px, 1fr)); gap:12px;">
-            ${myLaunchesList.map(item => {
-              const durMin = item.total_stream_duration_sec > 0 ? Math.round(item.total_stream_duration_sec / 60) : 0;
+            ${enrichedLaunches.map(item => {
+              const durMin = item.liveDurSec > 0 ? Math.round(item.liveDurSec / 60) : 0;
               const outcomeText = item.is_migrated
-                ? `Graduated PumpSwap (${formatUsd(item.ath_market_cap)} ATH)`
+                ? `Graduated (PumpSwap) · ${formatUsd(item.ath_market_cap)} ATH`
                 : (item.tracked ? `Bonding ${item.bonding_pct}% (${formatUsd(item.market_cap_usd)} MCAP)` : 'Awaiting tracker sync');
+              const feeSub = item.rw.tier.eligible
+                ? `${item.rw.sol.toFixed(2)} SOL · ${item.rw.tier.isPeak ? '0.95% PEAK' : item.rw.tier.pctLabel}`
+                : 'Pre-Fee';
               return `
                 <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:10px;">
                   <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
@@ -14426,7 +14468,7 @@
                       <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                         <strong style="font-size:15px; color:var(--text);">${escapeHtml(formatTicker(item.symbol, item.name, item.mint))}</strong>
                         ${item.is_currently_live ? '<span style="font-size:10px; font-weight:700; color:var(--accent-green); background:rgba(0,255,163,0.12); padding:1px 6px; border-radius:9999px;">LIVE</span>' : ''}
-                        ${item.is_migrated ? '<span style="font-size:10px; font-weight:700; color:var(--accent-cyan); background:rgba(56,189,248,0.14); padding:1px 6px; border-radius:9999px;">PumpSwap Graduated</span>' : ''}
+                        ${item.is_migrated ? '<span style="font-size:10px; font-weight:700; color:var(--accent-cyan); background:rgba(56,189,248,0.14); padding:1px 6px; border-radius:9999px;">Graduated (PumpSwap)</span>' : ''}
                       </div>
                       <div style="font-size:11px; color:var(--text-muted); font-family:monospace; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(item.mint)}</div>
                     </div>
@@ -14436,22 +14478,23 @@
                   <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; font-size:11.5px;">
                     <div style="background:rgba(255,255,255,0.03); padding:7px 8px; border-radius:8px;">
                       <div style="font-size:10px; color:var(--text-muted);">Current MCAP</div>
-                      <strong style="color:var(--text);">${formatUsd(item.market_cap_usd)}</strong>
+                      <strong style="color:var(--text); font-variant-numeric:tabular-nums;">${formatUsd(item.market_cap_usd)}</strong>
                     </div>
                     <div style="background:rgba(255,255,255,0.03); padding:7px 8px; border-radius:8px;">
                       <div style="font-size:10px; color:var(--text-muted);">ATH MCAP</div>
-                      <strong style="color:var(--accent-green);">${formatUsd(item.ath_market_cap)}</strong>
+                      <strong style="color:var(--accent-green); font-variant-numeric:tabular-nums;">${formatUsd(item.ath_market_cap)}</strong>
                     </div>
                     <div style="background:rgba(255,255,255,0.03); padding:7px 8px; border-radius:8px;">
                       <div style="font-size:10px; color:var(--text-muted);">Est. Creator Fees</div>
-                      <strong style="color:var(--accent-violet);">${formatUsd(item.est_creator_fee_usd)}</strong>
+                      <strong style="color:var(--accent-violet); font-variant-numeric:tabular-nums;">${formatUsd(item.feeUsd)}</strong>
+                      <div style="font-size:9.5px; color:var(--text-muted); font-family:ui-monospace,monospace;">${feeSub}</div>
                     </div>
                   </div>
 
                   <div>
                     <div style="display:flex; justify-content:space-between; font-size:10.5px; color:var(--text-muted); margin-bottom:4px;">
                       <span>Bonding Curve → ${formatUsd(getGradMcapUsd())} PumpSwap</span>
-                      <strong style="color:${item.is_migrated ? '#00FFA3' : '#38bdf8'};">${item.bonding_pct}%</strong>
+                      <strong style="color:${item.is_migrated ? '#00FFA3' : '#38bdf8'}; font-variant-numeric:tabular-nums;">${item.bonding_pct}%</strong>
                     </div>
                     <div style="height:6px; background:rgba(255,255,255,0.08); border-radius:9999px; overflow:hidden;">
                       <div style="height:100%; width:${item.bonding_pct}%; background:${item.is_migrated ? '#00FFA3' : '#38bdf8'};"></div>
@@ -14459,7 +14502,7 @@
                   </div>
 
                   <div style="font-size:11px; color:var(--text-muted); display:flex; flex-direction:column; gap:3px;">
-                    <div>Stream Duration: <strong style="color:var(--text);">${durMin > 0 ? `${durMin}m` : '--'}</strong>${gradMedMin > 0 ? ` vs. Winner DNA median <strong>${gradMedMin}m</strong>` : ''}</div>
+                    <div>Stream Duration: <strong style="color:var(--text);">${isLegacyUntrackedStream(item) ? 'Pre-sync' : (durMin > 0 ? `${durMin}m` : '--')}</strong>${gradMedMin > 0 ? ` vs. Winner DNA median <strong>${gradMedMin}m</strong>` : ''}</div>
                     <div>Outcome: ${item.window_grade ? `<strong style="color:var(--accent-amber);">Predicted ${escapeHtml(item.window_grade)}</strong> &rarr; ` : ''}<strong style="color:var(--text);">${escapeHtml(outcomeText)}</strong></div>
                     ${(item.launch_goal || item.hook_narrative || item.notes) ? `
                       <div style="margin-top:2px; padding-top:4px; border-top:1px solid rgba(255,255,255,0.06);">

@@ -211,6 +211,13 @@ export const ZOMBIE_LONG_LOW_VOL_MS = 12 * 3600 * 1000;
  * Determines if a stream is a stale or zombie $0-volume stream that should be
  * excluded from active live competition counts and duration analytics.
  */
+export function isLegacyUntrackedStream(coin) {
+  if (!coin) return false;
+  const createdMs = normalizeTsMs(coin.created_timestamp);
+  const firstSeenMs = normalizeTsMs(coin.first_seen_live_at);
+  return createdMs > 0 && firstSeenMs > 0 && (firstSeenMs - createdMs) > 6 * 3600 * 1000 && Number(coin.stream_count || 1) <= 1;
+}
+
 export function isZombieLiveStream(coin, now = Date.now()) {
   if (!coin || coin.is_currently_live !== 1) return false;
   const lastSeen = normalizeTsMs(coin.last_seen_live_at);
@@ -1547,7 +1554,7 @@ export function getAnalytics(timeframeInput = 'all', nowArg = undefined, { tzOff
         hourlyMcapSum[h] += (c.market_cap_usd || 0);
         hourlyVolLists[h].push(vol);
         if (vol > 0) hourlyActiveVolLists[h].push(vol);
-        if ((c.total_stream_duration_sec || 0) >= 7200) hourlyLongStreamCounts[h]++;
+        if (!isLegacyUntrackedStream(c) && (c.total_stream_duration_sec || 0) >= 7200) hourlyLongStreamCounts[h]++;
         if (isMigrated) {
           hourlyMigrated[h]++;
           hourlyGradVolLists[h].push(gradVolVal);
@@ -1564,7 +1571,7 @@ export function getAnalytics(timeframeInput = 'all', nowArg = undefined, { tzOff
         cell.mcapSum += (c.market_cap_usd || 0);
         cell.vols.push(vol);
         if (vol > 0) cell.activeVols.push(vol);
-        if ((c.total_stream_duration_sec || 0) >= 7200) cell.longStreams++;
+        if (!isLegacyUntrackedStream(c) && (c.total_stream_duration_sec || 0) >= 7200) cell.longStreams++;
         if (isBreakout) cell.breakouts++;
         if (isMigrated) {
           cell.migrated++;
@@ -1607,10 +1614,11 @@ export function getAnalytics(timeframeInput = 'all', nowArg = undefined, { tzOff
     else if (mc < 100000) mcapTiers['$50K - $100K']++;
     else mcapTiers['> $100K']++;
 
-    // Exclude zombie/abnormal durations (> 24h with $0 vol) from duration analytics
+    // Exclude zombie/abnormal durations (> 24h with $0 vol) and pre-sync legacy streams from duration analytics
     const dur = c.total_stream_duration_sec || 0;
     const isZombie = isZombieLiveStream(c, now);
-    if (!isZombie && dur > 0 && (dur <= 24 * 3600 || vol > 0)) {
+    const isLegacy = isLegacyUntrackedStream(c);
+    if (!isZombie && !isLegacy && dur > 0 && (dur <= 24 * 3600 || vol > 0)) {
       totalDurationSec += dur;
       durationCoinsCount++;
       if (dur < 300) { durationBuckets['< 5m'].count++; durationBuckets['< 5m'].totalVol += vol; }
@@ -1879,7 +1887,7 @@ return {
   };
 
   const validDurations = (arr) => arr
-    .filter(c => !isZombieLiveStream(c, now) && (c.total_stream_duration_sec || 0) > 0 && ((c.total_stream_duration_sec || 0) <= 24 * 3600 || (c.volume_24h_usd || 0) > 0))
+    .filter(c => !isZombieLiveStream(c, now) && !isLegacyUntrackedStream(c) && (c.total_stream_duration_sec || 0) > 0 && ((c.total_stream_duration_sec || 0) <= 24 * 3600 || (c.volume_24h_usd || 0) > 0))
     .map(c => Number(c.total_stream_duration_sec));
 
   const sortedActiveVols = [...activeVolCoins].sort((a, b) => a - b);
@@ -2715,7 +2723,7 @@ export function getMyLaunches() {
     SELECT m.*, c.symbol, c.name, c.image_uri, c.market_cap_usd, c.ath_market_cap,
            c.volume_24h_usd, c.volume_7d_usd, c.peak_observed_volume, c.is_migrated,
            c.is_currently_live, c.total_stream_duration_sec, c.created_timestamp,
-           c.num_participants, c.peak_participants
+           c.first_seen_live_at, c.stream_count, c.num_participants, c.peak_participants
     FROM my_launches m
     LEFT JOIN coins c ON c.mint = m.mint
     ORDER BY m.created_at DESC
@@ -2748,6 +2756,9 @@ return {
       bonding_pct: bondingPct,
       is_migrated: graduated,
       is_currently_live: r.is_currently_live === 1,
+      first_seen_live_at: r.first_seen_live_at || null,
+      created_timestamp: r.created_timestamp || null,
+      stream_count: Number(r.stream_count || 1),
       total_stream_duration_sec: Number(r.total_stream_duration_sec || 0),
       est_creator_fee_usd: estCreatorFeeUsd
     };

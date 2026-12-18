@@ -11,6 +11,7 @@ import {
   calcHourlyCandleOverlapSums,
   updateCoinCandleHistory,
   isZombieLiveStream,
+  isLegacyUntrackedStream,
   isActiveLiveStream,
   cleanupZombieLiveStreams,
   calcMedian,
@@ -1065,6 +1066,28 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   assert(html.includes('renderSocialLinksHtml(') && html.includes('https://pump.fun/profile/'), 'Social links helper and Dev profile link must be present');
   assert(html.includes("case 'dev_launches':") && html.includes('id="hideRepeatDevsBtn"'), 'DEV LAUNCHES column and Hide Repeat Devs button must be present');
   console.log('✓ Test 47 Passed: Dev stats, repeat-dev filter, social links, and Dev profile link verified');
+}
+
+// 48. Test Pre-sync Legacy Duration Exclusion, $/Viewer Default & My Launches 25-Tier P&L
+{
+  const now48 = Date.now();
+  assert.strictEqual(isLegacyUntrackedStream({
+    created_timestamp: now48 - 48 * 3600 * 1000,
+    first_seen_live_at: now48 - 2 * 3600 * 1000,
+    stream_count: 1
+  }), true, 'Old coin first seen >6h after creation with stream_count <= 1 must be flagged legacy');
+  assert.strictEqual(isLegacyUntrackedStream({
+    created_timestamp: now48 - 3 * 3600 * 1000,
+    first_seen_live_at: now48 - 2 * 3600 * 1000,
+    stream_count: 1
+  }), false, 'Coin seen within 6h of creation must not be flagged legacy');
+
+  const html = fs.readFileSync('public/index.html', 'utf8');
+  assert(!html.includes('&middot; legacy'), 'Fake server-uptime legacy duration label must be replaced with Pre-sync');
+  assert(html.includes('Pre-sync') && html.includes('isLegacyUntrackedStream('), 'Pre-sync badge and helper must be present');
+  assert(html.includes("localStorage.getItem('pump_show_vol_viewer') !== '0'"), '$/Viewer must default to enabled');
+  assert(html.includes('enrichedLaunches') && html.includes('0.95% PEAK'), 'My Launches must compute 25-tier dynamic creator fees');
+  console.log('✓ Test 48 Passed: Pre-sync legacy duration exclusion, $/Viewer default, and My Launches 25-tier P&L verified');
 }
 
 console.log('🎉 ALL EXTENDED TESTS PASSED!');
