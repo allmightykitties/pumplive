@@ -80,7 +80,7 @@ fun PulseScreen(
 
     val breakouts = state.summary?.hotBreakouts ?: emptyList()
     val rivals = state.summary?.activeRivals ?: emptyList()
-    val dashboardUrl = state.summary?.resolvedDashboardUrl() ?: "https://140-245-219-123.sslip.io/"
+    val dashboardUrl = state.summary?.resolvedDashboardUrl() ?: "https://pumplive.dorkstargames.com/"
 
     Column(
         modifier = Modifier

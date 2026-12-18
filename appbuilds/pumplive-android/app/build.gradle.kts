@@ -41,7 +41,7 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         val escapedKey = widgetKeyProp.replace("\\", "\\\\").replace("\"", "\\\"")
-        buildConfigField("String", "DEFAULT_SERVER_URL", "\"https://140-245-219-123.sslip.io\"")
+        buildConfigField("String", "DEFAULT_SERVER_URL", "\"https://pumplive.dorkstargames.com\"")
         buildConfigField("String", "WIDGET_API_KEY", "\"$escapedKey\"")
     }
 
