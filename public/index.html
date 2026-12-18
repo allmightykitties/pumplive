@@ -5838,6 +5838,8 @@
               <option value="vol_asc">Lowest Volume (Selected TF)</option>
               <option value="rewards">Highest Est. Rewards</option>
               <option value="rewards_asc">Lowest Est. Rewards</option>
+              <option value="dev_launches">Most Dev Launches</option>
+              <option value="dev_launches_asc">Fewest Dev Launches</option>
               <option value="viewers">Most Viewers</option>
               <option value="gain">Highest Gain Since Start</option>
               <option value="duration">Longest Stream Duration</option>
@@ -5855,6 +5857,10 @@
 
           <button class="wrap-toggle-btn" id="hideLowBuyBtn" onclick="toggleHideLowBuyFlow()" title="Hide live streams with >=15 viewers and <$50 24H volume (Low Buy Flow / Bot Views)">
             <svg class="svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg><span>Hide Low-Buy</span>
+          </button>
+
+          <button class="wrap-toggle-btn" id="hideRepeatDevsBtn" onclick="toggleHideRepeatDevs()" title="Hide tokens from repeat launchers with 5+ tracked launches">
+            <svg class="svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="17" y1="8" x2="22" y2="13"/><line x1="22" y1="8" x2="17" y2="13"/></svg><span>Hide Repeat Devs</span>
           </button>
 
           <button class="wrap-toggle-btn" id="rewardsCalcBtn" onclick="openRewardsCalcDrawer()" title="Open Dynamic Pump.fun Creator Rewards Calculator" style="border-color:rgba(16,185,129,0.35); color:var(--accent-green);">
@@ -7021,6 +7027,7 @@
       migrated: true,
       vol: true,
       rewards: true,
+      dev_launches: true,
       gain: true,
       created: true,
       duration: true,
@@ -7035,7 +7042,7 @@
       }
     } catch (e) {}
 
-    const defaultColOrder = ['status', 'token', 'stream', 'vol', 'rewards', 'migrated', 'mcap', 'ath', 'gain', 'created', 'duration'];
+    const defaultColOrder = ['status', 'token', 'stream', 'vol', 'rewards', 'dev_launches', 'migrated', 'mcap', 'ath', 'gain', 'created', 'duration'];
     let colOrder = [...defaultColOrder];
     try {
       const savedOrder = localStorage.getItem('pump_tracker_col_order');
@@ -7059,6 +7066,7 @@
       migrated: 'Migration',
       vol: 'Volume',
       rewards: 'Est. Rewards',
+      dev_launches: 'Dev Launches',
       gain: 'Since Start',
       created: 'Created',
       duration: 'Duration'
@@ -7070,6 +7078,7 @@
       stream: 185,
       vol: 108,
       rewards: 132,
+      dev_launches: 96,
       migrated: 116,
       mcap: 98,
       ath: 98,
@@ -7083,6 +7092,7 @@
       stream: 140,
       vol: 96,
       rewards: 132,
+      dev_launches: 84,
       migrated: 112,
       mcap: 96,
       ath: 96,
@@ -8015,7 +8025,8 @@
         rewardsMin: rewardsFilterState.min !== '' ? Number(rewardsFilterState.min) : null,
         rewardsMax: rewardsFilterState.max !== '' ? Number(rewardsFilterState.max) : null,
         rewardsTiers: [...(rewardsFilterState.tiers || [])],
-        rewardsUnit: rewardsDisplayUnit
+        rewardsUnit: rewardsDisplayUnit,
+        hideRepeatDevs
       };
 
       const list = getSavedFilterPresets();
@@ -8066,6 +8077,11 @@
 
       if (p.rewardsUnit && (p.rewardsUnit === 'usd' || p.rewardsUnit === 'sol')) {
         rewardsDisplayUnit = p.rewardsUnit;
+      }
+      if (typeof p.hideRepeatDevs === 'boolean') {
+        hideRepeatDevs = p.hideRepeatDevs;
+        try { localStorage.setItem('pump_hide_repeat_devs', String(hideRepeatDevs)); } catch (e) {}
+        document.getElementById('hideRepeatDevsBtn')?.classList.toggle('active', hideRepeatDevs);
       }
       rewardsFilterState = {
         min: (p.rewardsMin !== undefined && p.rewardsMin !== null) ? String(p.rewardsMin) : '',
@@ -8309,6 +8325,15 @@
           }
         }
 
+        if (devLaunchFilterMode !== 'all') {
+          const dCount = Number(c.devLaunchCount || 0);
+          const dGrad = Number(c.devGradCount || 0);
+          if (devLaunchFilterMode === 'single' && dCount !== 1) return false;
+          if (devLaunchFilterMode === 'multi' && (dCount < 2 || dCount > 4)) return false;
+          if (devLaunchFilterMode === 'repeat5' && dCount < 5) return false;
+          if (devLaunchFilterMode === 'graduated' && dGrad <= 0) return false;
+        }
+
         return true;
       });
 
@@ -8339,6 +8364,8 @@
         newSort = (select.value === 'vol') ? 'vol_asc' : (select.value === 'vol_asc' ? 'newest' : 'vol');
       } else if (col === 'rewards') {
         newSort = (select.value === 'rewards') ? 'rewards_asc' : (select.value === 'rewards_asc' ? 'newest' : 'rewards');
+      } else if (col === 'dev_launches') {
+        newSort = (select.value === 'dev_launches') ? 'dev_launches_asc' : (select.value === 'dev_launches_asc' ? 'newest' : 'dev_launches');
       } else if (col === 'gain') {
         newSort = (select.value === 'gain') ? 'newest' : 'gain';
       } else if (col === 'created') {
@@ -8855,7 +8882,10 @@
         return;
       }
       const rawFiltered = getFilteredCoins();
-      const filtered = hideLowBuyFlow ? rawFiltered.filter(c => !isLowBuyFlow(c)) : rawFiltered;
+      let filtered = hideLowBuyFlow ? rawFiltered.filter(c => !isLowBuyFlow(c)) : rawFiltered;
+      if (hideRepeatDevs) {
+        filtered = filtered.filter(c => Number(c.devLaunchCount || 0) < 5);
+      }
 
       const activeSort = document.getElementById('sortSelect')?.value;
       const sortedFiltered = (activeSort === 'rewards' || activeSort === 'rewards_asc')
@@ -9041,12 +9071,9 @@
                         </a>
                         <button class="gmgn-action-btn copy-btn" onclick="event.stopPropagation(); copyMint('${c.mint}', this)" title="Copy Mint Address">${svgIcon('copy', 13)}</button>
                         <button class="gmgn-action-btn" onclick="event.stopPropagation(); openCoinListsModal('${c.mint}', '${escapeHtml(c.name)}', '${escapeHtml(c.symbol)}')" title="Add to Custom List">${svgIcon('list-plus', 13)}</button>
-                        ${c.social_website ? `<a href="${c.social_website}" target="_blank" class="gmgn-action-btn" title="Website" onclick="event.stopPropagation()">${svgIcon('globe', 13)}</a>` : ''}
-                        ${c.social_twitter ? `<a href="${c.social_twitter}" target="_blank" class="gmgn-action-btn" title="Twitter / X" onclick="event.stopPropagation()">𝕏</a>` : ''}
+                        ${renderSocialLinksHtml(c, 'card')}
                       </div>
-                      <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="card-buy-btn" title="Instant Buy on GMGN" onclick="event.stopPropagation()">
-                        ${svgIcon('zap', 12)} Buy
-                      </a>
+                      ${renderDevLaunchesBadgeHtml(c, 'card')}
                     </div>
                   ` : ''}
                 </div>
@@ -9249,6 +9276,41 @@
               ${resizerHtml}
             </th>
           `;
+        case 'dev_launches': {
+          const dActive = devLaunchFilterMode !== 'all';
+          return `
+            <th class="th-col-header col-draggable th-resizable" data-col="dev_launches" style="width:${w}px; min-width:${w}px;" title="Tracked launches by this dev wallet">
+              <div class="col-header-flex">
+                <span class="col-drag-handle" title="Drag to move column">⋮⋮</span>
+                <span class="col-title-btn" onclick="toggleSort('dev_launches')" title="Sort by Dev Launches">
+                  DEV<span class="sort-indicator">${getSortIndicator('dev_launches')}</span>
+                </span>
+                <button class="col-filter-btn ${dActive ? 'active' : ''}" onclick="toggleColPopover(this, event)" title="Filter by Dev Launches">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
+                  ${dActive ? `<span class="col-filter-dot"></span>` : ''}
+                </button>
+                <div class="col-popover" style="display: none;" onclick="event.stopPropagation()">
+                  <div class="col-popover-header">
+                    <span>Dev Launch History</span>
+                    <button class="col-popover-close" onclick="closeAllColFilters()">&times;</button>
+                  </div>
+                  <div class="col-popover-list">
+                    <button class="col-popover-item ${devLaunchFilterMode === 'all' ? 'selected' : ''}" onclick="setDevLaunchFilter('all')">All Devs</button>
+                    <button class="col-popover-item ${devLaunchFilterMode === 'single' ? 'selected' : ''}" onclick="setDevLaunchFilter('single')">First-Time (1 launch)</button>
+                    <button class="col-popover-item ${devLaunchFilterMode === 'multi' ? 'selected' : ''}" onclick="setDevLaunchFilter('multi')">2–4 Launches</button>
+                    <button class="col-popover-item ${devLaunchFilterMode === 'repeat5' ? 'selected' : ''}" onclick="setDevLaunchFilter('repeat5')">Repeat Launchers (≥5)</button>
+                    <button class="col-popover-item ${devLaunchFilterMode === 'graduated' ? 'selected' : ''}" onclick="setDevLaunchFilter('graduated')">Has Graduated (≥1)</button>
+                    <div class="col-popover-divider"></div>
+                    <div class="col-popover-section-label">Quick Sort</div>
+                    <button class="col-popover-item" onclick="setSort('dev_launches')">▼ Most Launches First</button>
+                    <button class="col-popover-item" onclick="setSort('dev_launches_asc')">▲ Fewest Launches First</button>
+                  </div>
+                </div>
+              </div>
+              ${resizerHtml}
+            </th>
+          `;
+        }
         case 'rewards': {
           const rActive = isRewardsFilterActive();
           const unitLbl = rewardsDisplayUnit.toUpperCase();
@@ -9452,7 +9514,7 @@
                           <img src="/icons/gmgn.png" class="table-btn-icon" alt="GMGN">
                         </a>
                         <button class="tbl-action-btn" onclick="event.stopPropagation(); openCoinListsModal('${c.mint}', '${escapeHtml(c.name)}', '${escapeHtml(c.symbol)}')" title="Add to Custom List">${svgIcon('list-plus', 13)}</button>
-                        <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="tbl-buy-btn" title="Instant Buy on GMGN">${svgIcon('zap', 12)} Buy</a>
+                        ${renderSocialLinksHtml(c, 'table')}
                       </div>
                     ` : ''}
                   </div>
@@ -9509,11 +9571,16 @@
         }
         case 'rewards': {
           const rw = calcCoinCreatorRewards(c, currentTf);
+          const devWallet = String(c.dev_wallet || c.creator || '').trim();
+          const devLinkHtml = devWallet
+            ? `<a href="https://pump.fun/profile/${encodeURIComponent(devWallet)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="Open dev Pump.fun profile (${escapeHtml(devWallet)})" style="display:inline-flex; align-items:center; gap:2px; font-size:10px; font-weight:700; color:var(--accent-cyan, #38bdf8); text-decoration:none; padding:1px 5px; border-radius:4px; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.22); margin-top:3px;">Dev ↗</a>`
+            : '';
           if (!rw.tier.eligible) {
             return `
               <td data-col="rewards" onclick="event.stopPropagation(); openRewardsCalcDrawer('${c.mint}')" style="cursor:pointer; font-variant-numeric:tabular-nums; white-space:nowrap;" title="Pre-May 13, 2025 legacy token — click to simulate">
                 <div style="font-weight:700; font-size:12.5px; color:#64748b;">$0 <span style="font-size:10px; font-weight:600;">N/A</span></div>
                 <div style="font-size:10px; color:#64748b; background:rgba(100,116,139,0.12); display:inline-block; padding:0 5px; border-radius:4px; margin-top:2px;">Pre-Fee</div>
+                ${devLinkHtml ? `<div>${devLinkHtml}</div>` : ''}
               </td>
             `;
           }
@@ -9533,9 +9600,12 @@
                 <span>${secondaryStr}</span>
                 <span style="color:${tierColor}; background:${tierBg}; padding:0 4px; border-radius:3px; font-weight:700;">${rw.tier.isPeak ? '0.95% PEAK' : rw.tier.pctLabel}</span>
               </div>
+              ${devLinkHtml ? `<div>${devLinkHtml}</div>` : ''}
             </td>
           `;
         }
+        case 'dev_launches':
+          return `<td data-col="dev_launches" style="font-variant-numeric:tabular-nums;">${renderDevLaunchesBadgeHtml(c, 'table')}</td>`;
         case 'gain':
           return `<td data-col="gain"><span class="gain-badge ${gainBadgeClass}">${gainSign}${gainPct}%</span></td>`;
         case 'created': {
@@ -9913,6 +9983,82 @@
       if (btn) btn.classList.toggle('active', hideLowBuyFlow);
       currentPage = 1;
       renderCurrentView(false);
+    }
+
+    let hideRepeatDevs = localStorage.getItem('pump_hide_repeat_devs') === 'true';
+    function toggleHideRepeatDevs() {
+      hideRepeatDevs = !hideRepeatDevs;
+      try { localStorage.setItem('pump_hide_repeat_devs', String(hideRepeatDevs)); } catch (e) {}
+      const btn = document.getElementById('hideRepeatDevsBtn');
+      if (btn) btn.classList.toggle('active', hideRepeatDevs);
+      currentPage = 1;
+      renderCurrentView(false);
+    }
+
+    let devLaunchFilterMode = 'all';
+    function setDevLaunchFilter(mode) {
+      devLaunchFilterMode = mode || 'all';
+      closeAllColFilters();
+      currentPage = 1;
+      renderCurrentView(false);
+    }
+
+    function filterByDevWallet(devWallet) {
+      if (!devWallet) return;
+      const input = document.getElementById('searchInput');
+      if (input) {
+        input.value = input.value.trim() === devWallet ? '' : devWallet;
+      }
+      currentPage = 1;
+      fetchData();
+    }
+
+    function safeSocialUrl(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return null;
+      return /^https?:\/\//i.test(s) ? s : null;
+    }
+
+    function renderSocialLinksHtml(c, variant = 'table') {
+      const cls = variant === 'card' ? 'gmgn-action-btn' : 'tbl-action-btn';
+      const web = safeSocialUrl(c.social_website);
+      const tw = safeSocialUrl(c.social_twitter);
+      const tg = safeSocialUrl(c.social_telegram);
+      const out = [];
+      if (web) out.push(`<a href="${escapeHtml(web)}" target="_blank" rel="noopener noreferrer" class="${cls}" title="Website" onclick="event.stopPropagation()">${svgIcon('globe', 13)}</a>`);
+      if (tw) out.push(`<a href="${escapeHtml(tw)}" target="_blank" rel="noopener noreferrer" class="${cls}" title="X / Twitter" onclick="event.stopPropagation()" style="font-weight:800; font-size:12px;">𝕏</a>`);
+      if (tg) out.push(`<a href="${escapeHtml(tg)}" target="_blank" rel="noopener noreferrer" class="${cls}" title="Telegram" onclick="event.stopPropagation()">${svgIcon('send', 12)}</a>`);
+      return out.join('');
+    }
+
+    function getDevTrackRecord(c) {
+      const devWallet = String(c?.dev_wallet || c?.creator || '').trim();
+      const launches = Number(c?.devLaunchCount || (devWallet ? 1 : 0));
+      const grads = Number(c?.devGradCount || 0);
+      const bestAth = Number(c?.devBestAthMcap || 0);
+      const summary = `${launches} ${launches === 1 ? 'launch' : 'launches'} · ${grads} grad · Best ATH: ${bestAth > 0 ? formatUsd(bestAth) : '$0'}`;
+      return { devWallet, launches, grads, bestAth, summary };
+    }
+
+    function renderDevLaunchesBadgeHtml(c, variant = 'table') {
+      const { devWallet, launches, summary } = getDevTrackRecord(c);
+      if (!devWallet || launches <= 0) {
+        return variant === 'table' ? '<span style="color:#64748b; font-size:11px;">—</span>' : '';
+      }
+      let bg = 'rgba(148,163,184,0.12)';
+      let color = '#cbd5e1';
+      let border = 'rgba(148,163,184,0.22)';
+      if (launches >= 10) {
+        bg = 'rgba(239,68,68,0.16)';
+        color = '#f87171';
+        border = 'rgba(239,68,68,0.38)';
+      } else if (launches >= 5) {
+        bg = 'rgba(245,158,11,0.15)';
+        color = '#fbbf24';
+        border = 'rgba(245,158,11,0.38)';
+      }
+      const label = variant === 'card' ? `Dev: ${launches}` : String(launches);
+      return `<button type="button" onclick="event.stopPropagation(); filterByDevWallet('${escapeHtml(devWallet)}')" title="${escapeHtml(summary)} — Click to filter by dev" style="display:inline-flex; align-items:center; gap:3px; padding:2px 7px; border-radius:999px; font-size:11px; font-weight:700; font-variant-numeric:tabular-nums; background:${bg}; color:${color}; border:1px solid ${border}; cursor:pointer;">${label}</button>`;
     }
 
     function escapeHtml(str) {
@@ -10412,6 +10558,7 @@
       'star': '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
       'list-filter': '<path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/>',
       'globe': '<circle cx="12" cy="12" r="10"/><line x1="2" x2="22" y1="12" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+      'send': '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
       'settings': '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
       'wallet': '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
       'maximize-2': '<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/>',
@@ -11195,10 +11342,14 @@
             Created: <strong>${timeAgo(c.created_timestamp)}</strong> (${formatExactDateTime(c.created_timestamp)}) &bull;
             Stream Duration: <strong>${durSec > 0 ? formatDuration(durSec) : '0s'}</strong>
           </div>
+          <div style="font-size:11px; color:var(--text-muted); margin-top:4px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+            <span>Dev Track Record: <strong>${escapeHtml(getDevTrackRecord(c).summary)}</strong></span>
+            ${getDevTrackRecord(c).devWallet ? `<span style="display:inline-flex; gap:8px;"><a href="https://pump.fun/profile/${encodeURIComponent(getDevTrackRecord(c).devWallet)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent-cyan);">Dev ↗</a><button type="button" onclick="closeTokenIntelDrawer(); filterByDevWallet('${escapeHtml(getDevTrackRecord(c).devWallet)}')" style="background:none; border:none; color:var(--accent-amber, #fbbf24); font-size:11px; font-weight:700; cursor:pointer; padding:0;">Filter Dev</button></span>` : ''}
+          </div>
           <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:4px; font-size:12px;">
-            ${c.social_twitter ? `<a href="${c.social_twitter}" target="_blank" style="color:var(--accent-cyan);">𝕏 Twitter ↗</a>` : ''}
-            ${c.social_website ? `<a href="${c.social_website}" target="_blank" style="color:var(--accent-cyan);">Website ↗</a>` : ''}
-            ${c.social_telegram ? `<a href="${c.social_telegram}" target="_blank" style="color:var(--accent-cyan);">Telegram ↗</a>` : ''}
+            ${c.social_twitter ? `<a href="${c.social_twitter}" target="_blank" rel="noopener noreferrer" style="color:var(--accent-cyan);">𝕏 Twitter ↗</a>` : ''}
+            ${c.social_website ? `<a href="${c.social_website}" target="_blank" rel="noopener noreferrer" style="color:var(--accent-cyan);">Website ↗</a>` : ''}
+            ${c.social_telegram ? `<a href="${c.social_telegram}" target="_blank" rel="noopener noreferrer" style="color:var(--accent-cyan);">Telegram ↗</a>` : ''}
           </div>
         </div>
 
@@ -14182,6 +14333,8 @@
     updateWalletUI();
     tryAutoConnectWallet();
     updateSavedBadges();
+    document.getElementById('hideLowBuyBtn')?.classList.toggle('active', hideLowBuyFlow);
+    document.getElementById('hideRepeatDevsBtn')?.classList.toggle('active', hideRepeatDevs);
 
     // Close modals or expanded chart view on Escape key
     document.addEventListener('keydown', (e) => {

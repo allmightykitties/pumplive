@@ -69,6 +69,7 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_coins_vol ON coins(volume_24h_usd DESC);
   CREATE INDEX IF NOT EXISTS idx_coins_ended ON coins(stream_ended_at DESC);
   CREATE INDEX IF NOT EXISTS idx_coins_updated ON coins(updated_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_coins_creator ON coins(creator);
 
   CREATE TABLE IF NOT EXISTS volume_snapshots (
     mint TEXT,
@@ -1080,6 +1081,7 @@ export function queryCoins({
   min_mcap = null,
   min_vol = null,
   migrated = 'all',
+  hide_repeat_devs = false,
   limit = null,
   offset = 0
 } = {}) {
@@ -1087,47 +1089,52 @@ export function queryCoins({
   const params = [];
 
   if (status === 'live') {
-    whereClauses.push('is_currently_live = 1');
+    whereClauses.push('c.is_currently_live = 1');
   } else if (status === 'ended') {
-    whereClauses.push('COALESCE(is_currently_live, 0) = 0');
+    whereClauses.push('COALESCE(c.is_currently_live, 0) = 0');
   }
 
   const gradMcap = getDynamicGradMcapUsd();
   const minGradGuard = Math.round(gradMcap * 0.85);
   if (migrated === 'migrated' || migrated === '1') {
-    whereClauses.push(`((is_migrated = 1 AND MAX(COALESCE(ath_market_cap, 0), COALESCE(market_cap_usd, 0)) >= ${minGradGuard}) OR market_cap_usd >= ${gradMcap} OR ath_market_cap >= ${gradMcap})`);
+    whereClauses.push(`((c.is_migrated = 1 AND MAX(COALESCE(c.ath_market_cap, 0), COALESCE(c.market_cap_usd, 0)) >= ${minGradGuard}) OR c.market_cap_usd >= ${gradMcap} OR c.ath_market_cap >= ${gradMcap})`);
   } else if (migrated === 'bonding' || migrated === '0') {
-    whereClauses.push(`((is_migrated = 0 OR MAX(COALESCE(ath_market_cap, 0), COALESCE(market_cap_usd, 0)) < ${minGradGuard}) AND market_cap_usd < ${gradMcap} AND ath_market_cap < ${gradMcap})`);
+    whereClauses.push(`((c.is_migrated = 0 OR MAX(COALESCE(c.ath_market_cap, 0), COALESCE(c.market_cap_usd, 0)) < ${minGradGuard}) AND c.market_cap_usd < ${gradMcap} AND c.ath_market_cap < ${gradMcap})`);
   }
 
   if (search && search.trim()) {
-    whereClauses.push('(name LIKE ? OR symbol LIKE ? OR mint LIKE ?)');
+    whereClauses.push('(c.name LIKE ? OR c.symbol LIKE ? OR c.mint LIKE ? OR c.creator LIKE ?)');
     const term = `%${search.trim()}%`;
-    params.push(term, term, term);
+    params.push(term, term, term, term);
   }
 
   if (min_mcap !== null && !isNaN(min_mcap) && Number(min_mcap) > 0) {
-    whereClauses.push('market_cap_usd >= ?');
+    whereClauses.push('c.market_cap_usd >= ?');
     params.push(Number(min_mcap));
   }
 
   if (min_vol === 'nonzero') {
-    const volCol = (timeframe === '1h') ? 'volume_1h_usd' :
-                   (timeframe === '6h') ? 'volume_6h_usd' :
-                   (timeframe === '12h') ? 'volume_12h_usd' :
-                   (timeframe === '2d') ? 'volume_2d_usd' :
-                   (timeframe === '5d') ? 'volume_5d_usd' :
-                   (timeframe === '7d' || timeframe === '1w') ? 'volume_7d_usd' : 'volume_24h_usd';
+    const volCol = (timeframe === '1h') ? 'c.volume_1h_usd' :
+                   (timeframe === '6h') ? 'c.volume_6h_usd' :
+                   (timeframe === '12h') ? 'c.volume_12h_usd' :
+                   (timeframe === '2d') ? 'c.volume_2d_usd' :
+                   (timeframe === '5d') ? 'c.volume_5d_usd' :
+                   (timeframe === '7d' || timeframe === '1w') ? 'c.volume_7d_usd' : 'c.volume_24h_usd';
     whereClauses.push(`${volCol} > 0`);
   } else if (min_vol !== null && !isNaN(min_vol) && Number(min_vol) > 0) {
-    const volCol = (timeframe === '1h') ? 'volume_1h_usd' :
-                   (timeframe === '6h') ? 'volume_6h_usd' :
-                   (timeframe === '12h') ? 'volume_12h_usd' :
-                   (timeframe === '2d') ? 'volume_2d_usd' :
-                   (timeframe === '5d') ? 'volume_5d_usd' :
-                   (timeframe === '7d' || timeframe === '1w') ? 'volume_7d_usd' : 'volume_24h_usd';
+    const volCol = (timeframe === '1h') ? 'c.volume_1h_usd' :
+                   (timeframe === '6h') ? 'c.volume_6h_usd' :
+                   (timeframe === '12h') ? 'c.volume_12h_usd' :
+                   (timeframe === '2d') ? 'c.volume_2d_usd' :
+                   (timeframe === '5d') ? 'c.volume_5d_usd' :
+                   (timeframe === '7d' || timeframe === '1w') ? 'c.volume_7d_usd' : 'c.volume_24h_usd';
     whereClauses.push(`${volCol} >= ?`);
     params.push(Number(min_vol));
+  }
+
+  const hideRepeatDevs = hide_repeat_devs === true || hide_repeat_devs === '1' || hide_repeat_devs === 'true';
+  if (hideRepeatDevs) {
+    whereClauses.push('COALESCE(ds.dev_launch_count, 0) < 5');
   }
 
   const whereStr = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
@@ -1204,27 +1211,55 @@ export function queryCoins({
       orderStr = 'total_stream_duration_sec ASC';
       break;
     case 'gain':
-      orderStr = '(market_cap_usd - initial_mcap_usd) DESC';
+      orderStr = '(c.market_cap_usd - c.initial_mcap_usd) DESC';
+      break;
+    case 'dev_launches':
+    case 'dev_launches_desc':
+      orderStr = 'devLaunchCount DESC, c.created_timestamp DESC';
+      break;
+    case 'dev_launches_asc':
+      orderStr = 'devLaunchCount ASC, c.created_timestamp DESC';
       break;
     default:
-      orderStr = 'created_timestamp DESC';
+      orderStr = 'c.created_timestamp DESC';
   }
 
-  const countQuery = `SELECT COUNT(*) as total FROM coins ${whereStr}`;
+  const devStatsCte = `
+    WITH dev_stats AS (
+      SELECT
+        creator,
+        COUNT(*) AS dev_launch_count,
+        SUM(CASE WHEN (is_migrated = 1 AND MAX(COALESCE(ath_market_cap, 0), COALESCE(market_cap_usd, 0)) >= ${minGradGuard}) OR market_cap_usd >= ${gradMcap} OR ath_market_cap >= ${gradMcap} THEN 1 ELSE 0 END) AS dev_grad_count,
+        MAX(MAX(COALESCE(ath_market_cap, 0), COALESCE(market_cap_usd, 0))) AS dev_best_ath_mcap
+      FROM coins
+      WHERE creator IS NOT NULL AND TRIM(creator) != ''
+      GROUP BY creator
+    )
+  `;
+
+  const countQuery = hideRepeatDevs
+    ? `${devStatsCte} SELECT COUNT(*) as total FROM coins c LEFT JOIN dev_stats ds ON c.creator = ds.creator ${whereStr}`
+    : `SELECT COUNT(*) as total FROM coins c ${whereStr}`;
   const total = db.prepare(countQuery).get(...params)?.total || 0;
 
   const dataQuery = `
-    SELECT *,
+    ${devStatsCte}
+    SELECT c.*,
+      c.creator as dev_wallet,
+      COALESCE(ds.dev_launch_count, CASE WHEN c.creator IS NOT NULL AND TRIM(c.creator) != '' THEN 1 ELSE 0 END) as devLaunchCount,
+      COALESCE(ds.dev_grad_count, 0) as devGradCount,
+      COALESCE(ds.dev_best_ath_mcap, 0) as devBestAthMcap,
       CASE
-        WHEN initial_mcap_usd > 0 THEN ROUND(((market_cap_usd - initial_mcap_usd) / initial_mcap_usd) * 100, 2)
+        WHEN c.initial_mcap_usd > 0 THEN ROUND(((c.market_cap_usd - c.initial_mcap_usd) / c.initial_mcap_usd) * 100, 2)
         ELSE 0
       END as gain_since_start_pct,
       CASE
-        WHEN (is_migrated = 1 AND MAX(COALESCE(ath_market_cap, 0), COALESCE(market_cap_usd, 0)) >= ${minGradGuard}) OR market_cap_usd >= ${gradMcap} OR ath_market_cap >= ${gradMcap} THEN 1
+        WHEN (c.is_migrated = 1 AND MAX(COALESCE(c.ath_market_cap, 0), COALESCE(c.market_cap_usd, 0)) >= ${minGradGuard}) OR c.market_cap_usd >= ${gradMcap} OR c.ath_market_cap >= ${gradMcap} THEN 1
         ELSE 0
       END as is_migrated,
-      MAX(COALESCE(ath_market_cap, 0), COALESCE(market_cap_usd, 0)) as ath_market_cap
-    FROM coins
+      MAX(COALESCE(c.ath_market_cap, 0), COALESCE(c.market_cap_usd, 0)) as ath_market_cap
+    FROM coins c
+    LEFT JOIN dev_stats ds ON c.creator = ds.creator
     ${whereStr}
     ORDER BY ${orderStr}
     LIMIT ? OFFSET ?

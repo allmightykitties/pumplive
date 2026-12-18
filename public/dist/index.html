@@ -5838,6 +5838,8 @@
               <option value="vol_asc">Lowest Volume (Selected TF)</option>
               <option value="rewards">Highest Est. Rewards</option>
               <option value="rewards_asc">Lowest Est. Rewards</option>
+              <option value="dev_launches">Most Dev Launches</option>
+              <option value="dev_launches_asc">Fewest Dev Launches</option>
               <option value="viewers">Most Viewers</option>
               <option value="gain">Highest Gain Since Start</option>
               <option value="duration">Longest Stream Duration</option>
@@ -5855,6 +5857,10 @@
 
           <button class="wrap-toggle-btn" id="hideLowBuyBtn" onclick="toggleHideLowBuyFlow()" title="Hide live streams with >=15 viewers and <$50 24H volume (Low Buy Flow / Bot Views)">
             <svg class="svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg><span>Hide Low-Buy</span>
+          </button>
+
+          <button class="wrap-toggle-btn" id="hideRepeatDevsBtn" onclick="toggleHideRepeatDevs()" title="Hide tokens from repeat launchers with 5+ tracked launches">
+            <svg class="svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="17" y1="8" x2="22" y2="13"/><line x1="22" y1="8" x2="17" y2="13"/></svg><span>Hide Repeat Devs</span>
           </button>
 
           <button class="wrap-toggle-btn" id="rewardsCalcBtn" onclick="openRewardsCalcDrawer()" title="Open Dynamic Pump.fun Creator Rewards Calculator" style="border-color:rgba(16,185,129,0.35); color:var(--accent-green);">
@@ -6426,6 +6432,6 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
-  <script src="/dist/app.ebaa6e87df.js?v=ebaa6e87df" defer></script>
+  <script src="/dist/app.17d10903ee.js?v=17d10903ee" defer></script>
 </body>
 </html>

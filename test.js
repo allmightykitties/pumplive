@@ -813,7 +813,7 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   assert(checkHtml.includes("svgIcon('star', 14)"), 'Full table must render 14px SVG star');
   assert(checkHtml.includes("svgIcon('copy', 13)"), 'Full table must render 13px SVG copy icon');
   assert(checkHtml.includes("svgIcon('list-plus', 13)"), 'Full table must render list-plus SVG icon');
-  assert(checkHtml.includes("svgIcon('zap', 12)"), 'Full table Buy button must render 12px zap SVG icon');
+  assert(checkHtml.includes("renderSocialLinksHtml(c, 'table')"), 'Full table must render social links in action icons');
   assert(checkHtml.includes('badge-bonding-fill'), 'MIGRATION column must render bonding progress bar');
   assert(checkHtml.includes('showLivePreviewPopover'), 'LIVE pill must wire floating hover preview');
   assert(checkHtml.includes('table-row-hot') && checkHtml.includes('table-row-dead'), 'Full table must apply hot/dead row hierarchy');
@@ -1016,6 +1016,55 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   assert(checkServer.includes("checkRateLimit(ip, 'widget', 60)"), 'server.js must rate limit widget endpoint at 60 req/min');
   assert(checkServer.includes('304') && checkServer.includes('if-none-match') && checkServer.includes('brotliCompressSync') && checkServer.includes('gzipSync'), 'server.js must support ETag 304 and gzip/br compression');
   console.log(`✓ Test 46 Passed: /api/v1/widget-summary schema, tz fallback, auth carve-out, ETag/compression & payload size (${jsonBytes} B) verified`);
+}
+
+// 47. Test Dev Stats (devLaunchCount, devGradCount, devBestAthMcap), Repeat-Dev Filter, Social Links & Dev Profile Link
+{
+  const serialDev = 'DevSerialWallet11111111111111111111111111111';
+  const cleanDev = 'DevCleanWallet222222222222222222222222222222';
+  const batch = [];
+  for (let i = 0; i < 5; i++) {
+    batch.push({
+      mint: `SerialMint${i}`,
+      name: `Serial Coin ${i}`,
+      symbol: `SER${i}`,
+      creator: serialDev,
+      created_timestamp: Date.now() - i * 60000,
+      usd_market_cap: i === 2 ? 95000 : 12000,
+      ath_market_cap: i === 2 ? 120000 : 15000,
+      complete: i === 2
+    });
+  }
+  batch.push({
+    mint: 'CleanMint0',
+    name: 'Clean Coin',
+    symbol: 'CLN',
+    creator: cleanDev,
+    created_timestamp: Date.now(),
+    usd_market_cap: 18000,
+    ath_market_cap: 25000,
+    complete: false
+  });
+  processLiveCoinsBatch(batch);
+
+  const serialRes = queryCoins({ search: serialDev, sort: 'dev_launches' });
+  assert.strictEqual(serialRes.rows.length, 5, 'Searching by dev_wallet must return all 5 coins by that dev');
+  assert.strictEqual(serialRes.rows[0].devLaunchCount, 5, 'devLaunchCount must be 5');
+  assert.strictEqual(serialRes.rows[0].devGradCount, 1, 'devGradCount must be 1');
+  assert.strictEqual(serialRes.rows[0].devBestAthMcap, 120000, 'devBestAthMcap must be 120000');
+  assert.strictEqual(serialRes.rows[0].dev_wallet, serialDev, 'dev_wallet must equal creator');
+
+  const filteredOut = queryCoins({ search: serialDev, hide_repeat_devs: '1' });
+  assert.strictEqual(filteredOut.rows.length, 0, 'hide_repeat_devs must hide devs with >= 5 launches');
+
+  const cleanRes = queryCoins({ search: cleanDev, hide_repeat_devs: '1' });
+  assert.strictEqual(cleanRes.rows.length, 1, 'hide_repeat_devs must keep devs with < 5 launches');
+
+  const html = fs.readFileSync('public/index.html', 'utf8');
+  assert(!html.includes('class="tbl-buy-btn"') && !html.includes("class=\"card-buy-btn\" title=\"Instant Buy on GMGN\""), 'Redundant Buy buttons must be removed from table and card views');
+  assert(html.includes('renderSocialLinksHtml(') && html.includes('https://pump.fun/profile/'), 'Social links helper and Dev profile link must be present');
+  assert(html.includes("case 'dev_launches':") && html.includes('id="hideRepeatDevsBtn"'), 'DEV LAUNCHES column and Hide Repeat Devs button must be present');
+  console.log('✓ Test 47 Passed: Dev stats, repeat-dev filter, social links, and Dev profile link verified');
 }
 
 console.log('🎉 ALL EXTENDED TESTS PASSED!');

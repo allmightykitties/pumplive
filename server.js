@@ -579,13 +579,14 @@ const server = createServer(async (req, res) => {
     const rawMinVol = parsedUrl.searchParams.get('min_vol');
     const min_vol = rawMinVol === 'nonzero' ? 'nonzero' : (rawMinVol ? parseFloat(rawMinVol) : null);
     const migrated = parsedUrl.searchParams.get('migrated') || 'all';
+    const hide_repeat_devs = parsedUrl.searchParams.get('hide_repeat_devs') || '';
     const rawLimit = parsedUrl.searchParams.get('limit');
     const limit = (rawLimit === null || rawLimit === '' || rawLimit === 'all' || rawLimit === 'unlimited' || rawLimit === '-1')
       ? -1
       : parseInt(rawLimit, 10);
     const offset = parseInt(parsedUrl.searchParams.get('offset') || '0', 10);
 
-    const result = queryCoins({ status, sort, timeframe, search, min_mcap, min_vol, migrated, limit, offset });
+    const result = queryCoins({ status, sort, timeframe, search, min_mcap, min_vol, migrated, hide_repeat_devs, limit, offset });
     return sendJson(res, 200, result);
   }
 
