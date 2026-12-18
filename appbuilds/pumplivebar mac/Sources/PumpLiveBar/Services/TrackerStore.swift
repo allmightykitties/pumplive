@@ -121,11 +121,11 @@ public final class TrackerStore: ObservableObject {
     public init() {
         let ud = UserDefaults.standard
         let savedServerUrl = ud.string(forKey: Keys.serverUrl)
-        if let savedServerUrl, !savedServerUrl.isEmpty, !savedServerUrl.contains("pumplive.fly.dev") {
+        if let savedServerUrl, !savedServerUrl.isEmpty, !Self.isLegacyServerUrl(savedServerUrl) {
             self.serverUrl = savedServerUrl
         } else {
             self.serverUrl = AppConfig.defaultServerUrl
-            if savedServerUrl?.contains("pumplive.fly.dev") == true {
+            if let savedServerUrl, Self.isLegacyServerUrl(savedServerUrl) {
                 ud.set(AppConfig.defaultServerUrl, forKey: Keys.serverUrl)
             }
         }
@@ -260,10 +260,14 @@ public final class TrackerStore: ObservableObject {
         return peak.minutesUntilStart.map { max(0, $0 * 60) }
     }
 
+    private static func isLegacyServerUrl(_ url: String) -> Bool {
+        url.contains("pumplive.fly.dev") || url.contains("140-245-219-123.sslip.io")
+    }
+
     public func openDashboard() {
         let rawDashboard = summary?.dashboardUrl
         let urlStr: String
-        if let rawDashboard, !rawDashboard.isEmpty, !rawDashboard.contains("pumplive.fly.dev") {
+        if let rawDashboard, !rawDashboard.isEmpty, !Self.isLegacyServerUrl(rawDashboard) {
             urlStr = rawDashboard
         } else {
             urlStr = serverUrl.hasSuffix("/") ? serverUrl : "\(serverUrl)/"
