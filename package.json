@@ -7,7 +7,7 @@
   "scripts": {
     "build": "node build.js",
     "start": "node server.js",
-    "test": "DATABASE_PATH=:memory: node test.js"
+    "test": "NODE_ENV=test DATABASE_PATH=:memory: node test.js"
   },
   "keywords": [
     "pumpfun",

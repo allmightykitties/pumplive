@@ -1,12 +1,13 @@
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, statSync } from 'node:fs';
-import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, createPublicKey, randomBytes, timingSafeEqual, verify as cryptoVerify } from 'node:crypto';
 import { gzipSync, brotliCompressSync, constants as zlibConstants } from 'node:zlib';
 import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
-import { queryCoins, getStats, getCoinByMint, getAnalytics, getLaunchReadiness, getAlertSettings, saveAlertSettings, markAlertSent, getMyLaunches, addMyLaunch, removeMyLaunch, setLatestSolPriceUsd, getWidgetSummary, validateTimezone } from './db.js';
+import { queryCoins, getStats, getCoinByMint, getAnalytics, getLaunchReadiness, getAlertSettings, saveAlertSettings, markAlertSent, getMyLaunches, addMyLaunch, removeMyLaunch, setLatestSolPriceUsd, getWidgetSummary, validateTimezone, createAuthNonce, consumeAuthNonce, isWalletBlocked, getUserState, setUserStarred, createUserList, updateUserList, deleteUserList, addUserLaunch, removeUserLaunch, saveUserPreferences } from './db.js';
 import { startTracker, stopTracker, trackerStats } from './tracker.js';
+import { getCachedOrGenerateLaunchBrief, runSmartMetaTaggingTick } from './gemini.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -14,8 +15,11 @@ const __dirname = dirname(__filename);
 const PORT = parseInt(process.env.PORT || '8080', 10);
 const HOST = process.env.HOST || '0.0.0.0';
 const IS_PROD = process.env.NODE_ENV === 'production';
-const SESSION_SECRET = randomBytes(32);
+const SESSION_SECRET = process.env.SESSION_SECRET
+  ? createHash('sha256').update(process.env.SESSION_SECRET).digest()
+  : randomBytes(32);
 const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
+const WALLET_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const WIDGET_API_KEY = (process.env.WIDGET_API_KEY || '').trim();
 if (!WIDGET_API_KEY) {
   console.log('[Server] WIDGET_API_KEY is unset — /api/v1/widget-summary running in open local-dev mode');
@@ -105,6 +109,72 @@ function parseCookie(req, name) {
     }
   }
   return '';
+}
+
+const B58_ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+const B58_MAP = new Map([...B58_ALPHABET].map((c, i) => [c, i]));
+const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
+
+export function decodeBase58(str) {
+  if (!str || typeof str !== 'string') return null;
+  const bytes = [0];
+  for (const ch of str) {
+    const val = B58_MAP.get(ch);
+    if (val === undefined) return null;
+    let carry = val;
+    for (let i = 0; i < bytes.length; i++) {
+      carry += bytes[i] * 58;
+      bytes[i] = carry & 0xff;
+      carry >>= 8;
+    }
+    while (carry > 0) {
+      bytes.push(carry & 0xff);
+      carry >>= 8;
+    }
+  }
+  for (let i = 0; i < str.length && str[i] === '1'; i++) bytes.push(0);
+  return Buffer.from(bytes.reverse());
+}
+
+export function verifySolanaSignature(walletAddress, message, signatureBase58) {
+  try {
+    const pubBytes = decodeBase58(walletAddress);
+    const sigBytes = decodeBase58(signatureBase58);
+    if (!pubBytes || pubBytes.length !== 32 || !sigBytes || sigBytes.length !== 64) return false;
+    const keyObj = createPublicKey({
+      key: Buffer.concat([ED25519_SPKI_PREFIX, pubBytes]),
+      format: 'der',
+      type: 'spki'
+    });
+    return cryptoVerify(null, Buffer.from(String(message || ''), 'utf8'), keyObj, sigBytes);
+  } catch {
+    return false;
+  }
+}
+
+function signWalletCookie(address, now = Date.now()) {
+  const exp = now + WALLET_SESSION_TTL_MS;
+  const payload = `${address}.${exp}`;
+  const sig = createHmac('sha256', SESSION_SECRET).update(payload).digest('hex').slice(0, 32);
+  return `${payload}.${sig}`;
+}
+
+function verifyWalletCookie(token) {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  const [address, expStr, sig] = parts;
+  const exp = Number(expStr);
+  if (!address || !Number.isFinite(exp) || exp <= Date.now()) return null;
+  const expected = createHmac('sha256', SESSION_SECRET).update(`${address}.${expStr}`).digest('hex').slice(0, 32);
+  if (!safeEqualStrings(sig, expected)) return null;
+  if (isWalletBlocked(address)) return null;
+  return address;
+}
+
+function buildWalletCookieHeader(req, val, maxAgeSec) {
+  const isHttps = req.headers['x-forwarded-proto'] === 'https' || IS_PROD;
+  return `plt_wallet=${encodeURIComponent(val)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${isHttps ? '; Secure' : ''}`;
 }
 
 const CSP_HEADER = [
@@ -534,6 +604,75 @@ const server = createServer(async (req, res) => {
     return res.end(bodyBuf);
   }
 
+  // SIWS Auth Routes (exempt from plt_sid and companion widget gate)
+  if (pathname === '/api/auth/me' && req.method === 'GET') {
+    const wallet = verifyWalletCookie(parseCookie(req, 'plt_wallet'));
+    return sendJson(res, 200, { authenticated: Boolean(wallet), address: wallet || null });
+  }
+
+  if (pathname === '/api/auth/logout' && req.method === 'POST') {
+    return sendJson(res, 200, { ok: true }, { 'Set-Cookie': buildWalletCookieHeader(req, '', 0) });
+  }
+
+  if (pathname === '/api/auth/nonce' && req.method === 'POST') {
+    const ip = getClientIp(req);
+    const rl = checkRateLimit(ip, 'auth', 20);
+    if (!rl.allowed) return sendJson(res, 429, { error: 'Too Many Requests' }, { 'Retry-After': String(rl.retrySec) });
+    try {
+      const body = await readJsonBody(req);
+      const address = String(body.address || '').trim();
+      const pubBytes = decodeBase58(address);
+      if (!pubBytes || pubBytes.length !== 32) {
+        return sendJson(res, 400, { error: 'Invalid Solana wallet address' });
+      }
+      if (isWalletBlocked(address)) {
+        return sendJson(res, 403, { error: 'Wallet is blocked' });
+      }
+      const nonce = randomBytes(16).toString('hex');
+      const expiresAt = Date.now() + 5 * 60 * 1000;
+      createAuthNonce(address, nonce, 5 * 60 * 1000);
+      const message = `Sign in to PumpLiveTracker\nWallet: ${address}\nNonce: ${nonce}\nIssued: ${new Date().toISOString()}`;
+      return sendJson(res, 200, { nonce, message, expiresAt });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  if (pathname === '/api/auth/verify' && req.method === 'POST') {
+    const ip = getClientIp(req);
+    const rl = checkRateLimit(ip, 'auth', 20);
+    if (!rl.allowed) return sendJson(res, 429, { error: 'Too Many Requests' }, { 'Retry-After': String(rl.retrySec) });
+    try {
+      const body = await readJsonBody(req);
+      const address = String(body.address || '').trim();
+      const signature = String(body.signature || '').trim();
+      const message = String(body.message || '');
+      const nonceMatch = message.match(/Nonce:\s*([a-f0-9]+)/i);
+      const nonce = String(body.nonce || nonceMatch?.[1] || '').trim();
+      if (!address || !signature || !message || !nonce) {
+        return sendJson(res, 400, { error: 'Missing address, message, nonce, or signature' });
+      }
+      if (isWalletBlocked(address)) {
+        return sendJson(res, 403, { error: 'Wallet is blocked' });
+      }
+      if (!consumeAuthNonce(address, nonce)) {
+        return sendJson(res, 401, { error: 'Invalid or expired nonce' });
+      }
+      if (!verifySolanaSignature(address, message, signature)) {
+        return sendJson(res, 401, { error: 'Invalid wallet signature' });
+      }
+      const cookieVal = signWalletCookie(address);
+      return sendJson(
+        res,
+        200,
+        { authenticated: true, address },
+        { 'Set-Cookie': buildWalletCookieHeader(req, cookieVal, Math.floor(WALLET_SESSION_TTL_MS / 1000)) }
+      );
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
   // Block automated scraper / cloner User-Agents on HTML and /api/*
   const ua = req.headers['user-agent'] || '';
   if (BLOCKED_BOT_RE.test(ua) || (IS_PROD && HEADLESS_BOT_RE.test(ua))) {
@@ -564,8 +703,94 @@ const server = createServer(async (req, res) => {
 
     const hdrToken = req.headers['x-plt-token'] || '';
     const cookieToken = parseCookie(req, 'plt_sid');
-    if (!verifySessionToken(hdrToken) && !verifySessionToken(cookieToken)) {
-      return sendJson(res, 403, { error: 'Forbidden' });
+    const walletUser = verifyWalletCookie(parseCookie(req, 'plt_wallet'));
+    if (pathname.startsWith('/api/user/')) {
+      if (!walletUser) return sendJson(res, 401, { error: 'Sign in with your Solana wallet first' });
+      const wRl = checkRateLimit(walletUser, 'user', 120);
+      if (!wRl.allowed) return sendJson(res, 429, { error: 'Too Many Requests' }, { 'Retry-After': String(wRl.retrySec) });
+      req._walletUser = walletUser;
+    } else {
+      if (walletUser) {
+        const wRl = checkRateLimit(walletUser, isHeavy ? 'heavy_wallet' : 'wallet_api', isHeavy ? 20 : 120);
+        if (!wRl.allowed) return sendJson(res, 429, { error: 'Too Many Requests' }, { 'Retry-After': String(wRl.retrySec) });
+      }
+      if (!verifySessionToken(hdrToken) && !verifySessionToken(cookieToken) && !walletUser) {
+        return sendJson(res, 403, { error: 'Forbidden' });
+      }
+    }
+  }
+
+  // Per-Wallet User Cloud Sync Routes
+  if (pathname === '/api/user/state' && req.method === 'GET') {
+    return sendJson(res, 200, getUserState(req._walletUser));
+  }
+
+  if (pathname.startsWith('/api/user/starred/')) {
+    const mint = decodeURIComponent(pathname.slice('/api/user/starred/'.length)).trim();
+    if (!mint) return sendJson(res, 400, { error: 'Mint is required' });
+    if (req.method === 'PUT') {
+      return sendJson(res, 200, { ok: true, starred: setUserStarred(req._walletUser, mint, true) });
+    }
+    if (req.method === 'DELETE') {
+      return sendJson(res, 200, { ok: true, starred: setUserStarred(req._walletUser, mint, false) });
+    }
+    return sendJson(res, 405, { error: 'Method not allowed' });
+  }
+
+  if (pathname === '/api/user/lists' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const list = createUserList(req._walletUser, body);
+      return sendJson(res, 200, { ok: true, list, lists: getUserState(req._walletUser).lists });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  if (pathname.startsWith('/api/user/lists/')) {
+    const listId = decodeURIComponent(pathname.slice('/api/user/lists/'.length)).trim();
+    if (!listId) return sendJson(res, 400, { error: 'List ID is required' });
+    if (req.method === 'PUT') {
+      try {
+        const body = await readJsonBody(req);
+        const updated = updateUserList(req._walletUser, listId, body);
+        if (!updated) return sendJson(res, 404, { error: 'List not found' });
+        return sendJson(res, 200, { ok: true, list: updated, lists: getUserState(req._walletUser).lists });
+      } catch (err) {
+        return sendJson(res, 400, { error: err.message });
+      }
+    }
+    if (req.method === 'DELETE') {
+      const ok = deleteUserList(req._walletUser, listId);
+      if (!ok) return sendJson(res, 404, { error: 'List not found' });
+      return sendJson(res, 200, { ok: true, lists: getUserState(req._walletUser).lists });
+    }
+    return sendJson(res, 405, { error: 'Method not allowed' });
+  }
+
+  if (pathname === '/api/user/launches' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const launches = addUserLaunch(req._walletUser, body);
+      return sendJson(res, 200, { ok: true, launches });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  if (pathname.startsWith('/api/user/launches/') && req.method === 'DELETE') {
+    const mint = decodeURIComponent(pathname.slice('/api/user/launches/'.length)).trim();
+    const launches = removeUserLaunch(req._walletUser, mint);
+    return sendJson(res, 200, { ok: true, launches });
+  }
+
+  if (pathname === '/api/user/preferences' && req.method === 'PUT') {
+    try {
+      const body = await readJsonBody(req);
+      const preferences = saveUserPreferences(req._walletUser, body);
+      return sendJson(res, 200, { ok: true, preferences });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
     }
   }
 
@@ -647,6 +872,17 @@ const server = createServer(async (req, res) => {
       fearAndGreed: marketStatusCache.fear_and_greed
     });
     return sendJson(res, 200, readiness);
+  }
+
+  if (pathname === '/api/ai/launch-brief' && req.method === 'GET') {
+    const force = parsedUrl.searchParams.get('refresh') === '1';
+    const brief = await getCachedOrGenerateLaunchBrief({
+      solPrice: solPriceCache.price,
+      solChange24h: solPriceCache.change24h,
+      fearAndGreed: marketStatusCache.fear_and_greed,
+      force
+    });
+    return sendJson(res, 200, brief);
   }
 
   // API: Get / Save Launch Alert Settings (Discord & Telegram)
@@ -830,6 +1066,9 @@ let alertTimer = null;
 if (process.env.NODE_ENV !== 'test') {
   startTracker();
   alertTimer = setInterval(runAlertSchedulerTick, 5 * 60 * 1000);
+  if (process.env.GEMINI_API_KEY) {
+    setInterval(() => { runSmartMetaTaggingTick().catch(() => {}); }, 60 * 1000);
+  }
 }
 
 server.on('error', (err) => {

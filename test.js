@@ -13,6 +13,23 @@ import {
   isZombieLiveStream,
   isLegacyUntrackedStream,
   isActiveLiveStream,
+  createAuthNonce,
+  consumeAuthNonce,
+  isWalletBlocked,
+  blockWallet,
+  unblockWallet,
+  getUserState,
+  setUserStarred,
+  createUserList,
+  updateUserList,
+  deleteUserList,
+  addUserLaunch,
+  removeUserLaunch,
+  saveUserPreferences,
+  getAppState,
+  setAppState,
+  getCoinsNeedingAiTag,
+  setCoinAiCategory,
   cleanupZombieLiveStreams,
   calcMedian,
   calcTrimmedMean,
@@ -605,12 +622,13 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   console.log('✓ Test 27 Passed: Outlier-resistant median, trimmed mean, and creator fee estimator verified');
 }
 
-// 28. Test "Is It Safe Now?" Launch Readiness Scoring & Extreme Fear Cap
+// 28. Test Memecoin-Way Launch Readiness Scoring (Trimmed 1H, Flat SOL, No Fear Cap, Countdown)
 {
-  const fearRes = getLaunchReadiness({ solPrice: 150, solChange24h: 4.5, fearAndGreed: { value: 12, classification: 'Extreme Fear' } });
-  assert(fearRes.score >= 0 && fearRes.score <= 68, `Extreme Fear (12) must cap score <= 68, got ${fearRes.score}`);
-  assert(fearRes.verdict !== 'SAFE', 'Extreme Fear must never return SAFE green verdict');
-  assert.strictEqual(fearRes.signals.length, 4, 'Readiness must return 4 weighted signals');
+  const flatSolRes = getLaunchReadiness({ solPrice: 150, solChange24h: -0.02, fearAndGreed: { value: 12, classification: 'Extreme Fear' } });
+  const macroSig = flatSolRes.signals.find(s => s.key === 'macro');
+  assert(macroSig && macroSig.score >= 15, `Flat SOL (-0.02%) must score high regardless of BTC Extreme Fear, got ${macroSig?.score}`);
+  assert(macroSig && !macroSig.text.includes('-0.0%'), `SOL 0.0% must never display -0.0% (${macroSig?.text})`);
+  assert.strictEqual(flatSolRes.signals.length, 4, 'Readiness must return 4 weighted signals');
 
   const calmRes = getLaunchReadiness({ solPrice: 150, solChange24h: 3.0, fearAndGreed: { value: 65, classification: 'Greed' } });
   assert(['SAFE', 'CAUTION', 'WAIT'].includes(calmRes.verdict), 'Verdict must be SAFE, CAUTION, or WAIT');
@@ -619,8 +637,11 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   assert(Array.isArray(calmRes.unlock_checklist), 'Readiness must return unlock_checklist');
   assert(calmRes.readiness_trend && Array.isArray(calmRes.readiness_trend.points), 'Readiness must return readiness_trend with points');
   const volSig = calmRes.signals.find(s => s.key === 'volume');
-  assert(volSig && !/\+\d{4,}%/.test(volSig.text), `Live Vol vs Baseline must not show extreme uncalibrated % (${volSig?.text})`);
-  console.log('✓ Test 28 Passed: Launch Readiness scoring engine, Extreme Fear cap, trend, checklist, and baseline math verified');
+  assert(volSig && volSig.text.includes('Trimmed 1H:') && !/\+\d{4,}%/.test(volSig.text), `Live Vol must show Trimmed 1H without extreme % (${volSig?.text})`);
+
+  const html28 = fs.readFileSync('public/index.html', 'utf8');
+  assert(html28.includes("padStart(2, '0')}:00") && html28.includes('Math.abs(rawSolChg) < 0.05'), 'Hero UI must format <60m countdown as MM:00 and normalize -0.0%');
+  console.log('✓ Test 28 Passed: Memecoin-Way Launch Readiness scoring, Trimmed 1H, flat SOL & countdown verified');
 }
 
 // 29. Test Phase 1-4 & v2 Launch Co-Pilot UI Fixes
@@ -1090,4 +1111,114 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   console.log('✓ Test 48 Passed: Pre-sync legacy duration exclusion, $/Viewer default, and My Launches 25-tier P&L verified');
 }
 
+// 49. Test SIWS Nonce + Ed25519 Signature Verification, Per-Wallet Isolation & blocked_wallets
+{
+  const { generateKeyPairSync, sign: cryptoSign } = await import('node:crypto');
+  const { verifySolanaSignature } = await import('./server.js');
+
+  const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+  const encB58 = (buf) => {
+    const d = [0];
+    for (const b of buf) {
+      let c = b;
+      for (let i = 0; i < d.length; i++) { c += d[i] << 8; d[i] = c % 58; c = (c / 58) | 0; }
+      while (c > 0) { d.push(c % 58); c = (c / 58) | 0; }
+    }
+    let s = '';
+    for (let i = 0; i < buf.length && buf[i] === 0; i++) s += '1';
+    for (let i = d.length - 1; i >= 0; i--) s += B58[d[i]];
+    return s;
+  };
+
+  const kpA = generateKeyPairSync('ed25519');
+  const pubRawA = kpA.publicKey.export({ format: 'der', type: 'spki' }).subarray(-32);
+  const walletA = encB58(pubRawA);
+
+  const kpB = generateKeyPairSync('ed25519');
+  const pubRawB = kpB.publicKey.export({ format: 'der', type: 'spki' }).subarray(-32);
+  const walletB = encB58(pubRawB);
+
+  const nonce = 'deadbeef12345678';
+  const msg = `Sign in to PumpLiveTracker\nWallet: ${walletA}\nNonce: ${nonce}`;
+  const sigA = encB58(cryptoSign(null, Buffer.from(msg, 'utf8'), kpA.privateKey));
+
+  createAuthNonce(walletA, nonce, 60000);
+  assert.strictEqual(consumeAuthNonce(walletA, 'wrongnonce'), false, 'Wrong nonce must fail');
+  createAuthNonce(walletA, nonce, 60000);
+  assert.strictEqual(consumeAuthNonce(walletA, nonce), true, 'Valid nonce must succeed');
+  assert.strictEqual(consumeAuthNonce(walletA, nonce), false, 'Nonce must be single-use');
+
+  assert.strictEqual(verifySolanaSignature(walletA, msg, sigA), true, 'Valid Ed25519 SIWS signature must verify');
+  assert.strictEqual(verifySolanaSignature(walletA, msg + 'tampered', sigA), false, 'Tampered message must fail verification');
+  assert.strictEqual(verifySolanaSignature(walletB, msg, sigA), false, 'Wrong wallet pubkey must fail verification');
+
+  // Per-wallet isolation
+  setUserStarred(walletA, 'MintOnlyA', true);
+  const listA = createUserList(walletA, { name: 'Alpha A', mints: ['MintOnlyA'] });
+  addUserLaunch(walletA, { mint: 'LaunchOnlyA', notes: 'secret' });
+
+  assert.strictEqual(updateUserList(walletB, listA.id, { name: 'Hijacked' }), null, 'Wallet B must not update Wallet A list');
+  assert.strictEqual(deleteUserList(walletB, listA.id), false, 'Wallet B must not delete Wallet A list');
+
+  const stateB = getUserState(walletB);
+  assert.strictEqual(stateB.starred.length, 0, 'Wallet B must not see Wallet A starred');
+  assert.strictEqual(stateB.lists.length, 0, 'Wallet B must not see Wallet A lists');
+  assert.strictEqual(stateB.launches.length, 0, 'Wallet B must not see Wallet A launches');
+
+  const prefsA = saveUserPreferences(walletA, { hideRepeatDevs: true });
+  assert.strictEqual(prefsA.hideRepeatDevs, true, 'Preferences must persist per wallet');
+
+  // Blocked wallets
+  blockWallet(walletA, 'bot-abuse');
+  assert.strictEqual(isWalletBlocked(walletA), true, 'Blocked wallet must be flagged');
+  unblockWallet(walletA);
+  assert.strictEqual(isWalletBlocked(walletA), false, 'Unblocked wallet must clear');
+
+  // Cleanup temp wallet rows
+  removeUserLaunch(walletA, 'LaunchOnlyA');
+  deleteUserList(walletA, listA.id);
+  setUserStarred(walletA, 'MintOnlyA', false);
+
+  const srv = fs.readFileSync('server.js', 'utf8');
+  assert(srv.includes('/api/auth/nonce') && srv.includes('/api/auth/verify') && srv.includes('/api/user/state'), 'SIWS and user sync routes must be present');
+  assert(srv.indexOf('/api/auth/me') < srv.indexOf('BLOCKED_BOT_RE.test(ua)'), 'Auth routes must be registered before bot/session gate');
+  console.log('✓ Test 49 Passed: SIWS Ed25519 verification, nonce single-use, per-wallet isolation & blocked_wallets verified');
+}
+
+// 50. Test Cached Gemini Co-Pilot Graceful Fallback & One-Time Meta Tagging
+{
+  const { getCachedOrGenerateLaunchBrief, runSmartMetaTaggingTick, ALLOWED_AI_CATEGORIES } = await import('./gemini.js');
+  const briefNoKey = await getCachedOrGenerateLaunchBrief({ solPrice: 150, solChange24h: 0.5, apiKey: '' });
+  assert.strictEqual(briefNoKey.source, 'deterministic', 'Missing GEMINI_API_KEY must fall back to deterministic brief');
+  assert(briefNoKey.verdict && briefNoKey.bestAngle, 'Deterministic brief must include verdict and bestAngle');
+
+  const tagNoKey = await runSmartMetaTaggingTick({ apiKey: '' });
+  assert.strictEqual(tagNoKey.tagged, 0, 'Missing GEMINI_API_KEY must skip meta tagging');
+  assert.strictEqual(tagNoKey.skipped, 'no_api_key');
+
+  setAppState('test_key_50', { ok: true });
+  assert.strictEqual(getAppState('test_key_50')?.value?.ok, true, 'app_state must persist JSON');
+
+  processLiveCoinsBatch([{
+    mint: 'AiTagMint50',
+    name: 'Agentic Dog',
+    symbol: 'AGD',
+    created_timestamp: Date.now(),
+    usd_market_cap: 15000,
+    ath_market_cap: 15000
+  }]);
+  db.prepare('UPDATE coins SET volume_24h_usd = 1200 WHERE mint = ?').run('AiTagMint50');
+  assert(getCoinsNeedingAiTag(10).some(c => c.mint === 'AiTagMint50'), 'Untagged >=$500 coin must be queued');
+  setCoinAiCategory('AiTagMint50', 'AI & Agents');
+  assert(!getCoinsNeedingAiTag(10).some(c => c.mint === 'AiTagMint50'), 'Tagged coin must not be re-queued');
+  assert(ALLOWED_AI_CATEGORIES.includes('AI & Agents'));
+
+  const srv50 = fs.readFileSync('server.js', 'utf8');
+  const html50 = fs.readFileSync('public/index.html', 'utf8');
+  assert(srv50.includes('/api/ai/launch-brief'), 'server.js must expose /api/ai/launch-brief');
+  assert(html50.includes('id="aiLaunchBriefBox"'), 'Hero card must render aiLaunchBriefBox');
+  console.log('✓ Test 50 Passed: Gemini Co-Pilot graceful fallback, app_state cache, and one-time meta tagging verified');
+}
+
 console.log('🎉 ALL EXTENDED TESTS PASSED!');
+process.exit(0);

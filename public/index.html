@@ -5720,6 +5720,9 @@
                 <button class="wallet-copy-btn" onclick="copyWalletAddress()" title="Copy Address"></button>
               </div>
               <div class="wallet-popover-links">
+                <div class="wallet-popover-item" id="walletSyncBadge" style="color:#10b981; font-weight:700; cursor:default; display:none;">
+                  Synced &#10003;
+                </div>
                 <a id="walletSolscanLink" href="#" target="_blank" class="wallet-popover-item">
                   View on Solscan ↗
                 </a>
@@ -6105,8 +6108,8 @@
         <button class="modal-close" onclick="closeWalletModal()">&times;</button>
       </div>
       <div style="padding: 20px; display:flex; flex-direction:column; gap:12px;">
-        <p style="font-size:12px; color:var(--text-muted); margin:0;">
-          Connect your Solana wallet to sync saved coins and custom lists.
+        <p style="font-size:12px; color:var(--text-muted); margin:0; line-height:1.45;">
+          Free off-chain signature to prevent bots &amp; sync your starred coins, lists, and launches. Zero gas, never requests transactions.
         </p>
         <button type="button" onclick="connectSolanaProvider('phantom')" class="wallet-modal-option" style="width:100%; text-align:left;">
           <span style="display:flex; align-items:center; gap:10px;">
@@ -6520,12 +6523,13 @@
           const resp = await provider.connect();
           const pubkey = resp?.publicKey ? resp.publicKey.toString() : (provider.publicKey ? provider.publicKey.toString() : '');
           if (pubkey) {
-            setConnectedWallet(pubkey);
+            await signInWithSolana(provider, pubkey);
             return;
           }
         } catch (err) {
           if (err?.code !== 4001) {
-            console.warn('Wallet connection error:', err);
+            console.warn('Wallet SIWS error:', err);
+            alert(err?.message || 'Wallet sign-in failed.');
           }
         }
       } else {
@@ -6553,13 +6557,136 @@
       }
     }
 
+    const B58_ENC = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+    function encodeBase58(bytes) {
+      if (!bytes || !bytes.length) return '';
+      const digits = [0];
+      for (let i = 0; i < bytes.length; i++) {
+        let carry = bytes[i];
+        for (let j = 0; j < digits.length; j++) {
+          carry += digits[j] << 8;
+          digits[j] = carry % 58;
+          carry = (carry / 58) | 0;
+        }
+        while (carry > 0) {
+          digits.push(carry % 58);
+          carry = (carry / 58) | 0;
+        }
+      }
+      let out = '';
+      for (let i = 0; i < bytes.length && bytes[i] === 0; i++) out += '1';
+      for (let i = digits.length - 1; i >= 0; i--) out += B58_ENC[digits[i]];
+      return out;
+    }
+
+    let walletCloudAuthed = false;
+    async function signInWithSolana(provider, pubkey) {
+      if (!provider?.signMessage) {
+        throw new Error('Selected wallet does not support off-chain message signing.');
+      }
+      const nonceRes = await fetch('/api/auth/nonce', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ address: pubkey })
+      });
+      const nonceData = await nonceRes.json();
+      if (!nonceRes.ok) throw new Error(nonceData.error || 'Failed to get auth nonce');
+
+      const msgBytes = new TextEncoder().encode(nonceData.message);
+      const signed = await provider.signMessage(msgBytes, 'utf8');
+      const sigBytes = signed?.signature ? new Uint8Array(signed.signature) : new Uint8Array(signed);
+      const signature = encodeBase58(sigBytes);
+
+      const verifyRes = await fetch('/api/auth/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ address: pubkey, message: nonceData.message, nonce: nonceData.nonce, signature })
+      });
+      const verifyData = await verifyRes.json();
+      if (!verifyRes.ok) throw new Error(verifyData.error || 'Signature verification failed');
+
+      walletCloudAuthed = true;
+      setConnectedWallet(pubkey);
+      await syncCloudUserState(true);
+    }
+
+    async function syncCloudUserState(migrateLocal = false) {
+      if (!walletCloudAuthed || !currentWallet) return;
+      try {
+        const res = await fetch('/api/user/state');
+        if (!res.ok) return;
+        const state = await res.json();
+        let serverStarred = Array.isArray(state.starred) ? state.starred : [];
+        let serverLists = Array.isArray(state.lists) ? state.lists : [];
+        let serverLaunches = Array.isArray(state.launches) ? state.launches : [];
+        const serverPrefs = state.preferences && typeof state.preferences === 'object' ? state.preferences : {};
+
+        if (migrateLocal) {
+          const localStarred = [...new Set([
+            ...JSON.parse(localStorage.getItem('pump_saved_local') || '[]'),
+            ...JSON.parse(localStorage.getItem('pump_saved_' + currentWallet) || '[]')
+          ])];
+          for (const m of localStarred) {
+            if (!serverStarred.includes(m)) {
+              await fetch('/api/user/starred/' + encodeURIComponent(m), { method: 'PUT' });
+              serverStarred.push(m);
+            }
+          }
+          const localLists = [
+            ...JSON.parse(localStorage.getItem('pump_lists_local') || '[]'),
+            ...JSON.parse(localStorage.getItem('pump_lists_' + currentWallet) || '[]')
+          ];
+          const existingIds = new Set(serverLists.map(l => l.id));
+          for (const l of localLists) {
+            if (l?.name && !existingIds.has(l.id)) {
+              const r = await fetch('/api/user/lists', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: l.id, name: l.name, mints: l.mints || [] })
+              });
+              if (r.ok) {
+                const d = await r.json();
+                if (d.list) { serverLists.push(d.list); existingIds.add(d.list.id); }
+              }
+            }
+          }
+        }
+
+        localStorage.setItem(getSavedKey(), JSON.stringify(serverStarred));
+        localStorage.setItem(getListsKey(), JSON.stringify(serverLists));
+        myLaunchesList = serverLaunches;
+        const launchBadge = document.getElementById('tab-mylaunches-count');
+        if (launchBadge) launchBadge.textContent = myLaunchesList.length;
+
+        if (typeof serverPrefs.hideRepeatDevs === 'boolean') {
+          hideRepeatDevs = serverPrefs.hideRepeatDevs;
+          localStorage.setItem('pump_hide_repeat_devs', String(hideRepeatDevs));
+          document.getElementById('hideRepeatDevsBtn')?.classList.toggle('active', hideRepeatDevs);
+        }
+        updateWalletUI();
+        updateSavedBadges();
+        renderCurrentView(false);
+      } catch (e) {
+        console.warn('Cloud sync error:', e);
+      }
+    }
+
+    function syncUserPreferences(patch) {
+      if (!walletCloudAuthed) return;
+      fetch('/api/user/preferences', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch)
+      }).catch(() => {});
+    }
+
     function setConnectedWallet(pubkey) {
       currentWallet = pubkey;
       localStorage.setItem('pump_wallet_address', pubkey);
       updateWalletUI();
       updateSavedBadges();
       closeWalletModal();
-      if (currentStatus === 'saved' || currentStatus.startsWith('list:')) {
+      if (currentStatus === 'saved' || currentStatus.startsWith('list:') || currentStatus === 'mylaunches') {
         renderCurrentView();
       }
     }
@@ -6569,13 +6696,16 @@
       if (provider && provider.disconnect) {
         try { await provider.disconnect(); } catch (e) {}
       }
+      try { await fetch('/api/auth/logout', { method: 'POST' }); } catch (e) {}
+      walletCloudAuthed = false;
       currentWallet = '';
       localStorage.removeItem('pump_wallet_address');
       updateWalletUI();
       updateSavedBadges();
+      loadMyLaunches();
       const drop = document.getElementById('walletDropdown');
       if (drop) drop.style.display = 'none';
-      if (currentStatus === 'saved' || currentStatus.startsWith('list:')) {
+      if (currentStatus === 'saved' || currentStatus.startsWith('list:') || currentStatus === 'mylaunches') {
         renderCurrentView();
       }
     }
@@ -6716,6 +6846,7 @@
       const addrDisp = document.getElementById('walletAddressDisplay');
       const solscan = document.getElementById('walletSolscanLink');
 
+      const syncBadge = document.getElementById('walletSyncBadge');
       if (currentWallet) {
         if (btn) btn.classList.add('connected');
         if (dot) dot.style.display = 'inline-block';
@@ -6723,31 +6854,39 @@
         if (txt) txt.textContent = shortAddr;
         if (addrDisp) addrDisp.textContent = shortAddr;
         if (solscan) solscan.href = `https://solscan.io/account/${currentWallet}`;
+        if (syncBadge) syncBadge.style.display = walletCloudAuthed ? 'flex' : 'none';
       } else {
         if (btn) btn.classList.remove('connected');
         if (dot) dot.style.display = 'none';
         if (txt) txt.textContent = 'Connect Wallet';
         if (addrDisp) addrDisp.textContent = '--';
+        if (syncBadge) syncBadge.style.display = 'none';
       }
     }
 
     async function tryAutoConnectWallet() {
-      const provider = getSolanaProvider();
-      if (provider && localStorage.getItem('pump_wallet_address')) {
-        try {
-          const resp = await provider.connect({ onlyIfTrusted: true });
-          setConnectedWallet(resp.publicKey.toString());
-        } catch (e) {
-          if (currentWallet) updateWalletUI();
+      try {
+        const meRes = await fetch('/api/auth/me');
+        if (meRes.ok) {
+          const me = await meRes.json();
+          if (me.authenticated && me.address) {
+            walletCloudAuthed = true;
+            setConnectedWallet(me.address);
+            await syncCloudUserState(false);
+          } else {
+            walletCloudAuthed = false;
+            currentWallet = '';
+            localStorage.removeItem('pump_wallet_address');
+            updateWalletUI();
+          }
         }
-      } else if (currentWallet) {
-        updateWalletUI();
-      }
+      } catch {}
 
+      const provider = getSolanaProvider();
       if (provider) {
         provider.on?.('accountChanged', (pk) => {
-          if (pk) setConnectedWallet(pk.toString());
-          else disconnectWallet();
+          if (pk && pk.toString() !== currentWallet) disconnectWallet();
+          else if (!pk) disconnectWallet();
         });
         provider.on?.('disconnect', () => disconnectWallet());
       }
@@ -6811,14 +6950,18 @@
 
     function toggleSaveCoin(mint) {
       let saved = getSavedCoins();
-      if (saved.includes(mint)) {
-        saved = saved.filter(m => m !== mint);
-      } else {
+      const willSave = !saved.includes(mint);
+      if (willSave) {
         saved.push(mint);
+      } else {
+        saved = saved.filter(m => m !== mint);
       }
       localStorage.setItem(getSavedKey(), JSON.stringify(saved));
       updateSavedBadges();
       renderCurrentView();
+      if (walletCloudAuthed) {
+        fetch('/api/user/starred/' + encodeURIComponent(mint), { method: willSave ? 'PUT' : 'DELETE' }).catch(() => {});
+      }
     }
 
     // Custom Token Lists
@@ -6857,6 +7000,13 @@
       saveCustomLists(lists);
       renderCoinListsModal();
       if (currentStatus === 'list:' + listId) renderCurrentView();
+      if (walletCloudAuthed) {
+        fetch('/api/user/lists/' + encodeURIComponent(listId), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mints: l.mints })
+        }).catch(() => {});
+      }
     }
 
     function createCustomList(name) {
@@ -6869,6 +7019,13 @@
       };
       lists.push(newList);
       saveCustomLists(lists);
+      if (walletCloudAuthed) {
+        fetch('/api/user/lists', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(newList)
+        }).catch(() => {});
+      }
       return newList;
     }
 
@@ -6876,6 +7033,9 @@
       if (!confirm('Are you sure you want to delete this list?')) return;
       let lists = getCustomLists().filter(l => l.id !== listId);
       saveCustomLists(lists);
+      if (walletCloudAuthed) {
+        fetch('/api/user/lists/' + encodeURIComponent(listId), { method: 'DELETE' }).catch(() => {});
+      }
       if (currentStatus === 'list:' + listId) {
         setTab('live');
       } else {
@@ -8648,10 +8808,12 @@
         const solEl = document.getElementById('stat-sol-price');
         if (solEl && stats.sol_price) {
           window.liveSolPriceUsd = Number(stats.sol_price);
-          window.liveSolChange24h = Number(stats.sol_change_24h || 0);
-          const sign = stats.sol_change_24h >= 0 ? '+' : '';
-          const cls = stats.sol_change_24h >= 0 ? 'text-green' : 'text-red';
-          solEl.innerHTML = `$${Number(stats.sol_price).toFixed(2)} <span class="sol-change ${cls}">${sign}${Number(stats.sol_change_24h || 0).toFixed(1)}%</span>`;
+          const rawSolChg = Number(stats.sol_change_24h || 0);
+          window.liveSolChange24h = Math.abs(rawSolChg) < 0.05 ? 0 : rawSolChg;
+          const sign = window.liveSolChange24h > 0 ? '+' : '';
+          const cls = window.liveSolChange24h > 0 ? 'text-green' : (window.liveSolChange24h < 0 ? 'text-red' : '');
+          const chgStr = window.liveSolChange24h === 0 ? '0.0%' : `${sign}${window.liveSolChange24h.toFixed(1)}%`;
+          solEl.innerHTML = `$${Number(stats.sol_price).toFixed(2)} <span class="sol-change ${cls}">${chgStr}</span>`;
         } else if (solEl && (!stats.sol_price || stats.sol_price === 0)) {
           fetch('https://api.binance.com/api/v3/ticker/24hr?symbol=SOLUSDT')
             .then(r => r.json())
@@ -10014,6 +10176,7 @@
       if (btn) btn.classList.toggle('active', hideRepeatDevs);
       currentPage = 1;
       renderCurrentView(false);
+      syncUserPreferences({ hideRepeatDevs });
     }
 
     let devLaunchFilterMode = 'all';
@@ -11447,6 +11610,7 @@
         if (forceRender || currentView === 'analytics') {
           const card = document.getElementById('launchReadinessCard');
           if (card) card.outerHTML = renderReadinessCardHtml(lastReadinessData);
+          if (!lastAiLaunchBrief) fetchAiLaunchBrief(false);
           const pulseCard = document.getElementById('liveLaunchesPulseCard');
           if (pulseCard) {
             pulseCard.outerHTML = renderPulseCardHtml(lastReadinessData);
@@ -11502,6 +11666,33 @@
       return `in ${h}h ${m}m`;
     }
 
+    let lastAiLaunchBrief = null;
+    function renderAiBriefInnerHtml() {
+      if (!lastAiLaunchBrief) {
+        return `<div style="display:flex; justify-content:space-between; align-items:center; color:var(--text-muted);"><span>Co-Pilot Brief: Loading...</span><button type="button" class="mini-btn" onclick="fetchAiLaunchBrief(true)" style="padding:1px 6px; font-size:10px;">↻</button></div>`;
+      }
+      const b = lastAiLaunchBrief;
+      const badge = b.source === 'gemini' ? 'Gemini Brief' : 'Co-Pilot Brief';
+      return `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:3px;">
+          <span style="font-size:9.5px; font-weight:800; letter-spacing:0.04em; text-transform:uppercase; color:var(--accent-cyan);">${badge}</span>
+          <button type="button" class="mini-btn" onclick="fetchAiLaunchBrief(true)" title="Refresh brief (2m cooldown)" style="padding:1px 6px; font-size:10px;">↻</button>
+        </div>
+        <div style="color:var(--text);">${escapeHtml(b.verdict || '')}</div>
+        ${b.bestAngle ? `<div style="color:var(--accent-green); font-weight:600; margin-top:3px;">${escapeHtml(b.bestAngle)}</div>` : ''}
+      `;
+    }
+
+    async function fetchAiLaunchBrief(force = false) {
+      try {
+        const res = await fetch('/api/ai/launch-brief' + (force ? '?refresh=1' : ''));
+        if (!res.ok) return;
+        lastAiLaunchBrief = await res.json();
+        const box = document.getElementById('aiLaunchBriefBox');
+        if (box) box.innerHTML = renderAiBriefInnerHtml();
+      } catch {}
+    }
+
     function renderReadinessCardHtml(r) {
       if (!r) {
         return `
@@ -11523,11 +11714,12 @@
       const nwMins = nw ? nw.minutes_until : 999;
       const isNowActive = nw && new Date().getUTCHours() === nw.hour_utc;
       const minsDisplay = isNowActive ? (59 - new Date().getUTCMinutes()) : nwMins;
-      const hh = String(Math.floor(Math.max(0, minsDisplay) / 60)).padStart(2, '0');
-      const mm = String(Math.max(0, minsDisplay) % 60).padStart(2, '0');
+      const minsSafe = Math.max(0, minsDisplay);
       const countdownDigital = isNowActive
-        ? `${Math.max(0, minsDisplay)}m left <span style="font-size:10px; font-weight:700; color:var(--accent-cyan); letter-spacing:0.06em; text-transform:uppercase;">REMAINING</span>`
-        : `${hh}:${mm}`;
+        ? `${minsSafe}m left <span style="font-size:10px; font-weight:700; color:var(--accent-cyan); letter-spacing:0.06em; text-transform:uppercase;">REMAINING</span>`
+        : (minsSafe < 60
+            ? `${String(minsSafe).padStart(2, '0')}:00 <span style="font-size:10px; font-weight:700; color:var(--text-muted);">(${minsSafe}m)</span>`
+            : `${Math.floor(minsSafe / 60)}h ${String(minsSafe % 60).padStart(2, '0')}m`);
       const progressPct = nw ? Math.max(6, Math.min(100, Math.round(((180 - Math.min(180, nwMins)) / 180) * 100))) : 0;
 
       const trend = r.readiness_trend || { direction: 'flat', label: '→ Flat', points: [] };
@@ -11542,13 +11734,8 @@
         const barColor = sig.status === 'ok' ? '#00FFA3' : (sig.status === 'warn' ? '#fbbf24' : '#f87171');
         const icon = sig.status === 'ok' ? '●' : (sig.status === 'warn' ? '◐' : '○');
         const pct = sig.max > 0 ? Math.round((sig.score / sig.max) * 100) : 0;
-        const shortLbl = sig.key === 'survival' ? 'Fresh Survival' : (sig.key === 'volume' ? 'Live Vol' : (sig.key === 'macro' ? 'Macro & SOL' : 'Crowding'));
-        let sigText = sig.text;
-        if (sig.key === 'macro' && typeof window.liveSolChange24h === 'number' && Number.isFinite(window.liveSolChange24h)) {
-          const sign = window.liveSolChange24h >= 0 ? '+' : '';
-          const fngText = r.fear_and_greed?.label ? `${r.fear_and_greed.label} (${r.fear_and_greed.value})` : 'Neutral';
-          sigText = `${fngText} • SOL ${sign}${window.liveSolChange24h.toFixed(1)}%`;
-        }
+        const shortLbl = sig.key === 'survival' ? 'Runner Velocity' : (sig.key === 'volume' ? 'Trimmed 1H Flow' : (sig.key === 'macro' ? 'SOL & Rotation' : 'Flow / Stream'));
+        const sigText = sig.text;
         return `
           <div class="radar-sig-chip" title="${escapeHtml(sig.label)}: ${escapeHtml(sigText)}">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
@@ -11588,6 +11775,9 @@
                   ${renderReadinessSparklineSvg(trend)}
                   <span style="font-size:10.5px; font-weight:700; color:${trendColor};">${escapeHtml(trend.label)}</span>
                 </div>
+                <div id="aiLaunchBriefBox" style="margin-top:8px; padding:7px 9px; border-radius:8px; background:rgba(56,189,248,0.06); border:1px solid rgba(56,189,248,0.18); font-size:11px; line-height:1.35;">
+                  ${renderAiBriefInnerHtml()}
+                </div>
               </div>
             </div>
 
@@ -11610,7 +11800,12 @@
                     </div>
                   </div>
                   <div class="radar-countdown-val">${countdownDigital}</div>
-                  ${nw ? `<div style="font-size:11.5px; font-weight:700; color:var(--text); margin-top:2px; cursor:pointer;" onclick="selectMatrixHour(${nw.hour_utc})">${nw.day_label ? `${nw.day_label} ` : ''}${formatTimelineHourLabel(nw.hour_utc, 'local')} &bull; <span style="color:var(--accent-green);">${nw.grade} ${nw.score}</span>${bw && bw.hour_utc !== nw.hour_utc ? ` <span style="color:var(--text-muted); font-weight:600;">(Peak ${formatTimelineHourLabel(bw.hour_utc, 'local')} ${bw.grade})</span>` : ''}</div>` : ''}
+                  ${nw ? (() => {
+                    const dayPrefix = radarWindowMode === 'day_aware'
+                      ? `${escapeHtml(nw.day_label || new Date().toLocaleDateString('en-US', { weekday: 'short', timeZone: getSelectedTimezone() || undefined }))} · `
+                      : (nw.day_label ? `${escapeHtml(nw.day_label)} · ` : '');
+                    return `<div style="font-size:11.5px; font-weight:700; color:var(--text); margin-top:2px; cursor:pointer;" onclick="selectMatrixHour(${nw.hour_utc})">${dayPrefix}${formatTimelineHourLabel(nw.hour_utc, 'local')} &bull; <span style="color:var(--accent-green);">${nw.grade} ${nw.score}</span>${bw && bw.hour_utc !== nw.hour_utc ? ` <span style="color:var(--text-muted); font-weight:600;">(Peak ${formatTimelineHourLabel(bw.hour_utc, 'local')} ${bw.grade})</span>` : ''}</div>`;
+                  })() : ''}
                 </div>
                 <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">
                   <button class="analytics-pill-btn ${launchAlertsConfig.window15m ? 'active' : ''}" onclick="toggleLaunchAlert('window15m')" style="font-size:10.5px; padding:3px 9px;">
@@ -14380,7 +14575,7 @@
     let myLaunchesList = [];
     async function loadMyLaunches() {
       try {
-        const res = await fetch('/api/my-launches');
+        const res = await fetch(walletCloudAuthed ? '/api/user/state' : '/api/my-launches');
         if (!res.ok) return;
         const data = await res.json();
         myLaunchesList = Array.isArray(data.launches) ? data.launches : [];
@@ -14398,7 +14593,7 @@
       const window_grade = document.getElementById('myLaunchGradeInput')?.value?.trim() || '';
       const notes = document.getElementById('myLaunchNotesInput')?.value?.trim() || '';
       try {
-        const res = await fetch('/api/my-launches', {
+        const res = await fetch(walletCloudAuthed ? '/api/user/launches' : '/api/my-launches', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ mint, launch_goal, hook_narrative, window_grade, notes })
@@ -14415,7 +14610,8 @@
 
     async function removeMyLaunchPin(mint) {
       try {
-        const res = await fetch(`/api/my-launches/${encodeURIComponent(mint)}`, { method: 'DELETE' });
+        const base = walletCloudAuthed ? '/api/user/launches/' : '/api/my-launches/';
+        const res = await fetch(`${base}${encodeURIComponent(mint)}`, { method: 'DELETE' });
         if (res.ok) {
           const data = await res.json();
           myLaunchesList = data.launches || [];

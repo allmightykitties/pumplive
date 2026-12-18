@@ -108,6 +108,61 @@ db.exec(`
     window_score INTEGER DEFAULT 0,
     created_at INTEGER NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS auth_nonces (
+    wallet_address TEXT PRIMARY KEY,
+    nonce TEXT NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS user_preferences (
+    wallet_address TEXT PRIMARY KEY,
+    prefs_json TEXT NOT NULL DEFAULT '{}',
+    updated_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS user_starred (
+    wallet_address TEXT NOT NULL,
+    mint TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (wallet_address, mint)
+  );
+
+  CREATE TABLE IF NOT EXISTS user_lists (
+    id TEXT PRIMARY KEY,
+    wallet_address TEXT NOT NULL,
+    name TEXT NOT NULL,
+    mints_json TEXT NOT NULL DEFAULT '[]',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_user_lists_wallet ON user_lists(wallet_address);
+
+  CREATE TABLE IF NOT EXISTS user_launches (
+    id TEXT PRIMARY KEY,
+    wallet_address TEXT NOT NULL,
+    mint TEXT NOT NULL,
+    launch_goal TEXT DEFAULT '',
+    hook_narrative TEXT DEFAULT '',
+    window_grade TEXT DEFAULT '',
+    window_score INTEGER DEFAULT 0,
+    notes TEXT DEFAULT '',
+    created_at INTEGER NOT NULL,
+    UNIQUE(wallet_address, mint)
+  );
+  CREATE INDEX IF NOT EXISTS idx_user_launches_wallet ON user_launches(wallet_address);
+
+  CREATE TABLE IF NOT EXISTS blocked_wallets (
+    wallet_address TEXT PRIMARY KEY,
+    reason TEXT DEFAULT '',
+    blocked_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS app_state (
+    key TEXT PRIMARY KEY,
+    value_json TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
 `);
 
 // Safe column migrations in case existing table misses new volume/tracking columns
@@ -127,7 +182,8 @@ const newCols = [
   ['vol_delta_24_48', 'REAL DEFAULT NULL'],
   ['vol_delta_24_120', 'REAL DEFAULT NULL'],
   ['vol_delta_24_168', 'REAL DEFAULT NULL'],
-  ['peak_observed_volume', 'REAL DEFAULT 0']
+  ['peak_observed_volume', 'REAL DEFAULT 0'],
+  ['ai_category', 'TEXT DEFAULT NULL']
 ];
 for (const [col, type] of newCols) {
   if (!existingCols.has(col)) {
@@ -1302,6 +1358,7 @@ export function getLive1hStats(now = Date.now()) {
 
   let total = 0;
   let count = 0;
+  let maxSingleVol = 0;
   for (const r of rows) {
     const v1h = r.prev_v24 !== null && r.prev_v24 !== undefined
       ? Math.max(0, Number(r.volume_24h_usd || 0) - Number(r.prev_v24 || 0))
@@ -1309,9 +1366,11 @@ export function getLive1hStats(now = Date.now()) {
     if (v1h > 0) {
       total += v1h;
       count++;
+      if (v1h > maxSingleVol) maxSingleVol = v1h;
     }
   }
-return { total, count };
+  const trimmedTotal = count > 1 ? Math.max(0, total - maxSingleVol) : total;
+  return { total, count, trimmedTotal, maxSingleVol };
 }
 
 export function getLive1hVolume(now = Date.now()) {
@@ -2006,12 +2065,21 @@ return {
     if (peakMc < 10000) continue;
     const vol = coinVolTf(c);
     totalBreakoutVol += vol;
+    const aiCatMap = {
+      'AI & Agents': 'ai',
+      'Gaming & Interactive': 'gaming',
+      'IRL / Cam Challenge': 'irl',
+      'Trading / Utility': 'utility',
+      'Meme & Culture': 'meme'
+    };
     const text = `${c.name || ''} ${c.symbol || ''} ${c.livestream_title || ''} ${c.description || ''}`;
-    let matchedId = 'meme';
-    for (const def of narrativeDefs) {
-      if (def.re.test(text)) {
-        matchedId = def.id;
-        break;
+    let matchedId = (c.ai_category && aiCatMap[c.ai_category]) ? aiCatMap[c.ai_category] : 'meme';
+    if (!c.ai_category || !aiCatMap[c.ai_category]) {
+      for (const def of narrativeDefs) {
+        if (def.re.test(text)) {
+          matchedId = def.id;
+          break;
+        }
       }
     }
     narrativeBuckets[matchedId].count++;
@@ -2255,17 +2323,23 @@ return {
     };
   };
 
-  // 1. Fresh Launch Survival (30 pts)
+  // 1. Runner Velocity & Hit Rate (30 pts)
+  const cutoff2h = now - 2 * 3600 * 1000;
   const freshCoins = db.prepare(`
-    SELECT mint, symbol, name, image_uri, is_currently_live, is_migrated, market_cap_usd, ath_market_cap, volume_24h_usd, volume_1h_usd, created_timestamp,
+    SELECT mint, symbol, name, image_uri, creator, is_currently_live, is_migrated, market_cap_usd, ath_market_cap, volume_24h_usd, volume_1h_usd, created_timestamp,
            num_participants, social_twitter, social_telegram, social_website
     FROM coins
     WHERE created_timestamp >= ? OR (created_timestamp < 10000000000 AND created_timestamp * 1000 >= ?)
     ORDER BY created_timestamp ASC
   `).all(cutoff4h, cutoff4h);
 
+  const devCountsMap = new Map();
+  for (const r of db.prepare("SELECT creator, COUNT(*) as cnt FROM coins WHERE creator IS NOT NULL AND TRIM(creator) != '' GROUP BY creator").all()) {
+    devCountsMap.set(r.creator, Number(r.cnt || 0));
+  }
+
   const pulse12hCoinsAll = db.prepare(`
-    SELECT mint, symbol, name, image_uri, is_currently_live, is_migrated, market_cap_usd, ath_market_cap, volume_24h_usd, volume_1h_usd, created_timestamp,
+    SELECT mint, symbol, name, image_uri, creator, is_currently_live, is_migrated, market_cap_usd, ath_market_cap, volume_24h_usd, volume_1h_usd, created_timestamp,
            num_participants, social_twitter, social_telegram, social_website
     FROM coins
     WHERE created_timestamp >= ? OR (created_timestamp < 10000000000 AND created_timestamp * 1000 >= ?)
@@ -2273,7 +2347,7 @@ return {
   `).all(cutoff12h, cutoff12h);
 
   const pulseLast10Coins = db.prepare(`
-    SELECT mint, symbol, name, image_uri, is_currently_live, is_migrated, market_cap_usd, ath_market_cap, volume_24h_usd, volume_1h_usd, created_timestamp,
+    SELECT mint, symbol, name, image_uri, creator, is_currently_live, is_migrated, market_cap_usd, ath_market_cap, volume_24h_usd, volume_1h_usd, created_timestamp,
            num_participants, social_twitter, social_telegram, social_website
     FROM coins
     ORDER BY (CASE WHEN created_timestamp < 10000000000 THEN created_timestamp * 1000 ELSE created_timestamp END) DESC
@@ -2286,9 +2360,24 @@ return {
 
   let survivalCount = 0;
   let survival10kCount = 0;
-  for (const item of freshLaunchesDetail) {
-    if (item.survived) survivalCount++;
-    if (item.peak_mcap_usd >= 10000 && item.vol_usd >= 500) survival10kCount++;
+  let velocityBonus = 0;
+  let repeatDevCount = 0;
+  const matureSampleCount = freshLaunchesDetail.filter(i => i.age_min >= 15).length;
+
+  for (let idx = 0; idx < freshLaunchesDetail.length; idx++) {
+    const item = freshLaunchesDetail[idx];
+    const raw = freshCoins[idx];
+    const devCnt = raw?.creator ? (devCountsMap.get(raw.creator) || 1) : 1;
+    if (devCnt >= 5) repeatDevCount++;
+
+    const ageGateOk = matureSampleCount >= 4 ? item.age_min >= 15 : true;
+    if (item.survived && ageGateOk) survivalCount++;
+    if (item.peak_mcap_usd >= 10000 && item.vol_usd >= 500) {
+      survival10kCount++;
+      if (item.age_min <= 120) {
+        velocityBonus += item.peak_mcap_usd >= 25000 ? 4 : 2;
+      }
+    }
   }
   const pulse12hPassed = pulse12hDetailAll.filter(i => i.survived).length;
 
@@ -2296,17 +2385,19 @@ return {
   let survivalStatus = 'warn';
   let survivalText = 'Insufficient fresh launches (<4h)';
   if (freshLaunchesDetail.length > 0) {
-    const rate = survivalCount / freshLaunchesDetail.length;
-    survivalScore = Math.min(30, Math.round(rate * 35));
-    survivalStatus = rate >= 0.35 ? 'ok' : (rate >= 0.15 ? 'warn' : 'bad');
-    survivalText = `${survivalCount}/${freshLaunchesDetail.length} recent launches >$5K MCAP & $500+ vol`;
-  } else {
-    survivalStatus = 'warn';
+    const denom = matureSampleCount >= 4 ? matureSampleCount : freshLaunchesDetail.length;
+    const rate = survivalCount / Math.max(1, denom);
+    const repeatShare = repeatDevCount / freshLaunchesDetail.length;
+    const spamPenalty = repeatShare >= 0.4 ? Math.min(5, Math.round((repeatShare - 0.35) * 10)) : 0;
+    survivalScore = Math.max(0, Math.min(30, Math.round(rate * 28) + Math.min(8, velocityBonus) - spamPenalty));
+    survivalStatus = survivalScore >= 18 ? 'ok' : (survivalScore >= 10 ? 'warn' : 'bad');
+    survivalText = `${survivalCount}/${denom} >$5K · ${survival10kCount} hit >$10K`;
   }
 
-  // 2. Live Volume vs. 7D Hourly Baseline (25 pts) — unified getLive1hStats(now) helper
+  // 2. Breadth-Adjusted Live Flow (25 pts) — excludes #1 single highest-volume outlier coin
   const live1hStats = getLive1hStats(now);
   const liveVol1h = live1hStats.total;
+  const trimmedVol1h = live1hStats.trimmedTotal;
   const live1hCount = live1hStats.count;
 
   const baselineRow = db.prepare(`
@@ -2327,13 +2418,13 @@ return {
 
   let volScore = 12;
   let volStatus = 'warn';
-  let volText = `Building 7D baseline (Live: ${fmtShortUsd(liveVol1h)})`;
+  let volText = `Trimmed 1H: ${fmtShortUsd(trimmedVol1h)} (building 7D avg)`;
   if (distinctDays >= 3 && baseline1hUsd >= 250) {
-    const ratio = liveVol1h / baseline1hUsd;
+    const ratio = trimmedVol1h / baseline1hUsd;
     const rawDiffPct = Math.round((ratio - 1) * 100);
     const clampedDiff = Math.max(-95, Math.min(300, rawDiffPct));
     const diffStr = rawDiffPct > 300 ? '+300%+' : `${clampedDiff >= 0 ? '+' : ''}${clampedDiff}%`;
-    const vsStr = `Live 1H: ${fmtShortUsd(liveVol1h)} vs 7D avg: ${fmtShortUsd(baseline1hUsd)} (${diffStr})`;
+    const vsStr = `Trimmed 1H: ${fmtShortUsd(trimmedVol1h)} vs ${fmtShortUsd(baseline1hUsd)} (${diffStr})`;
     if (ratio >= 1.1) {
       volScore = 25;
       volStatus = 'ok';
@@ -2343,103 +2434,109 @@ return {
       volStatus = 'ok';
       volText = vsStr;
     } else if (ratio >= 0.65) {
-      volScore = 13;
+      volScore = 14;
       volStatus = 'warn';
       volText = vsStr;
     } else {
-      volScore = Math.max(0, Math.round(ratio * 15));
+      volScore = Math.max(0, Math.round(ratio * 16));
       volStatus = 'bad';
       volText = vsStr;
     }
-  } else if (liveVol1h <= 0) {
+  } else if (trimmedVol1h <= 0) {
     volScore = 0;
     volStatus = 'bad';
-    volText = 'Live 1H: $0 (no active trading)';
+    volText = 'Trimmed 1H: $0 (no broad flow)';
   }
 
-  // 3. Macro & SOL Stability (25 pts)
-  const solChg = Number(solChange24h || 0);
+  // 3. Memecoin Heat & SOL Stability (25 pts) — no BTC Fear & Greed hard cap
+  const rawSolChg = Number(solChange24h || 0);
+  const solChg = Math.abs(rawSolChg) < 0.05 ? 0 : rawSolChg;
   const fngVal = fearAndGreed && fearAndGreed.value !== undefined && fearAndGreed.value !== null
     ? Number(fearAndGreed.value)
     : null;
 
-  let solPts = 9;
-  if (solChg >= 2) solPts = 15;
-  else if (solChg >= 0) solPts = 13;
-  else if (solChg >= -3) solPts = 9;
-  else if (solChg >= -6) solPts = 5;
+  let solPts = 10;
+  if (solChg >= -1.5 && solChg <= 3.5) solPts = 15;
+  else if (solChg > 3.5) solPts = 13;
+  else if (solChg >= -4.0) solPts = 10;
+  else if (solChg >= -7.0) solPts = 5;
   else solPts = 1;
 
-  let fngPts = 5;
-  if (fngVal !== null) {
-    if (fngVal >= 55) fngPts = 10;
-    else if (fngVal >= 35) fngPts = 7;
-    else if (fngVal >= 21) fngPts = 4;
-    else fngPts = 0;
-  }
+  const rotationRow = db.prepare(`
+    SELECT COUNT(DISTINCT mint) as cnt
+    FROM coins
+    WHERE (created_timestamp >= ? OR (created_timestamp < 10000000000 AND created_timestamp * 1000 >= ?) OR last_seen_live_at >= ?)
+      AND MAX(COALESCE(market_cap_usd, 0), COALESCE(ath_market_cap, 0)) >= 10000
+  `).get(cutoff2h, cutoff2h, cutoff2h);
+  const rotation10kCount = Number(rotationRow?.cnt || 0);
+  let rotationPts = 0;
+  if (rotation10kCount >= 5) rotationPts = 10;
+  else if (rotation10kCount >= 3) rotationPts = 8;
+  else if (rotation10kCount >= 2) rotationPts = 6;
+  else if (rotation10kCount >= 1) rotationPts = 3;
 
-  const macroScore = solPts + fngPts;
-  const isExtremeFear = fngVal !== null && fngVal <= 20;
-  const solSign = solChg >= 0 ? '+' : '';
-  let macroStatus = 'ok';
-  let macroText = `SOL ${solSign}${solChg.toFixed(1)}%`;
-  if (isExtremeFear) {
-    macroStatus = 'bad';
-    macroText = `Extreme Fear (${fngVal}) • SOL ${solSign}${solChg.toFixed(1)}%`;
-  } else if (solChg < -3 || (fngVal !== null && fngVal < 35)) {
-    macroStatus = 'warn';
-    macroText = `SOL ${solSign}${solChg.toFixed(1)}%${fngVal !== null ? ` • F&G ${fngVal}` : ''}`;
-  } else if (fngVal !== null) {
-    macroText = `SOL stable (${solSign}${solChg.toFixed(1)}%) • F&G ${fngVal}`;
-  }
+  const macroScore = Math.min(25, solPts + rotationPts);
+  const isExtremeFear = false;
+  const solSign = solChg > 0 ? '+' : '';
+  const solFmt = solChg === 0 ? '0.0%' : `${solSign}${solChg.toFixed(1)}%`;
+  let macroStatus = macroScore >= 18 ? 'ok' : (macroScore >= 11 ? 'warn' : 'bad');
+  const macroText = `SOL ${solFmt} · ${rotation10kCount} runners >$10K (2H)${fngVal !== null ? ` · F&G ${fngVal}` : ''}`;
 
-  // 4. Front-Page Crowding & Attention Ratio (20 pts)
+  // 4. Attention-to-Capital Ratio (20 pts) — non-spam active live streams vs trimmed 1H flow
   const stats = getStats(now);
   const activeStreams = stats.active_live_count;
   const totalLiveStreams = stats.live_count;
+  const liveRowsForRatio = db.prepare(`
+    SELECT mint, creator, is_currently_live, num_participants, last_seen_live_at, created_timestamp, volume_24h_usd, volume_1h_usd
+    FROM coins WHERE is_currently_live = 1
+  `).all();
+  let cleanActiveStreams = 0;
+  for (const r of liveRowsForRatio) {
+    if (isZombieLiveStream(r, now)) continue;
+    const devCnt = r.creator ? (devCountsMap.get(r.creator) || 1) : 1;
+    if (devCnt >= 5) continue;
+    cleanActiveStreams++;
+  }
+  const effectiveStreams = cleanActiveStreams > 0 ? cleanActiveStreams : activeStreams;
+  const flowPerStream = effectiveStreams > 0 ? (trimmedVol1h / effectiveStreams) : 0;
 
-  let crowdScore = 10;
-  let crowdStatus = 'warn';
-  let crowdText = `${activeStreams} active streams (${totalLiveStreams} total live)`;
-  if (activeStreams >= 8 && activeStreams <= 25) {
+  let crowdScore = 0;
+  let crowdStatus = 'bad';
+  if (effectiveStreams === 0) {
+    crowdScore = 4;
+    crowdStatus = 'bad';
+  } else if (flowPerStream >= 2500) {
     crowdScore = 20;
     crowdStatus = 'ok';
-    crowdText = `Healthy crowding (${activeStreams} active streams)`;
-  } else if (activeStreams >= 26 && activeStreams <= 45) {
-    crowdScore = 13;
+  } else if (flowPerStream >= 1200) {
+    crowdScore = 16;
+    crowdStatus = 'ok';
+  } else if (flowPerStream >= 500) {
+    crowdScore = 12;
     crowdStatus = 'warn';
-    crowdText = `Moderate crowding (${activeStreams} active streams)`;
-  } else if (activeStreams >= 4 && activeStreams <= 7) {
-    crowdScore = 14;
+  } else if (flowPerStream >= 150) {
+    crowdScore = 8;
     crowdStatus = 'warn';
-    crowdText = `Light activity (${activeStreams} active streams)`;
-  } else if (activeStreams > 45) {
-    crowdScore = 6;
-    crowdStatus = 'bad';
-    crowdText = `Overcrowded front page (${activeStreams} active streams)`;
   } else {
-    crowdScore = Math.max(0, activeStreams * 3);
+    crowdScore = 4;
     crowdStatus = 'bad';
-    crowdText = `Low trading activity (${activeStreams} active streams)`;
   }
+  const crowdText = `${fmtShortUsd(flowPerStream)}/stream across ${effectiveStreams} clean live`;
 
-  let rawScore = survivalScore + volScore + macroScore + crowdScore;
-  const capped = isExtremeFear && rawScore > 68;
-  const score = Math.max(0, Math.min(100, capped ? 68 : rawScore));
+  const rawScore = survivalScore + volScore + macroScore + crowdScore;
+  const score = Math.max(0, Math.min(100, rawScore));
 
   let verdict = 'WAIT';
   let verdictLabel = 'Wait — Unfavorable Conditions';
-  let takeaway = 'Hold off on launching; fresh survival, volume, or macro sentiment is weak.';
+  let takeaway = 'Hold off on launching; fresh runner velocity or broad 1H flow is weak.';
   if (score >= 75) {
     verdict = 'SAFE';
     verdictLabel = 'Safe to Launch';
-    takeaway = 'Buyer liquidity, fresh launch survival, and macro conditions support launching now.';
+    takeaway = 'Strong runner velocity, broad 1H capital flow, and clean trench rotation support launching now.';
   } else if (score >= 45) {
     verdict = 'CAUTION';
     verdictLabel = 'Caution — Mixed Conditions';
-    takeaway = isExtremeFear
-      ? 'Extreme Fear caps market upside — launch only with strong community/narrative or wait for peak window.'
-      : 'Mixed liquidity and survival signals; consider timing your launch for the next high-probability window.';
+    takeaway = 'Mixed runner velocity and flow per stream; consider timing your launch for the next high-probability window.';
   }
 
   // Pre-Window 30m Momentum Delta (Last 30m vs Prior 30m)
@@ -2559,6 +2656,7 @@ return {
 
   // Active Rivals Right Now (Top 5 live streams by recent volume)
   const classifyNarrative = (c) => {
+    if (c.ai_category && String(c.ai_category).trim()) return String(c.ai_category).trim();
     const text = `${c.name || ''} ${c.symbol || ''} ${c.livestream_title || ''} ${c.description || ''}`;
     if (/\b(ai|agent|gpt|llm|bot|claude|neural|mcp|claw|grok|compute|model|agi)\b/i.test(text)) return 'AI & Agents';
     if (/\b(game|gaming|play|chess|poker|casino|bet|rpg|minecraft|roblox|steam|speedrun|arcade|quest)\b/i.test(text)) return 'Gaming';
@@ -2567,7 +2665,7 @@ return {
     return 'Meme';
   };
   const liveCandidates = db.prepare(`
-    SELECT mint, symbol, name, livestream_title, description, created_timestamp, first_seen_live_at, last_seen_live_at,
+    SELECT mint, symbol, name, livestream_title, description, ai_category, created_timestamp, first_seen_live_at, last_seen_live_at,
            is_currently_live, volume_1h_usd, volume_24h_usd, num_participants, market_cap_usd
     FROM coins WHERE is_currently_live = 1
   `).all();
@@ -2608,7 +2706,7 @@ return {
     verdict,
     verdict_label: verdictLabel,
     takeaway,
-    capped_by_extreme_fear: capped,
+    capped_by_extreme_fear: false,
     updated_at: now,
     all_time_grad_social_pct: analyticsAll.winner_dna?.graduated_socials?.any_social_pct ?? 0,
     unlock_checklist: unlockChecklist.slice(0, 2),
@@ -2718,16 +2816,7 @@ export function markAlertSent(type, now = Date.now()) {
   }
 }
 
-export function getMyLaunches() {
-  const rows = db.prepare(`
-    SELECT m.*, c.symbol, c.name, c.image_uri, c.market_cap_usd, c.ath_market_cap,
-           c.volume_24h_usd, c.volume_7d_usd, c.peak_observed_volume, c.is_migrated,
-           c.is_currently_live, c.total_stream_duration_sec, c.created_timestamp,
-           c.first_seen_live_at, c.stream_count, c.num_participants, c.peak_participants
-    FROM my_launches m
-    LEFT JOIN coins c ON c.mint = m.mint
-    ORDER BY m.created_at DESC
-  `).all();
+function enrichLaunchRows(rows) {
   return rows.map(r => {
     const mcap = Number(r.market_cap_usd || 0);
     const ath = Math.max(Number(r.ath_market_cap || 0), mcap);
@@ -2738,7 +2827,7 @@ export function getMyLaunches() {
     const bondingVol = graduated ? Math.min(totalVol, bp.gradMcapUsd) : totalVol;
     const pumpswapVol = graduated ? Math.max(0, totalVol - bondingVol) : 0;
     const estCreatorFeeUsd = Math.round((bondingVol * 0.003 + pumpswapVol * 0.0095) * 100) / 100;
-return {
+    return {
       mint: r.mint,
       notes: r.notes || '',
       launch_goal: r.launch_goal || '',
@@ -2763,6 +2852,242 @@ return {
       est_creator_fee_usd: estCreatorFeeUsd
     };
   });
+}
+
+export function getMyLaunches() {
+  const rows = db.prepare(`
+    SELECT m.*, c.symbol, c.name, c.image_uri, c.market_cap_usd, c.ath_market_cap,
+           c.volume_24h_usd, c.volume_7d_usd, c.peak_observed_volume, c.is_migrated,
+           c.is_currently_live, c.total_stream_duration_sec, c.created_timestamp,
+           c.first_seen_live_at, c.stream_count, c.num_participants, c.peak_participants
+    FROM my_launches m
+    LEFT JOIN coins c ON c.mint = m.mint
+    ORDER BY m.created_at DESC
+  `).all();
+  return enrichLaunchRows(rows);
+}
+
+// ==========================================
+// SIWS Auth & Per-Wallet Cloud Sync Helpers
+// ==========================================
+
+export function createAuthNonce(walletAddress, nonce, ttlMs = 5 * 60 * 1000, now = Date.now()) {
+  const addr = String(walletAddress || '').trim();
+  db.prepare(`
+    INSERT INTO auth_nonces (wallet_address, nonce, expires_at)
+    VALUES (?, ?, ?)
+    ON CONFLICT(wallet_address) DO UPDATE SET
+      nonce = excluded.nonce,
+      expires_at = excluded.expires_at
+  `).run(addr, String(nonce), now + ttlMs);
+}
+
+export function consumeAuthNonce(walletAddress, nonce, now = Date.now()) {
+  const addr = String(walletAddress || '').trim();
+  const row = db.prepare('SELECT nonce, expires_at FROM auth_nonces WHERE wallet_address = ?').get(addr);
+  if (!row) return false;
+  db.prepare('DELETE FROM auth_nonces WHERE wallet_address = ?').run(addr);
+  return row.nonce === String(nonce || '') && Number(row.expires_at) > now;
+}
+
+export function isWalletBlocked(walletAddress) {
+  const addr = String(walletAddress || '').trim();
+  if (!addr) return false;
+  return Boolean(db.prepare('SELECT 1 FROM blocked_wallets WHERE wallet_address = ?').get(addr));
+}
+
+export function blockWallet(walletAddress, reason = '', now = Date.now()) {
+  const addr = String(walletAddress || '').trim();
+  if (!addr) return;
+  db.prepare(`
+    INSERT INTO blocked_wallets (wallet_address, reason, blocked_at)
+    VALUES (?, ?, ?)
+    ON CONFLICT(wallet_address) DO UPDATE SET reason = excluded.reason, blocked_at = excluded.blocked_at
+  `).run(addr, String(reason || ''), now);
+}
+
+export function unblockWallet(walletAddress) {
+  db.prepare('DELETE FROM blocked_wallets WHERE wallet_address = ?').run(String(walletAddress || '').trim());
+}
+
+export function getUserState(walletAddress) {
+  const addr = String(walletAddress || '').trim();
+  const starred = db.prepare('SELECT mint FROM user_starred WHERE wallet_address = ? ORDER BY created_at ASC')
+    .all(addr).map(r => r.mint);
+
+  const lists = db.prepare('SELECT id, name, mints_json, created_at, updated_at FROM user_lists WHERE wallet_address = ? ORDER BY created_at ASC')
+    .all(addr).map(r => {
+      let mints = [];
+      try { mints = JSON.parse(r.mints_json || '[]'); } catch {}
+      return {
+        id: r.id,
+        name: r.name,
+        mints: Array.isArray(mints) ? mints : [],
+        created_at: Number(r.created_at || 0),
+        updated_at: Number(r.updated_at || 0)
+      };
+    });
+
+  const launchRows = db.prepare(`
+    SELECT ul.*, c.symbol, c.name, c.image_uri, c.market_cap_usd, c.ath_market_cap,
+           c.volume_24h_usd, c.volume_7d_usd, c.peak_observed_volume, c.is_migrated,
+           c.is_currently_live, c.total_stream_duration_sec, c.created_timestamp,
+           c.first_seen_live_at, c.stream_count, c.num_participants, c.peak_participants
+    FROM user_launches ul
+    LEFT JOIN coins c ON c.mint = ul.mint
+    WHERE ul.wallet_address = ?
+    ORDER BY ul.created_at DESC
+  `).all(addr);
+
+  const prefRow = db.prepare('SELECT prefs_json FROM user_preferences WHERE wallet_address = ?').get(addr);
+  let preferences = {};
+  if (prefRow?.prefs_json) {
+    try { preferences = JSON.parse(prefRow.prefs_json); } catch {}
+  }
+
+  return {
+    starred,
+    lists,
+    launches: enrichLaunchRows(launchRows),
+    preferences
+  };
+}
+
+export function setUserStarred(walletAddress, mint, starred = true, now = Date.now()) {
+  const addr = String(walletAddress || '').trim();
+  const cleanMint = String(mint || '').trim();
+  if (!addr || !cleanMint) throw new Error('Wallet and mint are required');
+  if (starred) {
+    db.prepare('INSERT OR IGNORE INTO user_starred (wallet_address, mint, created_at) VALUES (?, ?, ?)').run(addr, cleanMint, now);
+  } else {
+    db.prepare('DELETE FROM user_starred WHERE wallet_address = ? AND mint = ?').run(addr, cleanMint);
+  }
+  return db.prepare('SELECT mint FROM user_starred WHERE wallet_address = ? ORDER BY created_at ASC').all(addr).map(r => r.mint);
+}
+
+export function createUserList(walletAddress, { id = '', name, mints = [] } = {}, now = Date.now()) {
+  const addr = String(walletAddress || '').trim();
+  const cleanName = String(name || '').trim().slice(0, 40);
+  if (!addr || !cleanName) throw new Error('List name is required');
+  const listId = String(id || '').trim() || ('list_' + now.toString(36) + Math.random().toString(36).slice(2, 6));
+  const cleanMints = Array.isArray(mints) ? [...new Set(mints.map(m => String(m).trim()).filter(Boolean))] : [];
+  db.prepare(`
+    INSERT INTO user_lists (id, wallet_address, name, mints_json, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET
+      name = CASE WHEN user_lists.wallet_address = excluded.wallet_address THEN excluded.name ELSE user_lists.name END,
+      mints_json = CASE WHEN user_lists.wallet_address = excluded.wallet_address THEN excluded.mints_json ELSE user_lists.mints_json END,
+      updated_at = CASE WHEN user_lists.wallet_address = excluded.wallet_address THEN excluded.updated_at ELSE user_lists.updated_at END
+  `).run(listId, addr, cleanName, JSON.stringify(cleanMints), now, now);
+  const row = db.prepare('SELECT id, name, mints_json, created_at, updated_at FROM user_lists WHERE id = ? AND wallet_address = ?').get(listId, addr);
+  if (!row) throw new Error('List ID conflict');
+  return { id: row.id, name: row.name, mints: JSON.parse(row.mints_json || '[]'), created_at: row.created_at, updated_at: row.updated_at };
+}
+
+export function updateUserList(walletAddress, listId, { name, mints } = {}, now = Date.now()) {
+  const addr = String(walletAddress || '').trim();
+  const row = db.prepare('SELECT id, name, mints_json, created_at, updated_at FROM user_lists WHERE id = ? AND wallet_address = ?').get(String(listId || ''), addr);
+  if (!row) return null;
+  const nextName = name !== undefined ? String(name).trim().slice(0, 40) : row.name;
+  const nextMints = mints !== undefined && Array.isArray(mints)
+    ? [...new Set(mints.map(m => String(m).trim()).filter(Boolean))]
+    : JSON.parse(row.mints_json || '[]');
+  db.prepare('UPDATE user_lists SET name = ?, mints_json = ?, updated_at = ? WHERE id = ? AND wallet_address = ?')
+    .run(nextName || row.name, JSON.stringify(nextMints), now, row.id, addr);
+  return { id: row.id, name: nextName || row.name, mints: nextMints, created_at: row.created_at, updated_at: now };
+}
+
+export function deleteUserList(walletAddress, listId) {
+  const res = db.prepare('DELETE FROM user_lists WHERE id = ? AND wallet_address = ?').run(String(listId || ''), String(walletAddress || '').trim());
+  return res.changes > 0;
+}
+
+export function addUserLaunch(walletAddress, { mint, notes = '', launch_goal = '', hook_narrative = '', window_grade = '', window_score = 0 } = {}, now = Date.now()) {
+  const addr = String(walletAddress || '').trim();
+  const cleanMint = String(mint || '').trim();
+  if (!addr || !cleanMint) throw new Error('Mint address is required');
+  const id = `${addr}:${cleanMint}`;
+  db.prepare(`
+    INSERT INTO user_launches (id, wallet_address, mint, launch_goal, hook_narrative, window_grade, window_score, notes, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(wallet_address, mint) DO UPDATE SET
+      launch_goal = excluded.launch_goal,
+      hook_narrative = excluded.hook_narrative,
+      window_grade = excluded.window_grade,
+      window_score = excluded.window_score,
+      notes = excluded.notes
+  `).run(
+    id,
+    addr,
+    cleanMint,
+    String(launch_goal || '').trim().slice(0, 80),
+    String(hook_narrative || '').trim().slice(0, 120),
+    String(window_grade || '').trim().slice(0, 12),
+    Number(window_score) || 0,
+    String(notes || '').trim().slice(0, 500),
+    now
+  );
+  return getUserState(addr).launches;
+}
+
+export function removeUserLaunch(walletAddress, mint) {
+  const addr = String(walletAddress || '').trim();
+  db.prepare('DELETE FROM user_launches WHERE wallet_address = ? AND mint = ?').run(addr, String(mint || '').trim());
+  return getUserState(addr).launches;
+}
+
+export function saveUserPreferences(walletAddress, prefs = {}, now = Date.now()) {
+  const addr = String(walletAddress || '').trim();
+  if (!addr) throw new Error('Wallet address is required');
+  const current = getUserState(addr).preferences || {};
+  const merged = { ...current, ...(prefs && typeof prefs === 'object' ? prefs : {}) };
+  db.prepare(`
+    INSERT INTO user_preferences (wallet_address, prefs_json, updated_at)
+    VALUES (?, ?, ?)
+    ON CONFLICT(wallet_address) DO UPDATE SET
+      prefs_json = excluded.prefs_json,
+      updated_at = excluded.updated_at
+  `).run(addr, JSON.stringify(merged), now);
+  return merged;
+}
+
+// ==========================================
+// App State & Gemini AI Meta Tagging Helpers
+// ==========================================
+
+export function getAppState(key) {
+  const row = db.prepare('SELECT value_json, updated_at FROM app_state WHERE key = ?').get(String(key || ''));
+  if (!row) return null;
+  try {
+    return { value: JSON.parse(row.value_json), updated_at: Number(row.updated_at || 0) };
+  } catch {
+    return null;
+  }
+}
+
+export function setAppState(key, valueObj, now = Date.now()) {
+  db.prepare(`
+    INSERT INTO app_state (key, value_json, updated_at)
+    VALUES (?, ?, ?)
+    ON CONFLICT(key) DO UPDATE SET
+      value_json = excluded.value_json,
+      updated_at = excluded.updated_at
+  `).run(String(key || ''), JSON.stringify(valueObj ?? {}), now);
+}
+
+export function getCoinsNeedingAiTag(limit = 3) {
+  return db.prepare(`
+    SELECT mint, name, symbol, livestream_title, description, volume_24h_usd, volume_1h_usd
+    FROM coins
+    WHERE (ai_category IS NULL OR TRIM(ai_category) = '')
+      AND MAX(COALESCE(volume_24h_usd, 0), COALESCE(volume_1h_usd, 0)) >= 500
+    ORDER BY updated_at DESC
+    LIMIT ?
+  `).all(Math.max(1, Number(limit) || 3));
+}
+
+export function setCoinAiCategory(mint, category) {
+  db.prepare('UPDATE coins SET ai_category = ? WHERE mint = ?').run(String(category || 'Other'), String(mint || ''));
 }
 
 export function addMyLaunch({ mint, notes = '', launch_goal = '', hook_narrative = '', window_grade = '', window_score = 0 } = {}) {

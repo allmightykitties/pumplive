@@ -5720,6 +5720,9 @@
                 <button class="wallet-copy-btn" onclick="copyWalletAddress()" title="Copy Address"></button>
               </div>
               <div class="wallet-popover-links">
+                <div class="wallet-popover-item" id="walletSyncBadge" style="color:#10b981; font-weight:700; cursor:default; display:none;">
+                  Synced &#10003;
+                </div>
                 <a id="walletSolscanLink" href="#" target="_blank" class="wallet-popover-item">
                   View on Solscan ↗
                 </a>
@@ -6105,8 +6108,8 @@
         <button class="modal-close" onclick="closeWalletModal()">&times;</button>
       </div>
       <div style="padding: 20px; display:flex; flex-direction:column; gap:12px;">
-        <p style="font-size:12px; color:var(--text-muted); margin:0;">
-          Connect your Solana wallet to sync saved coins and custom lists.
+        <p style="font-size:12px; color:var(--text-muted); margin:0; line-height:1.45;">
+          Free off-chain signature to prevent bots &amp; sync your starred coins, lists, and launches. Zero gas, never requests transactions.
         </p>
         <button type="button" onclick="connectSolanaProvider('phantom')" class="wallet-modal-option" style="width:100%; text-align:left;">
           <span style="display:flex; align-items:center; gap:10px;">
@@ -6432,6 +6435,6 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
-  <script src="/dist/app.0e7e1bd059.js?v=0e7e1bd059" defer></script>
+  <script src="/dist/app.f6125db165.js?v=f6125db165" defer></script>
 </body>
 </html>
