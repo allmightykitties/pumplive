@@ -46,7 +46,7 @@ class PumpLiveUnitTests {
         {
           "schemaVersion": 1,
           "generatedAt": "2026-12-05T06:50:00.000Z",
-          "dashboardUrl": "https://pumplive.fly.dev/",
+          "dashboardUrl": "https://140-245-219-123.sslip.io/",
           "feed": { "status": "healthy", "lastSyncAgoSec": 8 },
           "readiness": {
             "score": $score,

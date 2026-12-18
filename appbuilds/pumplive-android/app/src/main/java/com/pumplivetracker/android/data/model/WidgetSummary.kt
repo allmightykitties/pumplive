@@ -13,7 +13,7 @@ import kotlin.math.roundToInt
 data class WidgetSummary(
     val schemaVersion: Int = 1,
     val generatedAt: String = "",
-    val dashboardUrl: String = "https://pumplive.fly.dev/",
+    val dashboardUrl: String = "https://140-245-219-123.sslip.io/",
     val feed: FeedInfo = FeedInfo(),
     val readiness: ReadinessInfo = ReadinessInfo(),
     val macro: MacroInfo = MacroInfo(),
@@ -21,7 +21,12 @@ data class WidgetSummary(
     val hourlyShape: HourlyShape? = null,
     val hotBreakouts: List<HotBreakoutItem> = emptyList(),
     val activeRivals: List<ActiveRivalItem> = emptyList()
-)
+) {
+    fun resolvedDashboardUrl(fallbackUrl: String = "https://140-245-219-123.sslip.io/"): String {
+        val raw = dashboardUrl.trim()
+        return if (raw.isEmpty() || raw.contains("pumplive.fly.dev")) fallbackUrl else raw
+    }
+}
 
 @Serializable
 data class FeedInfo(

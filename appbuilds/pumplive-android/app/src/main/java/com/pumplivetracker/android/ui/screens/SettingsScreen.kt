@@ -62,7 +62,7 @@ fun SettingsScreen(
 ) {
     val pal = LocalPumpPalette.current
     val prefs = state.prefs
-    val dashboardUrl = state.summary?.dashboardUrl ?: "https://pumplive.fly.dev/"
+    val dashboardUrl = state.summary?.resolvedDashboardUrl() ?: "https://140-245-219-123.sslip.io/"
 
     Column(
         modifier = Modifier
