@@ -9081,8 +9081,8 @@
                         <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="gmgn-action-btn" title="View on GMGN" onclick="event.stopPropagation()">
                           <img src="/icons/gmgn.png" alt="GMGN">
                         </a>
-                        <button class="gmgn-action-btn" onclick="event.stopPropagation(); openCoinListsModal('${c.mint}', '${escapeHtml(c.name)}', '${escapeHtml(c.symbol)}')" title="Add to Custom List">${svgIcon('list-plus', 13)}</button>
                         <button class="gmgn-action-btn copy-btn" onclick="event.stopPropagation(); copyMint('${c.mint}', this)" title="Copy Mint Address">${svgIcon('copy', 13)}</button>
+                        <button class="gmgn-action-btn" onclick="event.stopPropagation(); openCoinListsModal('${c.mint}', '${escapeHtml(c.name)}', '${escapeHtml(c.symbol)}')" title="Add to Custom List">${svgIcon('list-plus', 13)}</button>
                       </div>
                       ${renderDevLaunchesBadgeHtml(c, 'card')}
                     </div>
@@ -9512,6 +9512,7 @@
                     <div class="mint-row">
                       <span>${c.mint.slice(0, 4)}...${c.mint.slice(-4)}</span>
                       <button class="copy-mint-btn" onclick="event.stopPropagation(); copyMint('${c.mint}', this)" title="Copy Mint">${svgIcon('copy', 13)}</button>
+                      <button class="copy-mint-btn" onclick="event.stopPropagation(); openCoinListsModal('${c.mint}', '${escapeHtml(c.name)}', '${escapeHtml(c.symbol)}')" title="Add to Custom List">${svgIcon('list-plus', 13)}</button>
                     </div>
                     ${colConfig.actions ? `
                       <div class="token-action-icons">
@@ -9525,7 +9526,6 @@
                         <a href="https://gmgn.ai/sol/token/${c.mint}" target="_blank" class="tbl-action-btn btn-tbl-gmgn" title="Trade on GMGN.ai">
                           <img src="/icons/gmgn.png" class="table-btn-icon" alt="GMGN">
                         </a>
-                        <button class="tbl-action-btn" onclick="event.stopPropagation(); openCoinListsModal('${c.mint}', '${escapeHtml(c.name)}', '${escapeHtml(c.symbol)}')" title="Add to Custom List">${svgIcon('list-plus', 13)}</button>
                       </div>
                     ` : ''}
                   </div>
