@@ -120,7 +120,15 @@ public final class TrackerStore: ObservableObject {
 
     public init() {
         let ud = UserDefaults.standard
-        self.serverUrl = ud.string(forKey: Keys.serverUrl) ?? AppConfig.defaultServerUrl
+        let savedServerUrl = ud.string(forKey: Keys.serverUrl)
+        if let savedServerUrl, !savedServerUrl.isEmpty, !savedServerUrl.contains("pumplive.fly.dev") {
+            self.serverUrl = savedServerUrl
+        } else {
+            self.serverUrl = AppConfig.defaultServerUrl
+            if savedServerUrl?.contains("pumplive.fly.dev") == true {
+                ud.set(AppConfig.defaultServerUrl, forKey: Keys.serverUrl)
+            }
+        }
         let keychainKey = KeychainStore().readApiKey()
         self.apiKey = !keychainKey.isEmpty ? keychainKey : AppConfig.buildWidgetApiKey
         self.appearanceMode = AppearanceMode(rawValue: ud.string(forKey: Keys.appearanceMode) ?? "") ?? .system
@@ -253,7 +261,13 @@ public final class TrackerStore: ObservableObject {
     }
 
     public func openDashboard() {
-        let urlStr = summary?.dashboardUrl ?? serverUrl
+        let rawDashboard = summary?.dashboardUrl
+        let urlStr: String
+        if let rawDashboard, !rawDashboard.isEmpty, !rawDashboard.contains("pumplive.fly.dev") {
+            urlStr = rawDashboard
+        } else {
+            urlStr = serverUrl.hasSuffix("/") ? serverUrl : "\(serverUrl)/"
+        }
         if let url = URL(string: urlStr) {
             NSWorkspace.shared.open(url)
         }

@@ -42,7 +42,7 @@ final class PumpLiveBarTests: XCTestCase {
         {
           "schemaVersion": 1,
           "generatedAt": "2026-12-05T14:18:00.000Z",
-          "dashboardUrl": "https://pumplive.fly.dev/",
+          "dashboardUrl": "https://140-245-219-123.sslip.io/",
           "feed": {
             "status": "\(feedStatus)",
             "lastSyncAgoSec": \(lastSyncAgoSec)
@@ -126,7 +126,7 @@ final class PumpLiveBarTests: XCTestCase {
         {
           "schemaVersion": 1,
           "generatedAt": "2026-12-05T14:18:00.000Z",
-          "dashboardUrl": "https://pumplive.fly.dev/",
+          "dashboardUrl": "https://140-245-219-123.sslip.io/",
           "feed": { "status": "healthy", "lastSyncAgoSec": 5 },
           "readiness": {
             "score": 70, "verdict": "CAUTION", "trend": "flat", "takeaway": "Ok",
@@ -237,7 +237,7 @@ final class PumpLiveBarTests: XCTestCase {
         let grades = (0..<24).map { _ in "\"B\"" }.joined(separator: ",")
         let withShapeJson = """
         {
-          "schemaVersion": 1, "generatedAt": "2026-12-05T14:18:00.000Z", "dashboardUrl": "https://pumplive.fly.dev/",
+          "schemaVersion": 1, "generatedAt": "2026-12-05T14:18:00.000Z", "dashboardUrl": "https://140-245-219-123.sslip.io/",
           "feed": { "status": "healthy", "lastSyncAgoSec": 5 },
           "readiness": { "score": 34, "verdict": "WAIT", "trend": "flat", "takeaway": "Wait",
             "signals": {
