@@ -1309,5 +1309,141 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   }
 }
 
+// 52. Test LaunchBar Persistent Storage & Image Asset Endpoints (/api/launchbar/*)
+{
+  const http = await import('node:http');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { server: appServer } = await import('./server.js');
+  const handler = appServer.listeners('request')[0];
+  const testSrv = http.createServer(handler);
+  await new Promise(resolve => testSrv.listen(0, '127.0.0.1', resolve));
+  const { port } = testSrv.address();
+
+  const reqHttp = (method, reqPath, headers = {}, body = null) => new Promise((resolve, reject) => {
+    const req = http.request({ hostname: '127.0.0.1', port, method, path: reqPath, headers }, res => {
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
+    });
+    req.on('error', reject);
+    if (body !== null) req.write(body);
+    req.end();
+  });
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plt-launchbar-test-'));
+  const prevDbPath = process.env.DATABASE_PATH;
+  const prevKey = process.env.LAUNCHBAR_API_KEY;
+  const lbKey = 'lb-storage-test-key-abcdef012345';
+  try {
+    process.env.DATABASE_PATH = path.join(tmpDir, 'pump_tracker.db');
+    process.env.LAUNCHBAR_API_KEY = lbKey;
+    const authHeaders = { 'X-LaunchBar-Key': lbKey, 'User-Agent': 'curl/8.0' };
+
+    // 1. Missing/invalid X-LaunchBar-Key returns 401 on all 5 routes
+    for (const [m, p] of [
+      ['GET', '/api/launchbar/state'],
+      ['PUT', '/api/launchbar/state'],
+      ['POST', '/api/launchbar/assets/icon.png'],
+      ['GET', '/api/launchbar/assets/icon.png'],
+      ['DELETE', '/api/launchbar/assets/icon.png']
+    ]) {
+      const rMissing = await reqHttp(m, p, { 'User-Agent': 'curl/8.0' });
+      const rWrong = await reqHttp(m, p, { 'X-LaunchBar-Key': 'wrong-key-value-1234567890abcdef', 'User-Agent': 'curl/8.0' });
+      assert.strictEqual(rMissing.status, 401, `${m} ${p} missing key must return 401`);
+      assert.strictEqual(rWrong.status, 401, `${m} ${p} wrong key must return 401`);
+    }
+
+    // 2. Default GET /api/launchbar/state returns empty v1 template before first write
+    const emptyStateRes = await reqHttp('GET', '/api/launchbar/state', authHeaders);
+    assert.strictEqual(emptyStateRes.status, 200);
+    assert.strictEqual(emptyStateRes.headers['cache-control'], 'private, no-store');
+    assert.deepStrictEqual(JSON.parse(emptyStateRes.body.toString('utf8')), {
+      version: 1,
+      updated_at: null,
+      active_run_key: null,
+      launches: [],
+      ideas: []
+    });
+
+    // Reject non-object JSON with 400
+    const badStateRes = await reqHttp('PUT', '/api/launchbar/state', { ...authHeaders, 'Content-Type': 'application/json' }, '["not-an-object"]');
+    assert.strictEqual(badStateRes.status, 400, 'Array state payload must return 400');
+
+    // Seed 15 older daily backups to verify pruning keeps at most 14
+    const backupsDir = path.join(tmpDir, 'launchbar', 'backups');
+    fs.mkdirSync(backupsDir, { recursive: true });
+    for (let d = 1; d <= 15; d++) {
+      const dd = String(d).padStart(2, '0');
+      fs.writeFileSync(path.join(backupsDir, `state-2026-01-${dd}.json`), '{}');
+    }
+
+    // 3. PUT -> GET round-trip persists state and creates daily backup snapshot (pruned to 14)
+    const sampleState = { version: 1, active_run_key: 'run-alpha', launches: [{ id: 'l1' }], ideas: [{ id: 'i1' }] };
+    const putRes = await reqHttp('PUT', '/api/launchbar/state', { ...authHeaders, 'Content-Type': 'application/json' }, JSON.stringify(sampleState));
+    assert.strictEqual(putRes.status, 200);
+    const putJson = JSON.parse(putRes.body.toString('utf8'));
+    assert.strictEqual(putJson.ok, true);
+    assert(typeof putJson.updated_at === 'string' && putJson.updated_at.includes('T'));
+
+    const getRes = await reqHttp('GET', '/api/launchbar/state', authHeaders);
+    assert.strictEqual(getRes.status, 200);
+    assert.strictEqual(getRes.headers['cache-control'], 'private, no-store');
+    const getJson = JSON.parse(getRes.body.toString('utf8'));
+    assert.strictEqual(getJson.active_run_key, 'run-alpha');
+    assert.strictEqual(getJson.launches.length, 1);
+    assert.strictEqual(getJson.ideas.length, 1);
+    assert.strictEqual(getJson.updated_at, putJson.updated_at);
+
+    const todayBackup = `state-${new Date().toISOString().slice(0, 10)}.json`;
+    const backupFiles = fs.readdirSync(backupsDir).filter(f => /^state-\d{4}-\d{2}-\d{2}\.json$/.test(f));
+    assert(backupFiles.includes(todayBackup), 'PUT must create today UTC daily backup snapshot');
+    assert.strictEqual(backupFiles.length, 14, `Backups must be pruned to 14 files, got ${backupFiles.length}`);
+
+    // 4. Path traversal / invalid filenames return 400
+    for (const badName of ['../secret', '..', '.hidden', 'a/b.png', 'a%2Fb.png', '..%2Fsecret']) {
+      for (const m of ['POST', 'GET', 'DELETE']) {
+        const rBad = await reqHttp(m, `/api/launchbar/assets/${badName}`, authHeaders, m === 'POST' ? Buffer.from('x') : null);
+        assert.strictEqual(rBad.status, 400, `${m} /api/launchbar/assets/${badName} must return 400`);
+      }
+    }
+
+    // Empty POST body returns 400
+    const emptyAsset = await reqHttp('POST', '/api/launchbar/assets/empty.png', authHeaders, Buffer.alloc(0));
+    assert.strictEqual(emptyAsset.status, 400);
+
+    // 5. POST -> GET -> DELETE -> GET (404) lifecycle + idempotent DELETE
+    const fakePng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02, 0x03]);
+    const postAsset = await reqHttp('POST', '/api/launchbar/assets/launch_logo-1.png', { ...authHeaders, 'Content-Type': 'image/png' }, fakePng);
+    assert.strictEqual(postAsset.status, 200);
+    assert.deepStrictEqual(JSON.parse(postAsset.body.toString('utf8')), { ok: true, filename: 'launch_logo-1.png', bytes: fakePng.length });
+
+    const getAsset = await reqHttp('GET', '/api/launchbar/assets/launch_logo-1.png', authHeaders);
+    assert.strictEqual(getAsset.status, 200);
+    assert.strictEqual(getAsset.headers['content-type'], 'image/png');
+    assert.strictEqual(getAsset.headers['cache-control'], 'private, max-age=31536000');
+    assert(getAsset.body.equals(fakePng), 'Served binary must match uploaded bytes');
+
+    const delAsset = await reqHttp('DELETE', '/api/launchbar/assets/launch_logo-1.png', authHeaders);
+    assert.strictEqual(delAsset.status, 200);
+    assert.deepStrictEqual(JSON.parse(delAsset.body.toString('utf8')), { ok: true });
+
+    const delAgain = await reqHttp('DELETE', '/api/launchbar/assets/launch_logo-1.png', authHeaders);
+    assert.strictEqual(delAgain.status, 200, 'DELETE must be idempotent when already absent');
+
+    const getMissing = await reqHttp('GET', '/api/launchbar/assets/launch_logo-1.png', authHeaders);
+    assert.strictEqual(getMissing.status, 404);
+
+    console.log('✓ Test 52 Passed: LaunchBar persistent state, daily backup pruning, path traversal guard & asset lifecycle verified');
+  } finally {
+    if (prevDbPath === undefined) delete process.env.DATABASE_PATH;
+    else process.env.DATABASE_PATH = prevDbPath;
+    if (prevKey === undefined) delete process.env.LAUNCHBAR_API_KEY;
+    else process.env.LAUNCHBAR_API_KEY = prevKey;
+    testSrv.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
 console.log('🎉 ALL EXTENDED TESTS PASSED!');
 process.exit(0);

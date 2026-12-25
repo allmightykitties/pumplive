@@ -1,10 +1,9 @@
 import { createServer } from 'node:http';
-import { readFileSync, existsSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, renameSync, mkdirSync, readdirSync, unlinkSync, existsSync, statSync } from 'node:fs';
 import { createHash, createHmac, createPublicKey, randomBytes, timingSafeEqual, verify as cryptoVerify } from 'node:crypto';
 import { gzipSync, brotliCompressSync, constants as zlibConstants } from 'node:zlib';
-import { join, extname } from 'node:path';
+import { join, extname, dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { dirname } from 'node:path';
 import { queryCoins, getStats, getCoinByMint, getAnalytics, getLaunchReadiness, getAlertSettings, saveAlertSettings, markAlertSent, getMyLaunches, addMyLaunch, removeMyLaunch, setLatestSolPriceUsd, getWidgetSummary, validateTimezone, createAuthNonce, consumeAuthNonce, isWalletBlocked, getUserState, setUserStarred, createUserList, updateUserList, deleteUserList, addUserLaunch, removeUserLaunch, saveUserPreferences } from './db.js';
 import { startTracker, stopTracker, trackerStats } from './tracker.js';
 import { getCachedOrGenerateLaunchBrief, runSmartMetaTaggingTick } from './gemini.js';
@@ -278,24 +277,89 @@ function sendJson(res, statusCode, data, extraHeaders = {}) {
   res.end(bodyBuf);
 }
 
-function readJsonBody(req) {
-  return new Promise((resolve, reject) => {
-    let raw = '';
+const LAUNCHBAR_MAX_BYTES = 10 * 1024 * 1024;
+const LAUNCHBAR_BACKUP_KEEP = 14;
+const LAUNCHBAR_ASSET_NAME_RE = /^[a-zA-Z0-9._-]{1,120}$/;
+const LAUNCHBAR_IMAGE_TYPES = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif'
+};
+
+function getLaunchBarDirs() {
+  const dataDir = dirname(process.env.DATABASE_PATH || '/data/pump_tracker.db');
+  const baseDir = join(dataDir, 'launchbar');
+  const backupsDir = join(baseDir, 'backups');
+  const imagesDir = join(baseDir, 'images');
+  mkdirSync(baseDir, { recursive: true });
+  mkdirSync(backupsDir, { recursive: true });
+  mkdirSync(imagesDir, { recursive: true });
+  return { baseDir, backupsDir, imagesDir, stateFile: join(baseDir, 'state.json') };
+}
+
+function writeFileAtomic(targetPath, data) {
+  const tmpPath = `${targetPath}.tmp`;
+  writeFileSync(tmpPath, data);
+  renameSync(tmpPath, targetPath);
+}
+
+function validateLaunchBarAsset(rawSegment, imagesDir) {
+  let filename;
+  try {
+    filename = decodeURIComponent(String(rawSegment || ''));
+  } catch {
+    return null;
+  }
+  if (!filename || filename.startsWith('.') || filename.includes('..') || !LAUNCHBAR_ASSET_NAME_RE.test(filename)) {
+    return null;
+  }
+  const resolvedBase = resolve(imagesDir);
+  const resolvedTarget = resolve(imagesDir, filename);
+  if (!resolvedTarget.startsWith(resolvedBase + sep)) return null;
+  return { filename, targetPath: resolvedTarget };
+}
+
+function readRawBody(req, maxBytes) {
+  return new Promise((resolvePromise, rejectPromise) => {
+    const chunks = [];
+    let total = 0;
+    let failed = false;
     req.on('data', chunk => {
-      raw += chunk;
-      if (raw.length > 64 * 1024) {
-        reject(new Error('Payload too large'));
+      if (failed) return;
+      total += chunk.length;
+      if (total > maxBytes) {
+        failed = true;
+        const err = new Error('Payload too large');
+        err.statusCode = 413;
+        rejectPromise(err);
+        req.resume();
+        return;
       }
+      chunks.push(chunk);
     });
     req.on('end', () => {
-      if (!raw.trim()) return resolve({});
-      try {
-        resolve(JSON.parse(raw));
-      } catch {
-        reject(new Error('Invalid JSON body'));
+      if (!failed) resolvePromise(Buffer.concat(chunks));
+    });
+    req.on('error', err => {
+      if (!failed) {
+        failed = true;
+        rejectPromise(err);
       }
     });
-    req.on('error', reject);
+  });
+}
+
+function readJsonBody(req, maxBytes = 64 * 1024) {
+  return readRawBody(req, maxBytes).then(buf => {
+    const raw = buf.toString('utf8');
+    if (!raw.trim()) return {};
+    try {
+      return JSON.parse(raw);
+    } catch {
+      throw new Error('Invalid JSON body');
+    }
   });
 }
 
@@ -691,6 +755,109 @@ const server = createServer(async (req, res) => {
     } catch (err) {
       return sendJson(res, 400, { error: err.message });
     }
+  }
+
+  // LaunchBar Persistent Storage & Image Asset Endpoints (X-LaunchBar-Key protected)
+  const rawReqPath = String(req.url || '').split('?')[0];
+  if (rawReqPath === '/api/launchbar' || rawReqPath.startsWith('/api/launchbar/')) {
+    req._isLaunchBar = true;
+    if (!hasValidLaunchBarKey(req)) {
+      return sendJson(res, 401, { error: 'Invalid or missing LaunchBar API key' });
+    }
+    const lbIp = getClientIp(req);
+    const lbRl = checkRateLimit(lbIp, 'launchbar_storage', 120);
+    if (!lbRl.allowed) {
+      return sendJson(res, 429, { error: 'Too Many Requests' }, { 'Retry-After': String(lbRl.retrySec) });
+    }
+
+    if (rawReqPath === '/api/launchbar/state') {
+      const { stateFile, backupsDir } = getLaunchBarDirs();
+      if (req.method === 'GET') {
+        if (!existsSync(stateFile)) {
+          return sendJson(res, 200, { version: 1, updated_at: null, active_run_key: null, launches: [], ideas: [] });
+        }
+        try {
+          const parsed = JSON.parse(readFileSync(stateFile, 'utf8'));
+          return sendJson(res, 200, parsed);
+        } catch {
+          return sendJson(res, 500, { error: 'Failed to read LaunchBar state' });
+        }
+      }
+      if (req.method === 'PUT') {
+        try {
+          const body = await readJsonBody(req, LAUNCHBAR_MAX_BYTES);
+          if (!body || typeof body !== 'object' || Array.isArray(body)) {
+            return sendJson(res, 400, { error: 'State payload must be a JSON object' });
+          }
+          if (typeof body.updated_at !== 'string' || !body.updated_at.trim()) {
+            body.updated_at = new Date().toISOString();
+          }
+          const outBuf = Buffer.from(JSON.stringify(body), 'utf8');
+          writeFileAtomic(stateFile, outBuf);
+
+          const dayKey = new Date().toISOString().slice(0, 10);
+          writeFileAtomic(join(backupsDir, `state-${dayKey}.json`), outBuf);
+          const backupFiles = readdirSync(backupsDir)
+            .filter(f => /^state-\d{4}-\d{2}-\d{2}\.json$/.test(f))
+            .sort();
+          while (backupFiles.length > LAUNCHBAR_BACKUP_KEEP) {
+            const oldest = backupFiles.shift();
+            if (oldest) unlinkSync(join(backupsDir, oldest));
+          }
+          return sendJson(res, 200, { ok: true, updated_at: body.updated_at });
+        } catch (err) {
+          return sendJson(res, err.statusCode === 413 ? 413 : 400, { error: err.message });
+        }
+      }
+      return sendJson(res, 405, { error: 'Method Not Allowed' });
+    }
+
+    if (rawReqPath.startsWith('/api/launchbar/assets/')) {
+      const { imagesDir } = getLaunchBarDirs();
+      const rawName = rawReqPath.slice('/api/launchbar/assets/'.length);
+      const asset = validateLaunchBarAsset(rawName, imagesDir);
+      if (!asset) {
+        return sendJson(res, 400, { error: 'Invalid asset filename' });
+      }
+
+      if (req.method === 'POST') {
+        try {
+          const buf = await readRawBody(req, LAUNCHBAR_MAX_BYTES);
+          if (!buf.length) {
+            return sendJson(res, 400, { error: 'Empty asset body' });
+          }
+          writeFileAtomic(asset.targetPath, buf);
+          return sendJson(res, 200, { ok: true, filename: asset.filename, bytes: buf.length });
+        } catch (err) {
+          return sendJson(res, err.statusCode === 413 ? 413 : 400, { error: err.message });
+        }
+      }
+
+      if (req.method === 'GET') {
+        if (!existsSync(asset.targetPath)) {
+          return sendJson(res, 404, { error: 'Asset not found' });
+        }
+        const buf = readFileSync(asset.targetPath);
+        const contentType = LAUNCHBAR_IMAGE_TYPES[extname(asset.filename).toLowerCase()] || 'application/octet-stream';
+        res.writeHead(200, applySecurityHeaders({
+          'Content-Type': contentType,
+          'Cache-Control': 'private, max-age=31536000',
+          'Content-Length': String(buf.length)
+        }));
+        return res.end(buf);
+      }
+
+      if (req.method === 'DELETE') {
+        if (existsSync(asset.targetPath)) {
+          unlinkSync(asset.targetPath);
+        }
+        return sendJson(res, 200, { ok: true });
+      }
+
+      return sendJson(res, 405, { error: 'Method Not Allowed' });
+    }
+
+    return sendJson(res, 404, { error: 'Not Found' });
   }
 
   // Scoped read-only API-key bypass for LaunchBar timing endpoints only
