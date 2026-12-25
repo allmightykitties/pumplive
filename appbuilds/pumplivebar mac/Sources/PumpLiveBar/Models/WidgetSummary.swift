@@ -333,13 +333,12 @@ public enum Formatters {
     public static func compactCountdownMenu(secondsUntilStart: Int, isActive: Bool, secondsRemainingInActive: Int?) -> String {
         if isActive {
             let remMin = max(0, (secondsRemainingInActive ?? 0) / 60)
-            return "LIVE \(remMin)m"
+            return "\(remMin)m"
         }
         let clamped = max(0, secondsUntilStart)
         if clamped < 3600 {
-            let m = clamped / 60
-            let s = clamped % 60
-            return String(format: "%d:%02d", m, s)
+            let m = clamped == 0 ? 0 : Int(ceil(Double(clamped) / 60.0))
+            return "\(m)m"
         }
         let h = clamped / 3600
         let m = (clamped % 3600) / 60
@@ -464,9 +463,9 @@ public enum MenuBarFormatter {
             case .none:
                 return nil
             case .solPrice:
-                return solPriceText.map { "SOL \($0)" }
+                return solPriceText
             case .solChange24h:
-                return solChangeText.map { "SOL \($0)" } ?? "SOL --"
+                return solChangeText ?? "--"
             case .live1hVol:
                 return "1H \(Formatters.compactMenuUsd(summary.macro.live1hVolUsd))"
             case .activeStreams:
@@ -502,8 +501,8 @@ public enum MenuBarFormatter {
             case .nativeGlass:
                 return "\(score) / \(countdownText)"
             case .proTicker:
-                let solSegment = preferSolPercent ? solChangeText.map { "SOL \($0)" } : solPriceText.map { "SOL \($0)" }
-                let parts = ["\(summary.readiness.verdict.uppercased()) \(score) \(trendArrow)", countdownText, solSegment, proTickerExtra].compactMap { $0 }
+                let solSegment = preferSolPercent ? solChangeText : solPriceText
+                let parts = ["\(score) \(trendArrow)", countdownText, solSegment, proTickerExtra].compactMap { $0 }
                 return parts.joined(separator: " · ")
             case .obsidianIsland, .fusedSplit, .cockpitDial, .neonRadar:
                 let parts = ["\(score)", countdownText, extraText].compactMap { $0 }

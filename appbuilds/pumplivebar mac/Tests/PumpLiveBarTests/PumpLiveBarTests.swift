@@ -178,7 +178,7 @@ final class PumpLiveBarTests: XCTestCase {
             now: now
         )
         XCTAssertEqual(nativeGlass.tone, .emerald)
-        XCTAssertEqual(nativeGlass.text, "78 / 42:00")
+        XCTAssertEqual(nativeGlass.text, "78 / 42m")
 
         let island = MenuBarFormatter.build(
             summary: decoded,
@@ -188,7 +188,7 @@ final class PumpLiveBarTests: XCTestCase {
             now: now
         )
         XCTAssertEqual(island.style, .obsidianIsland)
-        XCTAssertEqual(island.text, "78 · 42:00")
+        XCTAssertEqual(island.text, "78 · 42m")
 
         let fused = MenuBarFormatter.build(
             summary: decoded,
@@ -198,7 +198,7 @@ final class PumpLiveBarTests: XCTestCase {
             now: now
         )
         XCTAssertEqual(fused.style, .fusedSplit)
-        XCTAssertEqual(fused.text, "78 · 42:00 · SOL $142.50")
+        XCTAssertEqual(fused.text, "78 · 42m · $142.50")
 
         let dial = MenuBarFormatter.build(
             summary: decoded,
@@ -208,7 +208,7 @@ final class PumpLiveBarTests: XCTestCase {
             now: now
         )
         XCTAssertEqual(dial.style, .cockpitDial)
-        XCTAssertEqual(dial.text, "78 · 42:00 · 1H $59K")
+        XCTAssertEqual(dial.text, "78 · 42m · 1H $59K")
 
         let proTicker = MenuBarFormatter.build(
             summary: decoded,
@@ -220,7 +220,7 @@ final class PumpLiveBarTests: XCTestCase {
         XCTAssertEqual(proTicker.style, .proTicker)
         XCTAssertEqual(proTicker.solPriceText, "$142.50")
         XCTAssertEqual(proTicker.trendArrow, "↗")
-        XCTAssertEqual(proTicker.text, "SAFE 78 ↗ · 42:00 · SOL $142.50")
+        XCTAssertEqual(proTicker.text, "78 ↗ · 42m · $142.50")
 
         let proTickerPct = MenuBarFormatter.build(
             summary: decoded,
@@ -230,7 +230,7 @@ final class PumpLiveBarTests: XCTestCase {
             now: now
         )
         XCTAssertTrue(proTickerPct.preferSolPercent)
-        XCTAssertEqual(proTickerPct.text, "SAFE 78 ↗ · 42:00 · SOL +2.9%")
+        XCTAssertEqual(proTickerPct.text, "78 ↗ · 42m · +2.9%")
 
         // Neon Radar falls back to Obsidian Island when hourlyShape is nil
         let radarFallback = MenuBarFormatter.build(
@@ -241,7 +241,7 @@ final class PumpLiveBarTests: XCTestCase {
             now: now
         )
         XCTAssertEqual(radarFallback.style, .obsidianIsland)
-        XCTAssertEqual(radarFallback.text, "78 · 42:00 · SOL +2.9%")
+        XCTAssertEqual(radarFallback.text, "78 · 42m · +2.9%")
 
         // Neon Radar with 24h hourlyShape populates 8 bars
         let scores = (0..<24).map { String($0 * 4) }.joined(separator: ",")
@@ -272,7 +272,7 @@ final class PumpLiveBarTests: XCTestCase {
         // Pro Ticker without SOL price omits cleanly
         let proTickerNoSol = MenuBarFormatter.build(summary: withShape, connectionStatus: .connected, style: .proTicker, extraStat: .none, now: now)
         XCTAssertNil(proTickerNoSol.solPriceText)
-        XCTAssertEqual(proTickerNoSol.text, "WAIT 34 → · 42:00")
+        XCTAssertEqual(proTickerNoSol.text, "34 → · 42m")
 
         let stalledSummary = try JSONDecoder().decode(WidgetSummary.self, from: makeSampleJSON(feedStatus: "stalled"))
         let stalled = MenuBarFormatter.build(

@@ -295,13 +295,13 @@ public struct MenuBarStatusView: View {
 
     private var proTickerView: some View {
         let chipLabel = presentation.trendArrow.isEmpty
-            ? "\(presentation.verdict) \(scoreString)"
-            : "\(presentation.verdict) \(scoreString) \(presentation.trendArrow)"
+            ? scoreString
+            : "\(scoreString) \(presentation.trendArrow)"
         let solValueText = presentation.preferSolPercent ? presentation.solChangeText : presentation.solPriceText
 
-        return HStack(spacing: 4.5) {
+        return HStack(spacing: 4) {
             Text(chipLabel)
-                .font(.system(size: 9.5, weight: .heavy))
+                .font(.system(size: 10, weight: .heavy))
                 .monospacedDigit()
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
@@ -328,15 +328,10 @@ public struct MenuBarStatusView: View {
                         : Color(red: 1.000, green: 0.302, blue: 0.353) // #ff4d5a
                 }()
 
-                HStack(spacing: 2.5) {
-                    Text("SOL")
-                        .font(.system(size: 9, weight: .heavy))
-                        .foregroundColor(Color.white.opacity(0.55))
-                    Text(solVal)
-                        .font(.system(size: 11, weight: .semibold))
-                        .monospacedDigit()
-                        .foregroundColor(solColor)
-                }
+                Text(solVal)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundColor(solColor)
             }
 
             if let extra = presentation.extraText {
@@ -346,7 +341,7 @@ public struct MenuBarStatusView: View {
                     .foregroundColor(Color.white.opacity(0.75))
             }
         }
-        .padding(.horizontal, 5.5)
+        .padding(.horizontal, 4.5)
         .frame(height: 18)
         .background(Color(red: 0.043, green: 0.067, blue: 0.125))
         .overlay(
