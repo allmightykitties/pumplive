@@ -51,6 +51,25 @@ function verifyWidgetApiKey(req) {
   return false;
 }
 
+const LAUNCHBAR_ALLOWED_PATHS = new Set(['/api/launch-readiness', '/api/analytics', '/api/timeline']);
+
+export function hasValidLaunchBarKey(req) {
+  const expectedKey = (process.env.LAUNCHBAR_API_KEY || '').trim();
+  if (!expectedKey) return false;
+  const xKey = req?.headers?.['x-launchbar-key'];
+  if (typeof xKey === 'string' && safeEqualStrings(xKey.trim(), expectedKey)) {
+    return true;
+  }
+  const auth = req?.headers?.authorization;
+  if (typeof auth === 'string') {
+    const match = auth.match(/^Bearer\s+(.+)$/i);
+    if (match && safeEqualStrings(match[1].trim(), expectedKey)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 const BLOCKED_BOT_RE = /\b(httrack|wget|curl|python-requests|scrapy|firecrawl|diffbot|gptbot|chatgpt-user|claudebot|anthropic-ai|ccbot|bytespider|perplexitybot|amazonbot|meta-externalagent)\b/i;
 const HEADLESS_BOT_RE = /\b(headlesschrome|playwright|puppeteer)\b/i;
 
@@ -236,15 +255,16 @@ function compressBuffer(req, headers, bodyBuf) {
 
 function sendJson(res, statusCode, data, extraHeaders = {}) {
   const req = res._req;
+  const isLaunchBar = Boolean(req?._isLaunchBar);
   let bodyBuf = Buffer.from(JSON.stringify(data), 'utf8');
   const headers = applySecurityHeaders({
     'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': statusCode === 200 ? 'private, no-cache, must-revalidate' : 'no-cache, no-store, must-revalidate',
+    'Cache-Control': (!isLaunchBar && statusCode === 200) ? 'private, no-cache, must-revalidate' : 'private, no-store',
     'Vary': 'Accept-Encoding',
     ...extraHeaders
   });
 
-  if (statusCode === 200 && bodyBuf.length >= 256) {
+  if (!isLaunchBar && statusCode === 200 && bodyBuf.length >= 256) {
     const etag = `"${createHash('sha1').update(bodyBuf).digest('base64url').slice(0, 16)}"`;
     headers['ETag'] = etag;
     if (matchesETag(req, etag)) {
@@ -673,49 +693,60 @@ const server = createServer(async (req, res) => {
     }
   }
 
+  // Scoped read-only API-key bypass for LaunchBar timing endpoints only
+  const isLaunchBarAuthorized = req.method === 'GET' && LAUNCHBAR_ALLOWED_PATHS.has(pathname) && hasValidLaunchBarKey(req);
+
   // Block automated scraper / cloner User-Agents on HTML and /api/*
   const ua = req.headers['user-agent'] || '';
-  if (BLOCKED_BOT_RE.test(ua) || (IS_PROD && HEADLESS_BOT_RE.test(ua))) {
+  if (!isLaunchBarAuthorized && (BLOCKED_BOT_RE.test(ua) || (IS_PROD && HEADLESS_BOT_RE.test(ua)))) {
     return sendJson(res, 403, { error: 'Forbidden' });
   }
 
   // API Hardening: Same-Origin + Ephemeral Session Token + Per-IP Rate Limiting
   if (pathname.startsWith('/api/')) {
     const ip = getClientIp(req);
-    const isHeavy = pathname === '/api/analytics' || pathname === '/api/timeline';
-    const rl = checkRateLimit(ip, isHeavy ? 'heavy' : 'api', isHeavy ? 12 : 90);
-    if (!rl.allowed) {
-      return sendJson(res, 429, { error: 'Too Many Requests' }, { 'Retry-After': String(rl.retrySec) });
-    }
-
-    const host = (req.headers.host || '').toLowerCase();
-    const origin = req.headers.origin || '';
-    const referer = req.headers.referer || '';
-    if (origin) {
-      try {
-        if (new URL(origin).host.toLowerCase() !== host) return sendJson(res, 403, { error: 'Forbidden' });
-      } catch { return sendJson(res, 403, { error: 'Forbidden' }); }
-    } else if (referer) {
-      try {
-        if (new URL(referer).host.toLowerCase() !== host) return sendJson(res, 403, { error: 'Forbidden' });
-      } catch { return sendJson(res, 403, { error: 'Forbidden' }); }
-    }
-
-    const hdrToken = req.headers['x-plt-token'] || '';
-    const cookieToken = parseCookie(req, 'plt_sid');
-    const walletUser = verifyWalletCookie(parseCookie(req, 'plt_wallet'));
-    if (pathname.startsWith('/api/user/')) {
-      if (!walletUser) return sendJson(res, 401, { error: 'Sign in with your Solana wallet first' });
-      const wRl = checkRateLimit(walletUser, 'user', 120);
-      if (!wRl.allowed) return sendJson(res, 429, { error: 'Too Many Requests' }, { 'Retry-After': String(wRl.retrySec) });
-      req._walletUser = walletUser;
-    } else {
-      if (walletUser) {
-        const wRl = checkRateLimit(walletUser, isHeavy ? 'heavy_wallet' : 'wallet_api', isHeavy ? 20 : 120);
-        if (!wRl.allowed) return sendJson(res, 429, { error: 'Too Many Requests' }, { 'Retry-After': String(wRl.retrySec) });
+    if (isLaunchBarAuthorized) {
+      const lbRl = checkRateLimit(ip, 'launchbar', 30);
+      if (!lbRl.allowed) {
+        return sendJson(res, 429, { error: 'Too Many Requests' }, { 'Retry-After': String(lbRl.retrySec) });
       }
-      if (!verifySessionToken(hdrToken) && !verifySessionToken(cookieToken) && !walletUser) {
-        return sendJson(res, 403, { error: 'Forbidden' });
+      req._isLaunchBar = true;
+    } else {
+      const isHeavy = pathname === '/api/analytics' || pathname === '/api/timeline';
+      const rl = checkRateLimit(ip, isHeavy ? 'heavy' : 'api', isHeavy ? 12 : 90);
+      if (!rl.allowed) {
+        return sendJson(res, 429, { error: 'Too Many Requests' }, { 'Retry-After': String(rl.retrySec) });
+      }
+
+      const host = (req.headers.host || '').toLowerCase();
+      const origin = req.headers.origin || '';
+      const referer = req.headers.referer || '';
+      if (origin) {
+        try {
+          if (new URL(origin).host.toLowerCase() !== host) return sendJson(res, 403, { error: 'Forbidden' });
+        } catch { return sendJson(res, 403, { error: 'Forbidden' }); }
+      } else if (referer) {
+        try {
+          if (new URL(referer).host.toLowerCase() !== host) return sendJson(res, 403, { error: 'Forbidden' });
+        } catch { return sendJson(res, 403, { error: 'Forbidden' }); }
+      }
+
+      const hdrToken = req.headers['x-plt-token'] || '';
+      const cookieToken = parseCookie(req, 'plt_sid');
+      const walletUser = verifyWalletCookie(parseCookie(req, 'plt_wallet'));
+      if (pathname.startsWith('/api/user/')) {
+        if (!walletUser) return sendJson(res, 401, { error: 'Sign in with your Solana wallet first' });
+        const wRl = checkRateLimit(walletUser, 'user', 120);
+        if (!wRl.allowed) return sendJson(res, 429, { error: 'Too Many Requests' }, { 'Retry-After': String(wRl.retrySec) });
+        req._walletUser = walletUser;
+      } else {
+        if (walletUser) {
+          const wRl = checkRateLimit(walletUser, isHeavy ? 'heavy_wallet' : 'wallet_api', isHeavy ? 20 : 120);
+          if (!wRl.allowed) return sendJson(res, 429, { error: 'Too Many Requests' }, { 'Retry-After': String(wRl.retrySec) });
+        }
+        if (!verifySessionToken(hdrToken) && !verifySessionToken(cookieToken) && !walletUser) {
+          return sendJson(res, 403, { error: 'Forbidden' });
+        }
       }
     }
   }

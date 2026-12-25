@@ -1220,5 +1220,94 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   console.log('✓ Test 50 Passed: Gemini Co-Pilot graceful fallback, app_state cache, and one-time meta tagging verified');
 }
 
+// 51. Test LaunchBar Read-Only API-Key Bypass on /api/analytics, /api/launch-readiness & /api/timeline
+{
+  const http = await import('node:http');
+  const { gunzipSync } = await import('node:zlib');
+  const { server: appServer, hasValidLaunchBarKey } = await import('./server.js');
+  const handler = appServer.listeners('request')[0];
+  const testSrv = http.createServer(handler);
+  await new Promise(resolve => testSrv.listen(0, '127.0.0.1', resolve));
+  const { port } = testSrv.address();
+
+  const reqHttp = (method, path, headers = {}) => new Promise((resolve, reject) => {
+    const req = http.request({ hostname: '127.0.0.1', port, method, path, headers }, res => {
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+
+  const prevKey = process.env.LAUNCHBAR_API_KEY;
+  try {
+    // 0. Unset env var must fail closed
+    delete process.env.LAUNCHBAR_API_KEY;
+    assert.strictEqual(hasValidLaunchBarKey({ headers: { 'x-launchbar-key': 'secret-lb-key' } }), false, 'Unset LAUNCHBAR_API_KEY must return false');
+
+    const lbKey = 'lb-test-key-0123456789abcdef';
+    process.env.LAUNCHBAR_API_KEY = lbKey;
+
+    // 1. Missing X-LaunchBar-Key -> 403
+    const noKeyAnalytics = await reqHttp('GET', '/api/analytics?range=7d&tz=Asia/Dubai', { 'User-Agent': 'LaunchBar/1.0' });
+    const noKeyReadiness = await reqHttp('GET', '/api/launch-readiness?tz=Asia/Dubai', { 'User-Agent': 'LaunchBar/1.0' });
+    assert.strictEqual(noKeyAnalytics.status, 403, 'GET /api/analytics without key must return 403');
+    assert.strictEqual(noKeyReadiness.status, 403, 'GET /api/launch-readiness without key must return 403');
+
+    // 2. Wrong X-LaunchBar-Key (including different length) -> 403
+    const wrongLen = await reqHttp('GET', '/api/analytics?range=7d&tz=Asia/Dubai', { 'X-LaunchBar-Key': 'short', 'User-Agent': 'LaunchBar/1.0' });
+    const wrongKey = await reqHttp('GET', '/api/launch-readiness?tz=Asia/Dubai', { 'X-LaunchBar-Key': 'lb-wrong-key-0123456789abcde', 'User-Agent': 'LaunchBar/1.0' });
+    assert.strictEqual(wrongLen.status, 403, 'Wrong-length X-LaunchBar-Key must return 403');
+    assert.strictEqual(wrongKey.status, 403, 'Wrong X-LaunchBar-Key must return 403');
+
+    // 3. Valid X-LaunchBar-Key (and Bearer) -> 200, gzip-compressed, private no-store, full JSON payload
+    const okAnalytics = await reqHttp('GET', '/api/analytics?range=7d&tz=Asia/Dubai', {
+      'X-LaunchBar-Key': lbKey,
+      'Accept-Encoding': 'gzip',
+      'User-Agent': 'curl/8.0'
+    });
+    assert.strictEqual(okAnalytics.status, 200, 'GET /api/analytics with valid key must return 200');
+    assert.strictEqual(okAnalytics.headers['cache-control'], 'private, no-store', 'Authenticated key response must use private, no-store');
+    assert.strictEqual(okAnalytics.headers['content-encoding'], 'gzip', 'Response must remain gzip-compressed');
+    assert(!okAnalytics.headers['etag'], 'private, no-store key response must omit ETag');
+    const analyticsJson = JSON.parse(gunzipSync(okAnalytics.body).toString('utf8'));
+    assert(analyticsJson.launch_calculator && Array.isArray(analyticsJson.launch_calculator.hourly_matrix), 'Full analytics JSON must include launch_calculator.hourly_matrix');
+
+    const okReadiness = await reqHttp('GET', '/api/launch-readiness?tz=Asia/Dubai', {
+      'X-LaunchBar-Key': lbKey,
+      'Accept-Encoding': 'gzip',
+      'User-Agent': 'LaunchBar/1.0'
+    });
+    assert.strictEqual(okReadiness.status, 200, 'GET /api/launch-readiness with valid key must return 200');
+    assert.strictEqual(okReadiness.headers['cache-control'], 'private, no-store', 'Readiness key response must use private, no-store');
+    assert.strictEqual(okReadiness.headers['content-encoding'], 'gzip', 'Readiness key response must remain gzip-compressed');
+    const readinessJson = JSON.parse(gunzipSync(okReadiness.body).toString('utf8'));
+    assert(typeof readinessJson.score === 'number' && Array.isArray(readinessJson.signals), 'Full readiness JSON must include score and signals');
+
+    const okTimeline = await reqHttp('GET', '/api/timeline?range=7d&tz=Asia/Dubai', {
+      'Authorization': `Bearer ${lbKey}`,
+      'Accept-Encoding': 'gzip',
+      'User-Agent': 'LaunchBar/1.0'
+    });
+    assert.strictEqual(okTimeline.status, 200, 'GET /api/timeline with Bearer key must return 200');
+
+    // 4. POST routes and /api/tokens (plus /api/coins) must remain blocked even with valid key
+    const postAnalytics = await reqHttp('POST', '/api/analytics', { 'X-LaunchBar-Key': lbKey, 'User-Agent': 'LaunchBar/1.0' });
+    const postLaunches = await reqHttp('POST', '/api/my-launches', { 'X-LaunchBar-Key': lbKey, 'User-Agent': 'LaunchBar/1.0' });
+    const getTokens = await reqHttp('GET', '/api/tokens', { 'X-LaunchBar-Key': lbKey, 'User-Agent': 'LaunchBar/1.0' });
+    const getCoins = await reqHttp('GET', '/api/coins', { 'X-LaunchBar-Key': lbKey, 'User-Agent': 'LaunchBar/1.0' });
+    assert.strictEqual(postAnalytics.status, 403, 'POST /api/analytics must stay blocked with LaunchBar key');
+    assert.strictEqual(postLaunches.status, 403, 'POST /api/my-launches must stay blocked with LaunchBar key');
+    assert.strictEqual(getTokens.status, 403, 'GET /api/tokens must stay blocked with LaunchBar key');
+    assert.strictEqual(getCoins.status, 403, 'GET /api/coins must stay blocked with LaunchBar key');
+    console.log('✓ Test 51 Passed: LaunchBar API-key bypass, gzip, private/no-store, and strict route/method gating verified');
+  } finally {
+    if (prevKey === undefined) delete process.env.LAUNCHBAR_API_KEY;
+    else process.env.LAUNCHBAR_API_KEY = prevKey;
+    testSrv.close();
+  }
+}
+
 console.log('🎉 ALL EXTENDED TESTS PASSED!');
 process.exit(0);
