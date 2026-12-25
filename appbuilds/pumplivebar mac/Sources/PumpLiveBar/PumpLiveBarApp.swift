@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var floatingPanel: NSPanel?
     private let store = TrackerStore()
     private var cancellables = Set<AnyCancellable>()
+    private var lastAppliedPresentation: MenuBarPresentation?
     private var eventMonitor: Any?
     private var localKeyMonitor: Any?
     private var hotKeyRef: EventHotKeyRef?
@@ -43,7 +44,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover = NSPopover()
         popover.behavior = .transient
         popover.animates = true
-        popover.contentViewController = NSHostingController(rootView: PopoverRootView(store: store))
+        let hosting = NSHostingController(rootView: PopoverRootView(store: store))
+        hosting.sizingOptions = [.preferredContentSize]
+        popover.contentViewController = hosting
         applyAppearance(store.appearanceMode)
 
         store.objectWillChange
@@ -51,7 +54,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .sink { [weak self] _ in
                 Task { @MainActor [weak self] in
                     guard let self else { return }
-                    MenuBarStatusRenderer.apply(self.store.menuBarPresentation, to: self.statusItem)
+                    let next = self.store.menuBarPresentation
+                    if next != self.lastAppliedPresentation {
+                        self.lastAppliedPresentation = next
+                        MenuBarStatusRenderer.apply(next, to: self.statusItem)
+                    }
                 }
             }
             .store(in: &cancellables)

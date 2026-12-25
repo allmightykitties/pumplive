@@ -181,17 +181,30 @@ public struct WindowsStripSection: View {
                 .stroke(isAPlus ? Theme.emerald(scheme).opacity(0.32) : Theme.border(scheme), lineWidth: 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: 10))
+        .contentShape(RoundedRectangle(cornerRadius: 10))
+        .onTapGesture { store.highlightPeakHour() }
+        .help("Click to highlight peak hour in 24H Shape")
     }
 
     @ViewBuilder
     private var nextWindowProgressBar: some View {
         if let live = store.liveNextWindowSeconds(), live.isActive || live.seconds < 3600 {
+            let readinessScore = store.summary?.readiness.score ?? 0
             let ratio: Double = live.isActive
                 ? max(0.05, min(1.0, Double(live.seconds) / 3600.0))
                 : max(0.05, min(1.0, 1.0 - Double(live.seconds) / 3600.0))
-            let colors: [Color] = live.isActive
-                ? [Theme.emerald(scheme).opacity(0.8), Theme.emerald(scheme)]
-                : [Theme.cyan(scheme), Theme.emerald(scheme)]
+            let colors: [Color] = {
+                if live.isActive && readinessScore >= 65 {
+                    return [Theme.emerald(scheme).opacity(0.85), Theme.emerald(scheme)]
+                }
+                if readinessScore >= 75 {
+                    return [Theme.cyan(scheme), Theme.emerald(scheme)]
+                } else if readinessScore >= 45 {
+                    return [Theme.amber(scheme).opacity(0.75), Theme.amber(scheme)]
+                } else {
+                    return [Theme.crimson(scheme).opacity(0.65), Theme.secondaryText(scheme).opacity(0.55)]
+                }
+            }()
 
             GeometryReader { geo in
                 ZStack(alignment: .leading) {

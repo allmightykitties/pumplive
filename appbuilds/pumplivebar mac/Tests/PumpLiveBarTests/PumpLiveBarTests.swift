@@ -219,7 +219,18 @@ final class PumpLiveBarTests: XCTestCase {
         )
         XCTAssertEqual(proTicker.style, .proTicker)
         XCTAssertEqual(proTicker.solPriceText, "$142.50")
-        XCTAssertEqual(proTicker.text, "SAFE 78 · 42:00 · SOL $142.50")
+        XCTAssertEqual(proTicker.trendArrow, "↗")
+        XCTAssertEqual(proTicker.text, "SAFE 78 ↗ · 42:00 · SOL $142.50")
+
+        let proTickerPct = MenuBarFormatter.build(
+            summary: decoded,
+            connectionStatus: .connected,
+            style: .proTicker,
+            extraStat: .solChange24h,
+            now: now
+        )
+        XCTAssertTrue(proTickerPct.preferSolPercent)
+        XCTAssertEqual(proTickerPct.text, "SAFE 78 ↗ · 42:00 · SOL +2.9%")
 
         // Neon Radar falls back to Obsidian Island when hourlyShape is nil
         let radarFallback = MenuBarFormatter.build(
@@ -261,7 +272,7 @@ final class PumpLiveBarTests: XCTestCase {
         // Pro Ticker without SOL price omits cleanly
         let proTickerNoSol = MenuBarFormatter.build(summary: withShape, connectionStatus: .connected, style: .proTicker, extraStat: .none, now: now)
         XCTAssertNil(proTickerNoSol.solPriceText)
-        XCTAssertEqual(proTickerNoSol.text, "WAIT 34 · 42:00")
+        XCTAssertEqual(proTickerNoSol.text, "WAIT 34 → · 42:00")
 
         let stalledSummary = try JSONDecoder().decode(WidgetSummary.self, from: makeSampleJSON(feedStatus: "stalled"))
         let stalled = MenuBarFormatter.build(

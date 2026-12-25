@@ -161,7 +161,7 @@ public enum ExtraTickerStat: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .none: return "None"
         case .solPrice: return "SOL Price"
-        case .solChange24h: return "SOL 24H %"
+        case .solChange24h: return "SOL %"
         case .live1hVol: return "Live 1H Vol"
         case .activeStreams: return "Active Streams"
         }
@@ -366,11 +366,13 @@ public struct MenuBarPresentation: Equatable, Sendable {
     public let tone: SemanticTone
     public let score: Int?
     public let verdict: String
+    public let trendArrow: String
     public let countdownText: String
     public let isWindowActive: Bool
     public let solPriceText: String?
     public let solChangeText: String?
     public let solChangeIsPositive: Bool?
+    public let preferSolPercent: Bool
     public let extraText: String?
     public let microWaveBars: [MicroWaveBar]
     public let text: String
@@ -386,38 +388,38 @@ public enum MenuBarFormatter {
     ) -> MenuBarPresentation {
         if case .unauthorized = connectionStatus {
             return MenuBarPresentation(
-                style: .nativeGlass, tone: .gray, score: nil, verdict: "AUTH",
+                style: .nativeGlass, tone: .gray, score: nil, verdict: "AUTH", trendArrow: "",
                 countdownText: "Auth", isWindowActive: false, solPriceText: nil, solChangeText: nil,
-                solChangeIsPositive: nil, extraText: nil, microWaveBars: [], text: "-- · Auth"
+                solChangeIsPositive: nil, preferSolPercent: false, extraText: nil, microWaveBars: [], text: "-- · Auth"
             )
         }
         if case .offline = connectionStatus, summary == nil {
             return MenuBarPresentation(
-                style: .nativeGlass, tone: .gray, score: nil, verdict: "OFFLINE",
+                style: .nativeGlass, tone: .gray, score: nil, verdict: "OFFLINE", trendArrow: "",
                 countdownText: "Offline", isWindowActive: false, solPriceText: nil, solChangeText: nil,
-                solChangeIsPositive: nil, extraText: nil, microWaveBars: [], text: "-- · Offline"
+                solChangeIsPositive: nil, preferSolPercent: false, extraText: nil, microWaveBars: [], text: "-- · Offline"
             )
         }
         guard let summary else {
             return MenuBarPresentation(
-                style: .nativeGlass, tone: .gray, score: nil, verdict: "WAIT",
+                style: .nativeGlass, tone: .gray, score: nil, verdict: "WAIT", trendArrow: "",
                 countdownText: "--", isWindowActive: false, solPriceText: nil, solChangeText: nil,
-                solChangeIsPositive: nil, extraText: nil, microWaveBars: [], text: "--"
+                solChangeIsPositive: nil, preferSolPercent: false, extraText: nil, microWaveBars: [], text: "--"
             )
         }
 
         if summary.feed.status == "stalled" {
             return MenuBarPresentation(
-                style: .nativeGlass, tone: .amber, score: nil, verdict: "DELAYED",
+                style: .nativeGlass, tone: .amber, score: nil, verdict: "DELAYED", trendArrow: "",
                 countdownText: "Delayed", isWindowActive: false, solPriceText: nil, solChangeText: nil,
-                solChangeIsPositive: nil, extraText: nil, microWaveBars: [], text: "-- · Delayed"
+                solChangeIsPositive: nil, preferSolPercent: false, extraText: nil, microWaveBars: [], text: "-- · Delayed"
             )
         }
         if case .offline = connectionStatus {
             return MenuBarPresentation(
-                style: .nativeGlass, tone: .gray, score: nil, verdict: "OFFLINE",
+                style: .nativeGlass, tone: .gray, score: nil, verdict: "OFFLINE", trendArrow: "",
                 countdownText: "Offline", isWindowActive: false, solPriceText: nil, solChangeText: nil,
-                solChangeIsPositive: nil, extraText: nil, microWaveBars: [], text: "-- · Offline"
+                solChangeIsPositive: nil, preferSolPercent: false, extraText: nil, microWaveBars: [], text: "-- · Offline"
             )
         }
 
@@ -484,16 +486,24 @@ public enum MenuBarFormatter {
         }
 
         let effectiveStyle: MenuBarStyle = (style == .neonRadar && waveBars.count < 8) ? .obsidianIsland : style
+        let preferSolPercent = (extraStat == .solChange24h)
+        let proTickerExtra: String? = (extraStat == .solPrice || extraStat == .solChange24h) ? nil : extraText
 
-        let proTickerExtra: String? = (extraStat == .solPrice) ? nil : extraText
+        let trendArrow: String = {
+            switch summary.readiness.trend.lowercased() {
+            case "warming": return "↗"
+            case "cooling": return "↘"
+            default: return "→"
+            }
+        }()
 
         let summaryText: String = {
             switch effectiveStyle {
             case .nativeGlass:
                 return "\(score) / \(countdownText)"
             case .proTicker:
-                let solSegment = solPriceText.map { "SOL \($0)" }
-                let parts = ["\(summary.readiness.verdict.uppercased()) \(score)", countdownText, solSegment, proTickerExtra].compactMap { $0 }
+                let solSegment = preferSolPercent ? solChangeText.map { "SOL \($0)" } : solPriceText.map { "SOL \($0)" }
+                let parts = ["\(summary.readiness.verdict.uppercased()) \(score) \(trendArrow)", countdownText, solSegment, proTickerExtra].compactMap { $0 }
                 return parts.joined(separator: " · ")
             case .obsidianIsland, .fusedSplit, .cockpitDial, .neonRadar:
                 let parts = ["\(score)", countdownText, extraText].compactMap { $0 }
@@ -506,11 +516,13 @@ public enum MenuBarFormatter {
             tone: tone,
             score: score,
             verdict: summary.readiness.verdict.uppercased(),
+            trendArrow: trendArrow,
             countdownText: countdownText,
             isWindowActive: isWindowActive,
             solPriceText: solPriceText,
             solChangeText: solChangeText,
             solChangeIsPositive: solChangeIsPositive,
+            preferSolPercent: preferSolPercent,
             extraText: effectiveStyle == .proTicker ? proTickerExtra : extraText,
             microWaveBars: waveBars,
             text: summaryText

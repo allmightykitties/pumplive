@@ -100,9 +100,11 @@ public struct MenuBarStatusView: View {
                 .foregroundColor(brightAccent)
                 .shadow(color: brightAccent.opacity(0.55), radius: 2)
 
-            Text(scoreString)
+            Text(presentation.trendArrow.isEmpty ? scoreString : "\(scoreString) \(presentation.trendArrow)")
                 .font(.system(size: 11.5, weight: .bold))
                 .monospacedDigit()
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
                 .foregroundColor(brightAccent)
 
             Rectangle()
@@ -141,16 +143,17 @@ public struct MenuBarStatusView: View {
     // MARK: - 2. Fused Split (Two-Chamber Hardware Pill)
 
     private var fusedSplitView: some View {
-        HStack(spacing: 0) {
-            Text(scoreString)
+        let scoreLabel = presentation.trendArrow.isEmpty ? scoreString : "\(scoreString) \(presentation.trendArrow)"
+        return HStack(spacing: 0) {
+            Text(scoreLabel)
                 .font(.system(size: 11, weight: .heavy))
                 .monospacedDigit()
                 .foregroundColor(.white)
-                .padding(.horizontal, 7)
+                .padding(.horizontal, 5.5)
                 .frame(height: 18)
                 .background(deepGradient)
 
-            HStack(spacing: 5) {
+            HStack(spacing: 4.5) {
                 Text(presentation.countdownText)
                     .font(.system(size: 11, weight: .semibold))
                     .monospacedDigit()
@@ -163,7 +166,7 @@ public struct MenuBarStatusView: View {
                         .foregroundColor(Color.white.opacity(0.75))
                 }
             }
-            .padding(.horizontal, 7)
+            .padding(.horizontal, 6)
             .frame(height: 18)
             .background(Color(red: 0.043, green: 0.067, blue: 0.125)) // #0b1120
         }
@@ -291,12 +294,19 @@ public struct MenuBarStatusView: View {
     // MARK: - 5. Pro Ticker (Single-Line Terminal Strip)
 
     private var proTickerView: some View {
-        HStack(spacing: 5) {
-            Text("\(presentation.verdict) \(scoreString)")
+        let chipLabel = presentation.trendArrow.isEmpty
+            ? "\(presentation.verdict) \(scoreString)"
+            : "\(presentation.verdict) \(scoreString) \(presentation.trendArrow)"
+        let solValueText = presentation.preferSolPercent ? presentation.solChangeText : presentation.solPriceText
+
+        return HStack(spacing: 4.5) {
+            Text(chipLabel)
                 .font(.system(size: 9.5, weight: .heavy))
                 .monospacedDigit()
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
                 .foregroundColor(brightAccent)
-                .padding(.horizontal, 5)
+                .padding(.horizontal, 4.5)
                 .padding(.vertical, 1.5)
                 .background(brightAccent.opacity(0.20))
                 .clipShape(RoundedRectangle(cornerRadius: 3.5))
@@ -306,7 +316,7 @@ public struct MenuBarStatusView: View {
                 .monospacedDigit()
                 .foregroundColor(timerColorOnDark)
 
-            if let solPrice = presentation.solPriceText {
+            if let solVal = solValueText {
                 Rectangle()
                     .fill(Color.white.opacity(0.18))
                     .frame(width: 1, height: 10)
@@ -318,11 +328,11 @@ public struct MenuBarStatusView: View {
                         : Color(red: 1.000, green: 0.302, blue: 0.353) // #ff4d5a
                 }()
 
-                HStack(spacing: 3) {
+                HStack(spacing: 2.5) {
                     Text("SOL")
                         .font(.system(size: 9, weight: .heavy))
                         .foregroundColor(Color.white.opacity(0.55))
-                    Text(solPrice)
+                    Text(solVal)
                         .font(.system(size: 11, weight: .semibold))
                         .monospacedDigit()
                         .foregroundColor(solColor)
@@ -336,7 +346,7 @@ public struct MenuBarStatusView: View {
                     .foregroundColor(Color.white.opacity(0.75))
             }
         }
-        .padding(.horizontal, 6.5)
+        .padding(.horizontal, 5.5)
         .frame(height: 18)
         .background(Color(red: 0.043, green: 0.067, blue: 0.125))
         .overlay(
@@ -398,6 +408,7 @@ public enum MenuBarStatusRenderer {
         let isDarkMenuBar = button.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         let view = MenuBarStatusView(presentation: presentation, isMenuBarDark: isDarkMenuBar)
         let renderer = ImageRenderer(content: view)
+        renderer.proposedSize = .unspecified
         renderer.scale = NSScreen.main?.backingScaleFactor ?? 2.0
 
         guard let nsImage = renderer.nsImage else { return }
@@ -405,6 +416,9 @@ public enum MenuBarStatusRenderer {
         button.attributedTitle = NSAttributedString()
         button.image = nsImage
         button.imagePosition = .imageOnly
-        statusItem.length = ceil(nsImage.size.width) + 2
+        let targetLength = ceil(nsImage.size.width) + 2
+        if abs(statusItem.length - targetLength) > 0.5 {
+            statusItem.length = targetLength
+        }
     }
 }

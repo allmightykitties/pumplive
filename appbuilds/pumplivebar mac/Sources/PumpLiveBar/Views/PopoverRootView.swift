@@ -17,6 +17,8 @@ public struct PopoverRootView: View {
                 mainTerminalView
             }
         }
+        .frame(width: 368)
+        .fixedSize(horizontal: false, vertical: true)
         .preferredColorScheme(preferredScheme)
     }
 
@@ -108,11 +110,37 @@ public struct PopoverRootView: View {
             }
 
             headerIconButton(
-                systemName: store.alertsEnabled ? "bell.fill" : "bell.slash",
-                tint: store.alertsEnabled ? Theme.emerald(scheme) : Theme.secondaryText(scheme),
-                help: store.alertsEnabled ? "Alerts Enabled" : "Alerts Disabled"
+                systemName: (store.alertsEnabled && !store.isSnoozed) ? "bell.fill" : "bell.slash",
+                tint: store.isSnoozed
+                    ? Theme.amber(scheme)
+                    : (store.alertsEnabled ? Theme.emerald(scheme) : Theme.secondaryText(scheme)),
+                help: store.isSnoozed
+                    ? "Alerts Snoozed (1h) — Right-click to Unmute"
+                    : (store.alertsEnabled ? "Alerts Enabled — Right-click to Snooze" : "Alerts Disabled — Right-click to Unmute")
             ) {
-                store.alertsEnabled.toggle()
+                if store.isSnoozed {
+                    store.unmuteAlerts()
+                } else {
+                    store.alertsEnabled.toggle()
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                if store.isSnoozed {
+                    Circle()
+                        .fill(Theme.amber(scheme))
+                        .frame(width: 5, height: 5)
+                        .offset(x: 1, y: -1)
+                }
+            }
+            .contextMenu {
+                if store.isSnoozed || !store.alertsEnabled {
+                    Button("Unmute") {
+                        store.unmuteAlerts()
+                    }
+                }
+                Button("Snooze 1 Hour") {
+                    store.snooze1Hour()
+                }
             }
 
             headerIconButton(systemName: "gearshape", help: "Settings") {

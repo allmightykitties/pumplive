@@ -98,9 +98,7 @@ public struct LivePulseSection: View {
         let isHovered = hoveredMint == item.mint
         return HStack(spacing: 8) {
             if item.isLive {
-                Circle()
-                    .fill(Theme.emerald(scheme))
-                    .frame(width: 6, height: 6)
+                PulsingLiveDot(color: Theme.emerald(scheme))
                     .frame(width: 10)
             } else {
                 Text("\(rank)")
@@ -116,6 +114,10 @@ public struct LivePulseSection: View {
                         .font(.system(size: 11.5, weight: .bold))
                         .foregroundColor(Theme.primaryText(scheme))
                         .lineLimit(1)
+
+                    if item.isLive {
+                        PulsingLiveDot(color: Theme.emerald(scheme))
+                    }
 
                     if item.graduated {
                         Text("GRAD")
@@ -270,7 +272,7 @@ public struct LivePulseSection: View {
         withAnimation(.easeInOut(duration: 0.15)) {
             copiedMint = mint
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
             if copiedMint == mint {
                 withAnimation(.easeInOut(duration: 0.15)) {
                     copiedMint = nil
@@ -285,5 +287,20 @@ public struct LivePulseSection: View {
             .foregroundColor(Theme.secondaryText(scheme))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
+    }
+}
+
+private struct PulsingLiveDot: View {
+    let color: Color
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(color.opacity(0.28))
+                .frame(width: 10, height: 10)
+            Circle()
+                .fill(color)
+                .frame(width: 6, height: 6)
+        }
     }
 }

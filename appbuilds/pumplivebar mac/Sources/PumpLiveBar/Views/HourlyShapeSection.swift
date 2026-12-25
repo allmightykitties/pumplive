@@ -44,7 +44,8 @@ public struct HourlyShapeSection: View {
 
             Spacer()
 
-            if let h = hoveredHour, h >= 0, h < shape.scores.count, h < shape.grades.count {
+            let activeHour = hoveredHour ?? store.highlightedHourLocal
+            if let h = activeHour, h >= 0, h < shape.scores.count, h < shape.grades.count {
                 let sc = shape.scores[h]
                 let gr = shape.grades[h]
                 let color = sc == nil ? Theme.secondaryText(scheme) : Theme.gradeColor(gr, scheme: scheme)
@@ -94,7 +95,8 @@ public struct HourlyShapeSection: View {
         let isNow = hour == shape.currentHourLocal
         let isNext = hour == shape.nextHourLocal
         let isPeak = hour == shape.peakHourLocal
-        let isHovered = hour == hoveredHour
+        let activeHour = hoveredHour ?? store.highlightedHourLocal
+        let isHovered = hour == activeHour
 
         let validScores = shape.scores.compactMap { $0 }
         let minScore = validScores.min() ?? 40
@@ -118,7 +120,7 @@ public struct HourlyShapeSection: View {
 
         let opacity: Double = {
             if isHovered { return 1.0 }
-            if hoveredHour != nil { return 0.45 }
+            if activeHour != nil { return 0.45 }
             if isNow || isNext || isPeak { return 1.0 }
             return scheme == .dark ? 0.75 : 0.80
         }()

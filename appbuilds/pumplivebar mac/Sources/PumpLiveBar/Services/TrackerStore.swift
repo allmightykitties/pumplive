@@ -88,6 +88,40 @@ public final class TrackerStore: ObservableObject {
     @Published public var launchAtLogin: Bool {
         didSet { updateLaunchAtLogin(launchAtLogin) }
     }
+    @Published public var snoozedUntil: Date? {
+        didSet {
+            if let snoozedUntil {
+                UserDefaults.standard.set(snoozedUntil.timeIntervalSince1970, forKey: Keys.snoozedUntil)
+            } else {
+                UserDefaults.standard.removeObject(forKey: Keys.snoozedUntil)
+            }
+        }
+    }
+    @Published public var highlightedHourLocal: Int? = nil
+
+    public var isSnoozed: Bool {
+        if let snoozedUntil, snoozedUntil > now { return true }
+        return false
+    }
+
+    public func snooze1Hour() {
+        snoozedUntil = Date().addingTimeInterval(3600)
+    }
+
+    public func unmuteAlerts() {
+        snoozedUntil = nil
+        alertsEnabled = true
+    }
+
+    public func highlightPeakHour() {
+        guard let peakH = summary?.hourlyShape?.peakHourLocal else { return }
+        highlightedHourLocal = peakH
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { [weak self] in
+            if self?.highlightedHourLocal == peakH {
+                self?.highlightedHourLocal = nil
+            }
+        }
+    }
 
     private enum Keys {
         static let serverUrl = "plt_server_url"
@@ -104,6 +138,7 @@ public final class TrackerStore: ObservableObject {
         static let alertSound = "plt_alert_sound"
         static let appearanceMode = "plt_appearance"
         static let globalHotkey = "plt_global_hotkey"
+        static let snoozedUntil = "plt_snoozed_until"
     }
 
     private let apiClient = APIClient()
@@ -145,6 +180,8 @@ public final class TrackerStore: ObservableObject {
         self.alertScoreThreshold = savedThresh >= 50 ? savedThresh : 65
         self.preWindowAlertsEnabled = ud.object(forKey: Keys.preWindowAlerts) as? Bool ?? true
         self.alertSoundEnabled = ud.object(forKey: Keys.alertSound) as? Bool ?? true
+        let savedSnooze = ud.double(forKey: Keys.snoozedUntil)
+        self.snoozedUntil = savedSnooze > Date().timeIntervalSince1970 ? Date(timeIntervalSince1970: savedSnooze) : nil
         if Bundle.main.bundleIdentifier != nil {
             self.launchAtLogin = SMAppService.mainApp.status == .enabled
         } else {
@@ -197,7 +234,7 @@ public final class TrackerStore: ObservableObject {
             self.lastUpdatedAt = Date()
             await alertManager.processSummary(
                 newSummary,
-                alertsEnabled: alertsEnabled,
+                alertsEnabled: alertsEnabled && !isSnoozed,
                 scoreThreshold: alertScoreThreshold,
                 preWindowEnabled: preWindowAlertsEnabled,
                 soundEnabled: alertSoundEnabled
@@ -208,7 +245,7 @@ public final class TrackerStore: ObservableObject {
             if let summary {
                 await alertManager.processSummary(
                     summary,
-                    alertsEnabled: alertsEnabled,
+                    alertsEnabled: alertsEnabled && !isSnoozed,
                     scoreThreshold: alertScoreThreshold,
                     preWindowEnabled: preWindowAlertsEnabled,
                     soundEnabled: alertSoundEnabled
