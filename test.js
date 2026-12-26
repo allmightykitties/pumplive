@@ -1185,12 +1185,76 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   console.log('✓ Test 49 Passed: SIWS Ed25519 verification, nonce single-use, per-wallet isolation & blocked_wallets verified');
 }
 
-// 50. Test Cached Gemini Co-Pilot Graceful Fallback & One-Time Meta Tagging
+// 50. Test Full-Context Gemini Co-Pilot, Anti-Trap Guardrail & One-Time Meta Tagging
 {
-  const { getCachedOrGenerateLaunchBrief, runSmartMetaTaggingTick, ALLOWED_AI_CATEGORIES } = await import('./gemini.js');
-  const briefNoKey = await getCachedOrGenerateLaunchBrief({ solPrice: 150, solChange24h: 0.5, apiKey: '' });
+  const { buildRolling24hSnapshot } = await import('./db.js');
+  const { getCachedOrGenerateLaunchBrief, buildDeterministicCoPilot, runSmartMetaTaggingTick, ALLOWED_AI_CATEGORIES } = await import('./gemini.js');
+
+  const now50 = Date.now();
+  const snap50 = buildRolling24hSnapshot({ solPrice: 150, solChange24h: 0.5, now: now50 });
+  assert(snap50.now && snap50.now.signals && snap50.now.macro, 'Snapshot must include unified now + macro');
+  assert(snap50.spamAndPulse && typeof snap50.spamAndPulse.repeatDevSharePct === 'number', 'Snapshot must include spamAndPulse');
+  assert.strictEqual(snap50.next24Hours.length, 24, 'Snapshot must include exactly 24 rolling UTC slots');
+  assert(snap50.next24Hours.every(s => s.slotIso.endsWith('Z') && s.weekday), 'Each slot must carry UTC slotIso and weekday');
+  assert(Array.isArray(snap50.recentGraduations) && snap50.recentGraduations.length <= 8, 'recentGraduations capped at 8');
+  assert(Array.isArray(snap50.activeRivals) && snap50.activeRivals.length <= 5, 'activeRivals capped at 5');
+
+  // Old 2-sentence cache shape must be ignored and replaced by structured schema
+  setAppState('ai_launch_brief', { source: 'gemini', verdict: 'old', bestAngle: 'old' }, now50);
+  const briefNoKey = await getCachedOrGenerateLaunchBrief({ solPrice: 150, solChange24h: 0.5, apiKey: '', now: now50 });
   assert.strictEqual(briefNoKey.source, 'deterministic', 'Missing GEMINI_API_KEY must fall back to deterministic brief');
-  assert(briefNoKey.verdict && briefNoKey.bestAngle, 'Deterministic brief must include verdict and bestAngle');
+  assert(briefNoKey.verdict && briefNoKey.bestAngle && briefNoKey.brief && briefNoKey.summary, 'Backward-compatible fields must remain populated');
+  assert(briefNoKey.launchNowVerdict && ['GO', 'CAUTION', 'WAIT'].includes(briefNoKey.launchNowVerdict.action), 'launchNowVerdict.action must be valid');
+  assert(Array.isArray(briefNoKey.bestSlots) && Array.isArray(briefNoKey.avoidWindows), 'Structured arrays must be present');
+  assert(briefNoKey.trendingAngle && briefNoKey.trendingAngle.narrative, 'trendingAngle must be present');
+
+  // Anti-trap rule: outlierTrap slot must never appear in bestSlots and must appear in avoidWindows
+  const trapIso = snap50.next24Hours[0].slotIso;
+  const safeIso = snap50.next24Hours[1].slotIso;
+  const trapSnap = {
+    ...snap50,
+    next24Hours: snap50.next24Hours.map((s, idx) => idx === 0
+      ? { ...s, dayAwareScore: 99, allDaysScore: 99, outlierTrap: true, medianVolUsd: 9000 }
+      : (idx === 1 ? { ...s, dayAwareScore: 72, allDaysScore: 70, outlierTrap: false, medianVolUsd: 1200, breakoutRatePct: 20, graduationRatePct: 8 } : s))
+  };
+  const detTrap = buildDeterministicCoPilot(trapSnap, now50);
+  assert(!detTrap.bestSlots.some(s => s.slotIso === trapIso), 'Deterministic bestSlots must exclude outlierTrap slot');
+  assert(detTrap.avoidWindows.some(a => a.slotIso === trapIso && a.type === 'OUTLIER_TRAP'), 'Deterministic avoidWindows must flag OUTLIER_TRAP');
+
+  // Mock Gemini response with hallucinated slotIso + trap slotIso in bestSlots to verify sanitization
+  const origFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => ({
+      ok: true,
+      json: async () => ({
+        candidates: [{
+          content: {
+            parts: [{
+              text: JSON.stringify({
+                brief: 'Wait for the clean slot.',
+                launchNowVerdict: { action: 'CAUTION', confidence: 'MEDIUM', headline: 'Mixed flow, avoid trap hour', reasoning: 'Wait for clean slot volume.' },
+                bestSlots: [
+                  { rank: 1, slotIso: trapIso, grade: 'A+', confidence: 'HIGH', estCreatorFee: '$5', why: 'trap' },
+                  { rank: 2, slotIso: '2099-01-01T00:00:00.000Z', grade: 'A', confidence: 'HIGH', estCreatorFee: null, why: 'hallucinated' },
+                  { rank: 3, slotIso: safeIso, grade: 'A', confidence: 'MEDIUM', estCreatorFee: '$4.20', why: 'Clean 20% breakout.' }
+                ],
+                avoidWindows: [],
+                trendingAngle: { narrative: 'AI & Agents', evidence: 'Citing live tickers.' }
+              })
+            }]
+          }
+        }]
+      })
+    });
+    const aiBrief = await getCachedOrGenerateLaunchBrief({ apiKey: 'fake-key-test', force: true, now: now50 + 1000, snapshotOverride: trapSnap });
+    assert.strictEqual(aiBrief.source, 'gemini', 'Valid mocked Gemini JSON must return source=gemini');
+    assert.strictEqual(aiBrief.bestSlots.length, 1, 'Sanitizer must strip trap and hallucinated slots');
+    assert.strictEqual(aiBrief.bestSlots[0].slotIso, safeIso, 'Only grounded non-trap slot may remain');
+    assert(aiBrief.avoidWindows.some(a => a.slotIso === trapIso && a.type === 'OUTLIER_TRAP'), 'Sanitizer must inject missed OUTLIER_TRAP');
+  } finally {
+    globalThis.fetch = origFetch;
+    db.prepare("DELETE FROM app_state WHERE key = 'ai_launch_brief'").run();
+  }
 
   const tagNoKey = await runSmartMetaTaggingTick({ apiKey: '' });
   assert.strictEqual(tagNoKey.tagged, 0, 'Missing GEMINI_API_KEY must skip meta tagging');
@@ -1216,8 +1280,8 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   const srv50 = fs.readFileSync('server.js', 'utf8');
   const html50 = fs.readFileSync('public/index.html', 'utf8');
   assert(srv50.includes('/api/ai/launch-brief'), 'server.js must expose /api/ai/launch-brief');
-  assert(html50.includes('id="aiLaunchBriefBox"'), 'Hero card must render aiLaunchBriefBox');
-  console.log('✓ Test 50 Passed: Gemini Co-Pilot graceful fallback, app_state cache, and one-time meta tagging verified');
+  assert(html50.includes('id="aiLaunchBriefBox"') && html50.includes('Best Upcoming Slots'), 'Hero card must render structured aiLaunchBriefBox');
+  console.log('✓ Test 50 Passed: Full-context Gemini Co-Pilot, anti-trap sanitization, app_state cache & meta tagging verified');
 }
 
 // 51. Test LaunchBar Read-Only API-Key Bypass on /api/analytics, /api/launch-readiness & /api/timeline
@@ -1442,6 +1506,118 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
     else process.env.LAUNCHBAR_API_KEY = prevKey;
     testSrv.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+// 53. Test /api/launch-readiness configurable lookback (7d|14d|30d|1m|all|weighted) & horizon_hours (4..72)
+{
+  const http = await import('node:http');
+  const { gunzipSync } = await import('node:zlib');
+  const { server: appServer } = await import('./server.js');
+  const { normalizeLookback } = await import('./db.js');
+
+  assert.strictEqual(normalizeLookback('1m'), '30d');
+  assert.strictEqual(normalizeLookback('30d'), '30d');
+  assert.strictEqual(normalizeLookback('7d'), '7d');
+  assert.strictEqual(normalizeLookback('14d'), '14d');
+  assert.strictEqual(normalizeLookback('all'), 'all');
+  assert.strictEqual(normalizeLookback('weighted'), 'weighted');
+  assert.strictEqual(normalizeLookback('invalid-value'), 'weighted');
+
+  const baseNow53 = Date.UTC(2026, 11, 27, 10, 0, 0); // Sun 10:00 UTC (14:00 Asia/Dubai)
+  // Default call (omitted params) must stay 100% backward compatible
+  const def53 = getLaunchReadiness({ solPrice: 150, solChange24h: 0.5, now: baseNow53 });
+  assert.strictEqual(def53.data_window, undefined, 'Default launch-readiness must omit data_window');
+  assert.strictEqual(def53.forecast_slots, undefined, 'Default launch-readiness must omit forecast_slots');
+
+  // Weighted with all tokens inside recent window (<14d) must report recent_weight = 1.0
+  const recentOnlyCheck = getLaunchReadiness({ solPrice: 150, solChange24h: 0.5, now: baseNow53, lookback: 'weighted', horizonHours: 12, tz: 'Asia/Dubai' });
+  assert.strictEqual(recentOnlyCheck.data_window.lookback, 'weighted');
+  assert.strictEqual(recentOnlyCheck.horizon_hours, 12);
+  assert.strictEqual(recentOnlyCheck.forecast_slots.length, 12);
+  assert.strictEqual(recentOnlyCheck.tz, 'Asia/Dubai');
+  assert.strictEqual(recentOnlyCheck.forecast_slots[0].local_hour, (recentOnlyCheck.forecast_slots[0].utc_hour + 4) % 24, 'Asia/Dubai offset must be UTC+4');
+
+  // Insert 3 recent (2d ago, vol=100) + 3 older (20d ago, vol=10000) coins at exact Sun 11:00 UTC to verify disjoint 60/40 blend
+  const slotMsRecent = baseNow53 - 7 * 86400000 + 3600000; // Sun 7d ago, 11:00 UTC (within 14d recent window)
+  const slotMsOlder = baseNow53 - 21 * 86400000 + 3600000; // Sun 21d ago, 11:00 UTC (older partition)
+  const ins53 = db.prepare(`
+    INSERT OR REPLACE INTO coins (mint, symbol, name, created_timestamp, market_cap_usd, ath_market_cap, volume_24h_usd, volume_7d_usd, peak_observed_volume, updated_at)
+    VALUES (?, ?, ?, ?, 1000, 1000, ?, ?, ?, ?)
+  `);
+  const testMints53 = [];
+  for (let i = 0; i < 3; i++) {
+    const mr = `LbRec${i}`;
+    const mo = `LbOld${i}`;
+    testMints53.push(mr, mo);
+    ins53.run(mr, mr, mr, slotMsRecent, 100, 100, 100, baseNow53);
+    ins53.run(mo, mo, mo, slotMsOlder, 10000, 10000, 10000, baseNow53);
+  }
+  try {
+    // Compare exact median_vol for hour 11 UTC under weighted blend (expect 0.6 * 100 + 0.4 * 10000 = 4060)
+    const wAn = getAnalytics('all', baseNow53, { tzOffsetMin: 240, weighted: true });
+    assert.strictEqual(wAn.weighted_meta.recent_window_days, 14, 'Span >=14d must use 14d recent window');
+    assert.strictEqual(wAn.weighted_meta.recent_weight, 0.6, 'Presence of older tokens must use 0.6 recent weight');
+    assert.strictEqual(wAn.launch_calculator.hourly_matrix[11].median_vol, 4060, 'Hourly weighted median must blend 60/40 without double counting');
+    assert.strictEqual(wAn.day_hour_matrix[0].hours[15].median_vol, 4060, 'Weekday-hour (Sun 15:00 Dubai = 11:00 UTC) must blend 60/40');
+
+    const w7d = getLaunchReadiness({ solPrice: 150, solChange24h: 0.5, now: baseNow53, lookback: '7d', horizonHours: 2, tz: 'Asia/Dubai' });
+    assert.strictEqual(w7d.data_window.lookback, '7d');
+    assert.strictEqual(w7d.horizon_hours, 4, 'horizon_hours <4 must clamp to 4');
+    assert.strictEqual(w7d.forecast_slots.length, 4);
+    assert.strictEqual(w7d.data_window.recent_window_days, null);
+    assert.strictEqual(w7d.data_window.recent_weight, null);
+
+    const wMax = getLaunchReadiness({ solPrice: 150, solChange24h: 0.5, now: baseNow53, lookback: '1m', horizonHours: 200, tz: 'Asia/Dubai' });
+    assert.strictEqual(wMax.data_window.lookback, '30d', '1m alias must normalize to 30d');
+    assert.strictEqual(wMax.horizon_hours, 72, 'horizon_hours >72 must clamp to 72');
+    assert.strictEqual(wMax.forecast_slots.length, 72);
+
+    const wDefH = getLaunchReadiness({ solPrice: 150, solChange24h: 0.5, now: baseNow53, lookback: 'bogus' });
+    assert.strictEqual(wDefH.data_window.lookback, 'weighted', 'Invalid lookback must fall back to weighted');
+    assert.strictEqual(wDefH.horizon_hours, 24, 'Missing horizon_hours with lookback must default to 24');
+    assert.strictEqual(wDefH.forecast_slots.length, 24);
+    assert.strictEqual('top_token' in wDefH.forecast_slots[0], false, 'forecast_slots must not ship raw token rows');
+
+    // HTTP verification through /api/launch-readiness with X-LaunchBar-Key
+    const handler = appServer.listeners('request')[0];
+    const testSrv = http.createServer(handler);
+    await new Promise(resolve => testSrv.listen(0, '127.0.0.1', resolve));
+    const { port } = testSrv.address();
+    const prevKey = process.env.LAUNCHBAR_API_KEY;
+    process.env.LAUNCHBAR_API_KEY = 'lb-key-test-53';
+    const getJson53 = (path) => new Promise((resolve, reject) => {
+      http.get({ hostname: '127.0.0.1', port, path, headers: { 'X-LaunchBar-Key': 'lb-key-test-53', 'Accept-Encoding': 'gzip' } }, res => {
+        const chunks = [];
+        res.on('data', c => chunks.push(c));
+        res.on('end', () => {
+          const buf = Buffer.concat(chunks);
+          const text = res.headers['content-encoding'] === 'gzip' ? gunzipSync(buf).toString('utf8') : buf.toString('utf8');
+          resolve({ status: res.statusCode, json: JSON.parse(text) });
+        });
+      }).on('error', reject);
+    });
+    try {
+      const rPlain = await getJson53('/api/launch-readiness');
+      assert.strictEqual(rPlain.status, 200);
+      assert.strictEqual(rPlain.json.data_window, undefined, 'Plain HTTP request must stay backward compatible');
+
+      const rFc = await getJson53('/api/launch-readiness?lookback=weighted&horizon_hours=48&tz=Asia/Dubai');
+      assert.strictEqual(rFc.status, 200);
+      assert.strictEqual(rFc.json.data_window.lookback, 'weighted');
+      assert.strictEqual(rFc.json.horizon_hours, 48);
+      assert.strictEqual(rFc.json.forecast_slots.length, 48);
+      assert.strictEqual(rFc.json.tz, 'Asia/Dubai');
+      assert(typeof rFc.json.data_window.sample_tokens === 'number' && rFc.json.data_window.sample_tokens >= 6);
+    } finally {
+      if (prevKey === undefined) delete process.env.LAUNCHBAR_API_KEY;
+      else process.env.LAUNCHBAR_API_KEY = prevKey;
+      testSrv.close();
+    }
+    console.log('✓ Test 53 Passed: Configurable lookback (7d/14d/30d/1m/all/weighted), disjoint 60/40 blend & 4..72h horizon verified');
+  } finally {
+    const del = db.prepare('DELETE FROM coins WHERE mint = ?');
+    for (const m of testMints53) del.run(m);
   }
 }
 

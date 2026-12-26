@@ -1064,10 +1064,16 @@ const server = createServer(async (req, res) => {
     const qChg = (qChgParam !== null && qChgParam !== '' && !isNaN(parseFloat(qChgParam)))
       ? parseFloat(qChgParam)
       : solPriceCache.change24h;
+    const lookbackParam = parsedUrl.searchParams.get('lookback');
+    const horizonParam = parsedUrl.searchParams.get('horizon_hours');
+    const tzParam = parsedUrl.searchParams.get('tz');
     const readiness = getLaunchReadiness({
       solPrice: qPrice,
       solChange24h: qChg,
-      fearAndGreed: marketStatusCache.fear_and_greed
+      fearAndGreed: marketStatusCache.fear_and_greed,
+      ...(lookbackParam !== null ? { lookback: lookbackParam } : {}),
+      ...(horizonParam !== null ? { horizonHours: horizonParam } : {}),
+      ...(tzParam !== null ? { tz: tzParam } : {})
     });
     return sendJson(res, 200, readiness);
   }
@@ -1078,6 +1084,8 @@ const server = createServer(async (req, res) => {
       solPrice: solPriceCache.price,
       solChange24h: solPriceCache.change24h,
       fearAndGreed: marketStatusCache.fear_and_greed,
+      pollerStatus: trackerStats.status,
+      lastSyncAgoSec: trackerStats.lastSyncAgoSec,
       force
     });
     return sendJson(res, 200, brief);

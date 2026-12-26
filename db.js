@@ -1449,6 +1449,7 @@ const TIMEFRAME_DAYS = {
   '3d': 3,
   '7d': 7,
   '14d': 14,
+  '30d': 30,
   '1m': 30,
   '3m': 90,
   '6m': 180,
@@ -1456,16 +1457,65 @@ const TIMEFRAME_DAYS = {
   'all': null
 };
 
+export function normalizeLookback(raw) {
+  const v = String(raw || '').trim().toLowerCase();
+  if (v === '1m' || v === '30d') return '30d';
+  if (v === '7d' || v === '14d' || v === 'all' || v === 'weighted') return v;
+  return 'weighted';
+}
+
+function blendRecentOlder(recVols, oldVols, recMig = 0, oldMig = 0, recBrk = 0, oldBrk = 0) {
+  const nRec = recVols.length;
+  const nOld = oldVols.length;
+  if (nRec === 0 && nOld === 0) return { median: 0, trimmed: 0, mig: 0, breakout: 0, wRec: 0 };
+  if (nOld === 0) {
+    return {
+      median: calcMedian(recVols),
+      trimmed: calcTrimmedMean(recVols),
+      mig: (recMig / nRec) * 100,
+      breakout: (recBrk / nRec) * 100,
+      wRec: 1
+    };
+  }
+  if (nRec === 0) {
+    return {
+      median: calcMedian(oldVols),
+      trimmed: calcTrimmedMean(oldVols),
+      mig: (oldMig / nOld) * 100,
+      breakout: (oldBrk / nOld) * 100,
+      wRec: 0
+    };
+  }
+  // 60% recent / 40% older once recent has >=3 samples; ramp down smoothly on tiny recent buckets
+  const wRec = nRec >= 3 ? 0.6 : (nRec / 3) * 0.6;
+  const wOld = 1 - wRec;
+  return {
+    median: wRec * calcMedian(recVols) + wOld * calcMedian(oldVols),
+    trimmed: wRec * calcTrimmedMean(recVols) + wOld * calcTrimmedMean(oldVols),
+    mig: wRec * ((recMig / nRec) * 100) + wOld * ((oldMig / nOld) * 100),
+    breakout: wRec * ((recBrk / nRec) * 100) + wOld * ((oldBrk / nOld) * 100),
+    wRec
+  };
+}
+
+function blendActiveMedian(recArr, oldArr) {
+  if (recArr.length === 0 && oldArr.length === 0) return 0;
+  if (oldArr.length === 0) return calcMedian(recArr);
+  if (recArr.length === 0) return calcMedian(oldArr);
+  const wRec = recArr.length >= 3 ? 0.6 : (recArr.length / 3) * 0.6;
+  return wRec * calcMedian(recArr) + (1 - wRec) * calcMedian(oldArr);
+}
+
 const ANALYTICS_CACHE = new Map();
 const ANALYTICS_CACHE_TTL_MS = 45000;
 
-export function getAnalytics(timeframeInput = 'all', nowArg = undefined, { tzOffsetMin = 0, dateStr = '' } = {}) {
+export function getAnalytics(timeframeInput = 'all', nowArg = undefined, { tzOffsetMin = 0, dateStr = '', weighted = false } = {}) {
   const tfRaw = String(timeframeInput || 'all').toLowerCase();
-  const timeframe = Object.prototype.hasOwnProperty.call(TIMEFRAME_DAYS, tfRaw) ? tfRaw : 'all';
+  const timeframe = weighted ? 'all' : (Object.prototype.hasOwnProperty.call(TIMEFRAME_DAYS, tfRaw) ? tfRaw : 'all');
   const validDate = /^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || '').trim()) ? String(dateStr).trim() : '';
   const useCache = nowArg === undefined && process.env.DATABASE_PATH !== ':memory:';
   const now = nowArg !== undefined ? nowArg : Date.now();
-  const cacheKey = `${timeframe}:${tzOffsetMin}:${validDate}`;
+  const cacheKey = `${timeframe}:${tzOffsetMin}:${validDate}:${weighted ? 'w' : 's'}`;
   if (useCache) {
     const cached = ANALYTICS_CACHE.get(cacheKey);
     if (cached && (now - cached.ts) < ANALYTICS_CACHE_TTL_MS) {
@@ -1545,11 +1595,26 @@ export function getAnalytics(timeframeInput = 'all', nowArg = undefined, { tzOff
   const dowHourGrid = Array.from({ length: 7 }, () =>
     Array.from({ length: 24 }, () => ({
       launches: 0, volume: 0, mcapSum: 0, vols: [], activeVols: [], gradVols: [],
+      recVols: [], oldVols: [], recActiveVols: [], oldActiveVols: [],
+      recBreakouts: 0, oldBreakouts: 0, recMigrated: 0, oldMigrated: 0,
       breakouts: 0, migrated: 0, longStreams: 0, top_token: null
     }))
   );
 
-  // 7-day recency buckets for 60% 7D + 40% All Time blend
+  // Disjoint recent vs older buckets for weighted mode (14d recent if >=14d span, else 7d)
+  const recentWindowDays = actualCoverageDays < 14 ? 7 : 14;
+  const recentCutoff = now - recentWindowDays * 24 * 3600 * 1000;
+  const hourlyRecVols = Array.from({ length: 24 }, () => []);
+  const hourlyOldVols = Array.from({ length: 24 }, () => []);
+  const hourlyRecActiveVols = Array.from({ length: 24 }, () => []);
+  const hourlyOldActiveVols = Array.from({ length: 24 }, () => []);
+  const hourlyRecMig = Array(24).fill(0);
+  const hourlyOldMig = Array(24).fill(0);
+  const hourlyRecBrk = Array(24).fill(0);
+  const hourlyOldBrk = Array(24).fill(0);
+  let hasOlderTokens = false;
+
+  // 7-day recency buckets for default 60% 7D + 40% All Time blend
   const cutoff7d = now - 7 * 24 * 3600 * 1000;
   const hourlyVolLists7d = Array.from({ length: 24 }, () => []);
   const hourlyActiveVolLists7d = Array.from({ length: 24 }, () => []);
@@ -1646,6 +1711,29 @@ export function getAnalytics(timeframeInput = 'all', nowArg = undefined, { tzOff
           };
         }
 
+        if (weighted) {
+          if (ts >= recentCutoff) {
+            hourlyRecVols[h].push(vol);
+            if (vol > 0) hourlyRecActiveVols[h].push(vol);
+            if (isMigrated) hourlyRecMig[h]++;
+            if (isBreakout) hourlyRecBrk[h]++;
+            cell.recVols.push(vol);
+            if (vol > 0) cell.recActiveVols.push(vol);
+            if (isMigrated) cell.recMigrated++;
+            if (isBreakout) cell.recBreakouts++;
+          } else {
+            hasOlderTokens = true;
+            hourlyOldVols[h].push(vol);
+            if (vol > 0) hourlyOldActiveVols[h].push(vol);
+            if (isMigrated) hourlyOldMig[h]++;
+            if (isBreakout) hourlyOldBrk[h]++;
+            cell.oldVols.push(vol);
+            if (vol > 0) cell.oldActiveVols.push(vol);
+            if (isMigrated) cell.oldMigrated++;
+            if (isBreakout) cell.oldBreakouts++;
+          }
+        }
+
         if (ts >= cutoff7d) {
           hourlyVolLists7d[h].push(vol);
           if (vol > 0) hourlyActiveVolLists7d[h].push(vol);
@@ -1713,6 +1801,23 @@ export function getAnalytics(timeframeInput = 'all', nowArg = undefined, { tzOff
     const nAll = hourlyVolLists[h].length;
     const n7d = hourlyVolLists7d[h].length;
 
+    if (weighted) {
+      const b = blendRecentOlder(
+        hourlyRecVols[h], hourlyOldVols[h],
+        hourlyRecMig[h], hourlyOldMig[h],
+        hourlyRecBrk[h], hourlyOldBrk[h]
+      );
+      return {
+        nAll,
+        n7d,
+        w7d: b.wRec,
+        median_vol: Math.round(b.median * 100) / 100,
+        trimmed_avg_vol: Math.round(b.trimmed * 100) / 100,
+        migration_rate: Number(b.mig.toFixed(1)),
+        breakout_rate: Number(b.breakout.toFixed(1))
+      };
+    }
+
     const medianAll = calcMedian(hourlyVolLists[h]);
     const trimmedAll = calcTrimmedMean(hourlyVolLists[h]);
     const migAll = nAll > 0 ? (hourlyMigrated[h] / nAll) * 100 : 0;
@@ -1772,9 +1877,11 @@ return {
     // 0.95% on graduated PumpSwap coins' median volume (fallback to global graduated median if hour has 0 graduated)
     const activeMedAll = calcMedian(hourlyActiveVolLists[h]);
     const activeMed7d = calcMedian(hourlyActiveVolLists7d[h]);
-    const activeVolForFee = hourlyActiveVolLists7d[h].length >= 2
-      ? (0.6 * activeMed7d + 0.4 * activeMedAll)
-      : (activeMedAll || b.trimmed_avg_vol);
+    const activeVolForFee = weighted
+      ? (blendActiveMedian(hourlyRecActiveVols[h], hourlyOldActiveVols[h]) || b.trimmed_avg_vol)
+      : (hourlyActiveVolLists7d[h].length >= 2
+          ? (0.6 * activeMed7d + 0.4 * activeMedAll)
+          : (activeMedAll || b.trimmed_avg_vol));
     const hourGradCount = hourlyGradVolLists[h].length;
     const gradSampleIsGlobal = hourGradCount < 3;
     const gradVolForFee = !gradSampleIsGlobal ? calcMedian(hourlyGradVolLists[h]) : globalGradMedian;
@@ -1966,10 +2073,13 @@ return {
     day: dayNames[dow],
     hours: hoursArr.map((cell, h) => {
       const n = cell.launches;
-      const med = calcMedian(cell.vols);
-      const trimmed = calcTrimmedMean(cell.vols);
-      const br = n > 0 ? Number(((cell.breakouts / n) * 100).toFixed(1)) : 0;
-      const mr = n > 0 ? Number(((cell.migrated / n) * 100).toFixed(1)) : 0;
+      const cellBlend = weighted
+        ? blendRecentOlder(cell.recVols, cell.oldVols, cell.recMigrated, cell.oldMigrated, cell.recBreakouts, cell.oldBreakouts)
+        : null;
+      const med = cellBlend ? cellBlend.median : calcMedian(cell.vols);
+      const trimmed = cellBlend ? cellBlend.trimmed : calcTrimmedMean(cell.vols);
+      const br = cellBlend ? Number(cellBlend.breakout.toFixed(1)) : (n > 0 ? Number(((cell.breakouts / n) * 100).toFixed(1)) : 0);
+      const mr = cellBlend ? Number(cellBlend.mig.toFixed(1)) : (n > 0 ? Number(((cell.migrated / n) * 100).toFixed(1)) : 0);
       const rawCellScore = n === 0 ? 0 : Math.min(100, Math.round(
         (Math.log1p(med) / maxLogMedian) * 35 +
         (Math.log1p(trimmed) / maxLogTrimmed) * 20 +
@@ -1989,7 +2099,9 @@ return {
         sc = Math.max(0, sc - 12);
       }
       const gr = sc >= 80 ? 'A+' : (sc >= 65 ? 'A' : (sc >= 50 ? 'B' : (sc >= 35 ? 'C' : 'D')));
-      const activeMed = calcMedian(cell.activeVols);
+      const activeMed = weighted
+        ? blendActiveMedian(cell.recActiveVols, cell.oldActiveVols)
+        : calcMedian(cell.activeVols);
       const cellGradCount = cell.gradVols.length;
       const gradIsGlobal = cellGradCount < 3;
       const gradVolFee = !gradIsGlobal ? calcMedian(cell.gradVols) : globalGradMedian;
@@ -2214,6 +2326,13 @@ return {
   const result = {
     timeframe,
     coverage,
+    ...(weighted ? {
+      weighted_meta: {
+        recent_window_days: recentWindowDays,
+        recent_weight: hasOlderTokens ? 0.6 : 1.0,
+        has_older_tokens: hasOlderTokens
+      }
+    } : {}),
     prev_period_delta: prevPeriodDelta,
     summary: {
       total_launches: totalCoins,
@@ -2286,7 +2405,7 @@ return {
  * Computes real-time "Is It Safe Now?" Launch Readiness (0-100) strictly from tracked DB + live macro.
  * Weights: Fresh Launch Survival (30) + Live Vol vs Hourly Baseline (25) + Macro/SOL (25) + Crowding (20).
  */
-export function getLaunchReadiness({ solPrice = 0, solChange24h = 0, fearAndGreed = null, now = Date.now() } = {}) {
+export function getLaunchReadiness({ solPrice = 0, solChange24h = 0, fearAndGreed = null, now = Date.now(), lookback = undefined, horizonHours = undefined, tz = undefined } = {}) {
   const cutoff4h = now - 4 * 3600 * 1000;
   const cutoff12h = now - 12 * 3600 * 1000;
   const cutoff24h = now - 24 * 3600 * 1000;
@@ -2756,8 +2875,123 @@ return {
       est_creator_fee_usd: bestToday.est_creator_fee_usd,
       minutes_until: Number.isFinite(bestTodayMins) ? bestTodayMins : 0
     } : null,
-    active_rivals: activeRivals
+    active_rivals: activeRivals,
+    ...buildLaunchReadinessForecastExtras({ lookback, horizonHours, tz, now })
   };
+}
+
+function buildForecastSlotRecords({ analyticsAll, count, tz, tzOffsetMin, sampleDays, now }) {
+  const dNow = new Date(now);
+  const hourBucketStartMs = Math.floor(now / 3600000) * 3600000;
+  const startOffset = dNow.getUTCMinutes() === 0 ? 0 : 1;
+  const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const allHourlyMatrix = analyticsAll.launch_calculator?.hourly_matrix || [];
+  const slots = [];
+  for (let i = 0; i < count; i++) {
+    const slotMs = hourBucketStartMs + (startOffset + i) * 3600000;
+    const slotDate = new Date(slotMs);
+    const slotUtcH = slotDate.getUTCHours();
+    const localDate = new Date(slotMs + tzOffsetMin * 60000);
+    const slotLocalDow = localDate.getUTCDay();
+    const slotLocalH = localDate.getUTCHours();
+    const allCell = allHourlyMatrix.find(m => m.hour === slotUtcH) || null;
+    const dayCell = analyticsAll.day_hour_matrix?.[slotLocalDow]?.hours?.[slotLocalH] || null;
+    const useDay = Boolean(dayCell && Number(dayCell.launches || 0) >= 5);
+    const src = useDay ? dayCell : (allCell || dayCell || {});
+    const feeVal = useDay
+      ? (Number(dayCell.migration_rate || 0) >= 20 ? Number(dayCell.est_creator_fee_graduated || 0) : Number(dayCell.est_creator_fee_bonding || 0))
+      : Number(allCell?.est_creator_fee_usd ?? 0);
+    slots.push({
+      slotIso: slotDate.toISOString(),
+      weekday: dayNames[slotLocalDow],
+      localHour: slotLocalH,
+      localLabel: formatHourLabelInTz(slotMs, tz),
+      utcHour: slotUtcH,
+      score: Number(useDay ? (dayCell.score || 0) : (allCell?.score || 0)),
+      grade: useDay ? (dayCell.grade || 'D') : (allCell?.grade || 'D'),
+      dayAwareScore: Number(dayCell?.score ?? 0),
+      dayAwareGrade: dayCell?.grade || 'D',
+      allDaysScore: Number(allCell?.score ?? 0),
+      allDaysGrade: allCell?.grade || 'D',
+      sampleSize: Number(dayCell?.launches ?? 0),
+      medianVolUsd: Math.round(Number(src.median_vol || 0) * 100) / 100,
+      breakoutRatePct: Number(src.breakout_rate || 0),
+      graduationRatePct: Number(src.migration_rate || 0),
+      avgLaunchesPerHour: Number((Number(allCell?.launches || 0) / sampleDays).toFixed(1)),
+      outlierTrap: Boolean(allCell?.is_outlier_trap || dayCell?.is_outlier_trap),
+      isDeadZone: Boolean(useDay ? dayCell.is_dead_zone : (allCell?.is_dead_zone ?? dayCell?.is_dead_zone ?? true)),
+      estCreatorFeeBonding: Math.round(Number(src.est_creator_fee_bonding ?? 0) * 100) / 100,
+      estCreatorFeeGraduated: Math.round(Number(src.est_creator_fee_graduated ?? 0) * 100) / 100,
+      estCreatorFeeMedianUsd: Math.round(feeVal * 100) / 100
+    });
+  }
+  return slots;
+}
+
+function buildLaunchReadinessForecastExtras({ lookback, horizonHours, tz, now }) {
+  if (lookback === undefined && horizonHours === undefined) return {};
+  const normLookback = normalizeLookback(lookback);
+  const parsedH = parseInt(horizonHours, 10);
+  const normHorizon = Number.isFinite(parsedH) ? Math.max(4, Math.min(72, parsedH)) : 24;
+  const validTz = validateTimezone(tz || 'Asia/Dubai', 'Asia/Dubai');
+  const tzOffsetMin = getTzOffsetMinutes(validTz, now);
+  const lbDays = normLookback === '7d' ? 7 : (normLookback === '14d' ? 14 : (normLookback === '30d' ? 30 : null));
+  const forecastAnalytics = normLookback === 'weighted'
+    ? getAnalytics('all', now, { tzOffsetMin, weighted: true })
+    : getAnalytics(normLookback, now, { tzOffsetMin });
+
+  const covDaysRaw = Number(forecastAnalytics.coverage?.coverage_days || 0);
+  const daysCovered = lbDays !== null
+    ? Number(Math.min(lbDays, covDaysRaw).toFixed(1))
+    : Number(covDaysRaw.toFixed(1));
+  const data_window = {
+    lookback: normLookback,
+    days_covered: daysCovered,
+    sample_tokens: Number(forecastAnalytics.summary?.total_launches || 0),
+    recent_window_days: normLookback === 'weighted' ? forecastAnalytics.weighted_meta.recent_window_days : null,
+    recent_weight: normLookback === 'weighted' ? forecastAnalytics.weighted_meta.recent_weight : null
+  };
+
+  const winCutoff = lbDays !== null ? now - lbDays * 86400000 : 0;
+  const daysRow = db.prepare(`
+    SELECT COUNT(DISTINCT strftime('%Y-%m-%d', (CASE WHEN created_timestamp < 10000000000 THEN created_timestamp * 1000 ELSE created_timestamp END) / 1000, 'unixepoch')) AS days
+    FROM coins
+    WHERE created_timestamp > 0 ${lbDays !== null ? 'AND (created_timestamp >= ? OR (created_timestamp < 10000000000 AND created_timestamp * 1000 >= ?))' : ''}
+  `).get(...(lbDays !== null ? [winCutoff, winCutoff] : []));
+  const sampleDays = Math.max(1, Number(daysRow?.days || 1));
+
+  const forecast_slots = buildForecastSlotRecords({
+    analyticsAll: forecastAnalytics,
+    count: normHorizon,
+    tz: validTz,
+    tzOffsetMin,
+    sampleDays,
+    now
+  }).map(s => ({
+    slot_iso: s.slotIso,
+    weekday: s.weekday,
+    local_hour: s.localHour,
+    local_label: s.localLabel,
+    utc_hour: s.utcHour,
+    score: s.score,
+    grade: s.grade,
+    day_aware_score: s.dayAwareScore,
+    day_aware_grade: s.dayAwareGrade,
+    all_days_score: s.allDaysScore,
+    all_days_grade: s.allDaysGrade,
+    sample_size: s.sampleSize,
+    median_vol_usd: s.medianVolUsd,
+    breakout_rate_pct: s.breakoutRatePct,
+    graduation_rate_pct: s.graduationRatePct,
+    avg_launches_per_hour: s.avgLaunchesPerHour,
+    outlier_trap: s.outlierTrap,
+    is_dead_zone: s.isDeadZone,
+    est_creator_fee_bonding: s.estCreatorFeeBonding,
+    est_creator_fee_graduated: s.estCreatorFeeGraduated,
+    est_creator_fee_median_usd: s.estCreatorFeeMedianUsd
+  }));
+
+  return { data_window, tz: validTz, horizon_hours: normHorizon, forecast_slots };
 }
 
 export function getAlertSettings() {
@@ -3229,6 +3463,196 @@ function gradeFromScore(score) {
   return 'D';
 }
 
+function classifyQuickNarrative(c) {
+  if (c?.ai_category && String(c.ai_category).trim()) return String(c.ai_category).trim();
+  const text = `${c?.name || ''} ${c?.symbol || ''} ${c?.livestream_title || ''} ${c?.description || ''}`;
+  if (/\b(ai|agent|gpt|llm|bot|claude|neural|mcp|claw|grok|compute|model|agi)\b/i.test(text)) return 'AI & Agents';
+  if (/\b(game|gaming|play|chess|poker|casino|bet|rpg|minecraft|roblox|steam|speedrun|arcade|quest)\b/i.test(text)) return 'Gaming';
+  if (/\b(irl|cam|live|challenge|sleep|eat|gym|walk|dare|stream|marathon|24\/7|studio|vlog|dev)\b/i.test(text)) return 'IRL / Cam';
+  if (/\b(trade|trading|sol|dex|swap|sniper|alpha|chart|tracker|wallet|yield|defi|tool|terminal)\b/i.test(text)) return 'Utility';
+  return 'Meme';
+}
+
+function buildUnifiedNowBlock(readiness, { solPrice = 0, solChange24h = 0, fearAndGreed = null } = {}) {
+  const fmtShort = (v) => {
+    if (v >= 1000000) return `$${(v / 1000000).toFixed(2)}M`;
+    if (v >= 1000) return `$${(v / 1000).toFixed(1)}K`;
+    return `$${Math.round(v)}`;
+  };
+  const sigByKey = Object.fromEntries((readiness.signals || []).map(s => [s.key, s]));
+  const survSig = sigByKey.survival || { status: 'warn', score: 0, max: 30, text: '', meta: {} };
+  const volSig = sigByKey.volume || { status: 'warn', score: 0, max: 25, text: '', meta: {} };
+  const macroSig = sigByKey.macro || { status: 'warn', score: 0, max: 25, text: '', meta: {} };
+  const crowdSig = sigByKey.crowding || { status: 'warn', score: 0, max: 20, text: '', meta: {} };
+
+  const survValueText = `${survSig.meta?.gt_5k ?? 0}/${survSig.meta?.fresh_count ?? 0} >$5K`;
+  let volValueText = volSig.text || 'Live 1H: $0';
+  if ((volSig.meta?.distinct_days ?? 0) >= 3 && (volSig.meta?.baseline_1h_usd ?? 0) >= 250) {
+    const l1h = Number(volSig.meta.live_1h_usd || 0);
+    const b1h = Number(volSig.meta.baseline_1h_usd || 0);
+    const rawDiff = Math.round(((l1h / b1h) - 1) * 100);
+    const clampedDiff = Math.max(-95, Math.min(300, rawDiff));
+    const diffStr = rawDiff > 300 ? '+300%+' : `${clampedDiff >= 0 ? '+' : ''}${clampedDiff}%`;
+    volValueText = `${fmtShort(l1h)} vs ${fmtShort(b1h)} (${diffStr})`;
+  }
+
+  const rawSolChg = Number(solChange24h || 0);
+  const solChgNum = Math.abs(rawSolChg) < 0.05 ? 0 : rawSolChg;
+  const solSign = solChgNum > 0 ? '+' : '';
+  const fngVal = fearAndGreed && fearAndGreed.value !== undefined && fearAndGreed.value !== null
+    ? Number(fearAndGreed.value)
+    : null;
+  const macroValueText = `SOL ${solSign}${solChgNum.toFixed(1)}%${fngVal !== null ? ` · F&G ${fngVal}` : ''}`;
+  const crowdValueText = `${crowdSig.meta?.active_live_streams ?? 0} active / ${crowdSig.meta?.total_live_streams ?? 0} live`;
+  const trendDir = readiness.readiness_trend?.direction;
+  const trendStr = trendDir === 'up' ? 'warming' : (trendDir === 'down' ? 'cooling' : 'flat');
+
+  return {
+    readiness: {
+      score: readiness.score,
+      verdict: readiness.verdict,
+      trend: trendStr,
+      takeaway: readiness.takeaway,
+      signals: {
+        freshSurvival: { status: survSig.status, valueText: survValueText, score: survSig.score, max: survSig.max },
+        liveVol: { status: volSig.status, valueText: volValueText, score: volSig.score, max: volSig.max },
+        macroSol: { status: macroSig.status, valueText: macroValueText, score: macroSig.score, max: macroSig.max },
+        crowding: { status: crowdSig.status, valueText: crowdValueText, score: crowdSig.score, max: crowdSig.max }
+      }
+    },
+    macro: {
+      solPriceUsd: solPrice > 0 ? Math.round(solPrice * 100) / 100 : null,
+      solChange24hPct: solPrice > 0 ? Math.round(solChgNum * 10) / 10 : null,
+      fearGreed: fngVal,
+      liveStreams: Number(crowdSig.meta?.total_live_streams ?? 0),
+      activeStreams: Number(crowdSig.meta?.active_live_streams ?? 0),
+      live1hVolUsd: Math.round(Number(volSig.meta?.live_1h_usd ?? 0))
+    }
+  };
+}
+
+export function buildRolling24hSnapshot({
+  solPrice = 0,
+  solChange24h = 0,
+  fearAndGreed = null,
+  pollerStatus = 'healthy',
+  lastSyncAgoSec = null,
+  now = Date.now()
+} = {}) {
+  const readiness = getLaunchReadiness({ solPrice, solChange24h, fearAndGreed, now });
+  const analyticsAll = getAnalytics('all', now, { tzOffsetMin: 0 });
+  const unified = buildUnifiedNowBlock(readiness, { solPrice, solChange24h, fearAndGreed });
+  const live1h = getLive1hStats(now);
+
+  const cutoff4h = now - 4 * 3600 * 1000;
+  const cutoff24h = now - 24 * 3600 * 1000;
+  const gradMcapThreshold = getDynamicGradMcapUsd(solPrice || latestSolPriceUsd);
+
+  const spamRow = db.prepare(`
+    SELECT
+      COUNT(*) AS total,
+      SUM(CASE WHEN c.creator IS NOT NULL AND TRIM(c.creator) != '' AND (
+        SELECT COUNT(*) FROM coins c2 WHERE c2.creator = c.creator
+      ) >= 5 THEN 1 ELSE 0 END) AS repeat_cnt
+    FROM coins c
+    WHERE c.created_timestamp >= ? OR (c.created_timestamp < 10000000000 AND c.created_timestamp * 1000 >= ?)
+  `).get(cutoff4h, cutoff4h);
+  const fresh4hTotalDb = Number(spamRow?.total || 0);
+  const repeatDevSharePct = fresh4hTotalDb > 0
+    ? Number(((Number(spamRow?.repeat_cnt || 0) / fresh4hTotalDb) * 100).toFixed(1))
+    : 0;
+
+  const grad24Row = db.prepare(`
+    SELECT COUNT(*) AS cnt
+    FROM coins
+    WHERE (created_timestamp >= ? OR (created_timestamp < 10000000000 AND created_timestamp * 1000 >= ?))
+      AND (is_migrated = 1 OR MAX(COALESCE(market_cap_usd, 0), COALESCE(ath_market_cap, 0)) >= ?)
+  `).get(cutoff24h, cutoff24h, gradMcapThreshold);
+
+  const mom = readiness.momentum_30m || {};
+  const spamAndPulse = {
+    freshLaunches4h: Number(readiness.fresh_4h_total || 0),
+    survivors4h: Number(readiness.fresh_4h_passed || 0),
+    repeatDevSharePct,
+    launchesLast60m: Number(mom.launches_last_30m || 0) + Number(mom.launches_prior_30m || 0),
+    graduationsLast24h: Number(grad24Row?.cnt || 0)
+  };
+
+  const daysRow = db.prepare(`
+    SELECT COUNT(DISTINCT strftime('%Y-%m-%d', (CASE WHEN created_timestamp < 10000000000 THEN created_timestamp * 1000 ELSE created_timestamp END) / 1000, 'unixepoch')) AS days
+    FROM coins WHERE created_timestamp > 0
+  `).get();
+  const sampleDays = Math.max(1, Number(daysRow?.days || 1));
+
+  const next24Hours = buildForecastSlotRecords({
+    analyticsAll,
+    count: 24,
+    tz: 'UTC',
+    tzOffsetMin: 0,
+    sampleDays,
+    now
+  }).map(s => ({
+    slotIso: s.slotIso,
+    weekday: s.weekday,
+    dayAwareScore: s.dayAwareScore,
+    dayAwareGrade: s.dayAwareGrade,
+    allDaysScore: s.allDaysScore,
+    allDaysGrade: s.allDaysGrade,
+    medianVolUsd: s.medianVolUsd,
+    breakoutRatePct: s.breakoutRatePct,
+    graduationRatePct: s.graduationRatePct,
+    avgLaunchesPerHour: s.avgLaunchesPerHour,
+    outlierTrap: s.outlierTrap,
+    estCreatorFeeMedianUsd: s.estCreatorFeeMedianUsd
+  }));
+
+  const recentGradRows = db.prepare(`
+    SELECT mint, symbol, name, ai_category, livestream_title, description,
+           market_cap_usd, ath_market_cap, volume_24h_usd, volume_7d_usd, created_timestamp
+    FROM coins
+    WHERE is_migrated = 1 OR MAX(COALESCE(market_cap_usd, 0), COALESCE(ath_market_cap, 0)) >= ?
+    ORDER BY (CASE WHEN created_timestamp < 10000000000 THEN created_timestamp * 1000 ELSE created_timestamp END) DESC
+    LIMIT 8
+  `).all(gradMcapThreshold);
+  const recentGraduations = recentGradRows.map(c => {
+    const tsMs = normalizeTsMs(c.created_timestamp);
+    return {
+      mint: c.mint,
+      ticker: formatWidgetTicker(c.symbol, c.name, c.mint),
+      name: String(c.name || '').slice(0, 32),
+      category: classifyQuickNarrative(c),
+      mcapUsd: Math.round(Number(c.market_cap_usd || 0)),
+      athMcapUsd: Math.round(Math.max(Number(c.ath_market_cap || 0), Number(c.market_cap_usd || 0))),
+      volUsd: Math.round(Math.max(Number(c.volume_24h_usd || 0), Number(c.volume_7d_usd || 0))),
+      createdAt: tsMs > 0 ? new Date(tsMs).toISOString() : null
+    };
+  });
+
+  const activeRivals = (readiness.active_rivals || []).slice(0, 5).map(rv => ({
+    mint: rv.mint,
+    ticker: formatWidgetTicker(rv.symbol, rv.name, rv.mint),
+    category: rv.narrative || 'Meme',
+    volUsd: Math.round(Math.max(Number(rv.vol_1h_usd || 0), Number(rv.vol_24h_usd || 0))),
+    viewers: Number(rv.num_participants || 0),
+    dollarsPerViewer: Number(rv.vol_per_viewer || 0),
+    ageMin: Number(rv.age_min || 0)
+  }));
+
+  return {
+    generatedAt: new Date(now).toISOString(),
+    feed: { status: pollerStatus, lastSyncAgoSec },
+    now: {
+      ...unified.readiness,
+      trimmed1hVolUsd: Math.round(live1h.trimmedTotal || 0),
+      macro: unified.macro
+    },
+    spamAndPulse,
+    next24Hours,
+    recentGraduations,
+    activeRivals
+  };
+}
+
 export function getWidgetSummary({
   tz = 'Asia/Dubai',
   dayMode = 'day-aware',
@@ -3248,37 +3672,7 @@ export function getWidgetSummary({
   const readiness = getLaunchReadiness({ solPrice, solChange24h, fearAndGreed, now });
   const tzOffsetMin = getTzOffsetMinutes(validTz, now);
   const analyticsAll = getAnalytics('all', now, { tzOffsetMin });
-
-  const fmtShort = (v) => {
-    if (v >= 1000000) return `$${(v / 1000000).toFixed(2)}M`;
-    if (v >= 1000) return `$${(v / 1000).toFixed(1)}K`;
-    return `$${Math.round(v)}`;
-  };
-
-  const sigByKey = Object.fromEntries((readiness.signals || []).map(s => [s.key, s]));
-  const survSig = sigByKey.survival || { status: 'warn', score: 0, max: 30, text: '', meta: {} };
-  const volSig = sigByKey.volume || { status: 'warn', score: 0, max: 25, text: '', meta: {} };
-  const macroSig = sigByKey.macro || { status: 'warn', score: 0, max: 25, text: '', meta: {} };
-  const crowdSig = sigByKey.crowding || { status: 'warn', score: 0, max: 20, text: '', meta: {} };
-
-  const survValueText = `${survSig.meta?.gt_5k ?? 0}/${survSig.meta?.fresh_count ?? 0} >$5K`;
-  let volValueText = volSig.text || 'Live 1H: $0';
-  if ((volSig.meta?.distinct_days ?? 0) >= 3 && (volSig.meta?.baseline_1h_usd ?? 0) >= 250) {
-    const l1h = Number(volSig.meta.live_1h_usd || 0);
-    const b1h = Number(volSig.meta.baseline_1h_usd || 0);
-    const rawDiff = Math.round(((l1h / b1h) - 1) * 100);
-    const clampedDiff = Math.max(-95, Math.min(300, rawDiff));
-    const diffStr = rawDiff > 300 ? '+300%+' : `${clampedDiff >= 0 ? '+' : ''}${clampedDiff}%`;
-    volValueText = `${fmtShort(l1h)} vs ${fmtShort(b1h)} (${diffStr})`;
-  }
-
-  const solChgNum = Number(solChange24h || 0);
-  const solSign = solChgNum >= 0 ? '+' : '';
-  const fngVal = fearAndGreed && fearAndGreed.value !== undefined && fearAndGreed.value !== null
-    ? Number(fearAndGreed.value)
-    : null;
-  const macroValueText = `SOL ${solSign}${solChgNum.toFixed(1)}%${fngVal !== null ? ` · F&G ${fngVal}` : ''}`;
-  const crowdValueText = `${crowdSig.meta?.active_live_streams ?? 0} active / ${crowdSig.meta?.total_live_streams ?? 0} live`;
+  const unified = buildUnifiedNowBlock(readiness, { solPrice, solChange24h, fearAndGreed });
 
   // Compute windows (nextUp + peakToday) using tz, dayMode, strategy
   const hourBucketStartMs = Math.floor(now / 3600000) * 3600000;
@@ -3407,9 +3801,6 @@ export function getWidgetSummary({
       category: rv.narrative || 'Meme'
     }));
 
-  const trendDir = readiness.readiness_trend?.direction;
-  const trendStr = trendDir === 'up' ? 'warming' : (trendDir === 'down' ? 'cooling' : 'flat');
-
   // Compact 24-hour local shape for widget sparkbars
   const tzOffHours = Math.round(tzOffsetMin / 60);
   const allHourlyMatrix = analyticsAll.launch_calculator?.hourly_matrix || [];
@@ -3443,26 +3834,8 @@ export function getWidgetSummary({
       status: pollerStatus,
       lastSyncAgoSec
     },
-    readiness: {
-      score: readiness.score,
-      verdict: readiness.verdict,
-      trend: trendStr,
-      takeaway: readiness.takeaway,
-      signals: {
-        freshSurvival: { status: survSig.status, valueText: survValueText, score: survSig.score, max: survSig.max },
-        liveVol: { status: volSig.status, valueText: volValueText, score: volSig.score, max: volSig.max },
-        macroSol: { status: macroSig.status, valueText: macroValueText, score: macroSig.score, max: macroSig.max },
-        crowding: { status: crowdSig.status, valueText: crowdValueText, score: crowdSig.score, max: crowdSig.max }
-      }
-    },
-    macro: {
-      solPriceUsd: solPrice > 0 ? Math.round(solPrice * 100) / 100 : null,
-      solChange24hPct: solPrice > 0 ? Math.round(solChgNum * 10) / 10 : null,
-      fearGreed: fngVal,
-      liveStreams: Number(crowdSig.meta?.total_live_streams ?? 0),
-      activeStreams: Number(crowdSig.meta?.active_live_streams ?? 0),
-      live1hVolUsd: Math.round(Number(volSig.meta?.live_1h_usd ?? 0))
-    },
+    readiness: unified.readiness,
+    macro: unified.macro,
     windows: {
       tz: validTz,
       dayMode: validDayMode,

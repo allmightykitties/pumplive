@@ -1,4 +1,4 @@
-import { getLaunchReadiness, getLive1hStats, getAppState, setAppState, getCoinsNeedingAiTag, setCoinAiCategory } from './db.js';
+import { buildRolling24hSnapshot, getAppState, setAppState, getCoinsNeedingAiTag, setCoinAiCategory } from './db.js';
 
 export const ALLOWED_AI_CATEGORIES = [
   'Meme & Culture',
@@ -9,11 +9,15 @@ export const ALLOWED_AI_CATEGORIES = [
   'Other'
 ];
 
+const VALID_ACTIONS = new Set(['GO', 'CAUTION', 'WAIT']);
+const VALID_CONFIDENCE = new Set(['HIGH', 'MEDIUM', 'LOW']);
+const VALID_AVOID_TYPES = new Set(['OUTLIER_TRAP', 'DEAD_ZONE', 'HIGH_DILUTION', 'WHALE_RIVAL']);
+
 const BRIEF_CACHE_TTL_MS = 20 * 60 * 1000;
 const BRIEF_MANUAL_COOLDOWN_MS = 2 * 60 * 1000;
 const GEMINI_MODEL = 'gemini-2.5-flash';
 
-async function callGeminiJson({ apiKey, prompt, timeoutMs = 8000 }) {
+async function callGeminiJson({ apiKey, prompt, maxOutputTokens = 1500, timeoutMs = 15000 }) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const res = await fetch(url, {
     method: 'POST',
@@ -21,8 +25,8 @@ async function callGeminiJson({ apiKey, prompt, timeoutMs = 8000 }) {
     body: JSON.stringify({
       contents: [{ parts: [{ text: prompt }] }],
       generationConfig: {
-        temperature: 0.3,
-        maxOutputTokens: 256,
+        temperature: 0.25,
+        maxOutputTokens,
         responseMimeType: 'application/json'
       }
     }),
@@ -34,28 +38,230 @@ async function callGeminiJson({ apiKey, prompt, timeoutMs = 8000 }) {
   return JSON.parse(rawText);
 }
 
-function buildDeterministicBrief(readiness, trimmed1hVol, now) {
-  const topRival = readiness.active_rivals?.[0];
-  const bestBreakout = [...(readiness.fresh_launches || [])]
-    .filter(x => x.survived)
-    .sort((a, b) => (b.vol_usd || 0) - (a.vol_usd || 0))[0];
+function fmtUsdShort(v) {
+  const n = Number(v || 0);
+  if (n >= 1000000) return `$${(n / 1000000).toFixed(2)}M`;
+  if (n >= 1000) return `$${(n / 1000).toFixed(1)}K`;
+  return `$${Math.round(n)}`;
+}
 
-  const bestAngle = topRival
-    ? `Best Angle: ${topRival.narrative || 'Meme & Culture'} — lead rival $${topRival.symbol} at $${Math.round(topRival.vol_1h_usd || 0).toLocaleString()} 1H vol`
-    : (bestBreakout
-        ? `Best Angle: ${bestBreakout.symbol} led fresh breakouts ($${Math.round(bestBreakout.peak_mcap_usd || 0).toLocaleString()} peak MCAP)`
-        : (readiness.next_window
-            ? `Best Angle: Prepare hook & socials for ${readiness.next_window.grade} window (${readiness.next_window.minutes_until}m away)`
-            : 'Best Angle: Wait for fresh >$5K runner rotation before launching'));
+function slotConfidence(slot) {
+  const gap = Math.abs(Number(slot.dayAwareScore || 0) - Number(slot.allDaysScore || 0));
+  if (slot.avgLaunchesPerHour >= 1.5 && gap <= 15) return 'HIGH';
+  if (slot.avgLaunchesPerHour >= 0.5) return 'MEDIUM';
+  return 'LOW';
+}
 
+export function buildDeterministicCoPilot(snapshot, now = Date.now()) {
+  const cur = snapshot.now;
+  const sp = snapshot.spamAndPulse;
+  const macro = cur.macro || {};
+  const slots = Array.isArray(snapshot.next24Hours) ? snapshot.next24Hours : [];
+  const rivals = Array.isArray(snapshot.activeRivals) ? snapshot.activeRivals : [];
+  const grads = Array.isArray(snapshot.recentGraduations) ? snapshot.recentGraduations : [];
+
+  const action = cur.verdict === 'SAFE' ? 'GO' : (cur.verdict === 'CAUTION' ? 'CAUTION' : 'WAIT');
+  const confidence = (sp.freshLaunches4h >= 10 && Number(macro.live1hVolUsd || 0) > 0)
+    ? 'HIGH'
+    : (sp.freshLaunches4h >= 3 ? 'MEDIUM' : 'LOW');
+  const headline = action === 'GO'
+    ? 'GO: Broad flow supports launching now'
+    : (action === 'CAUTION'
+        ? 'CAUTION: Mixed flow, time the peak slot'
+        : 'WAIT: Thin flow and weak survival');
+
+  const solPart = macro.solChange24hPct !== null && macro.solChange24hPct !== undefined
+    ? `SOL ${macro.solChange24hPct > 0 ? '+' : ''}${Number(macro.solChange24hPct).toFixed(1)}%`
+    : 'SOL n/a';
+  const rivalPart = rivals[0]
+    ? `Top rival ${rivals[0].ticker} (${fmtUsdShort(rivals[0].volUsd)} vol).`
+    : `${macro.activeStreams ?? 0}/${macro.liveStreams ?? 0} active streams.`;
+  const reasoning = `${sp.survivors4h}/${sp.freshLaunches4h} fresh 4H survived, trimmed 1H flow ${fmtUsdShort(cur.trimmed1hVolUsd)}, repeat-dev share ${sp.repeatDevSharePct}%, ${solPart}. ${rivalPart}`;
+
+  // Anti-trap: never rank outlierTrap slots in bestSlots
+  const bestSlots = [...slots]
+    .filter(s => !s.outlierTrap && (s.dayAwareScore > 0 || s.allDaysScore > 0))
+    .sort((a, b) => {
+      const scoreA = a.dayAwareScore * 0.6 + a.allDaysScore * 0.4;
+      const scoreB = b.dayAwareScore * 0.6 + b.allDaysScore * 0.4;
+      return scoreB - scoreA || b.medianVolUsd - a.medianVolUsd || b.breakoutRatePct - a.breakoutRatePct;
+    })
+    .slice(0, 3)
+    .map((s, idx) => ({
+      rank: idx + 1,
+      slotIso: s.slotIso,
+      grade: s.dayAwareGrade || s.allDaysGrade || 'C',
+      confidence: slotConfidence(s),
+      estCreatorFee: s.estCreatorFeeMedianUsd > 0 ? `${fmtUsdShort(s.estCreatorFeeMedianUsd)} median fee` : null,
+      why: `Median vol ${fmtUsdShort(s.medianVolUsd)}, ${s.breakoutRatePct}% breakout, ${s.graduationRatePct}% grad, ~${s.avgLaunchesPerHour} launches/h.`
+    }));
+
+  const avoidWindows = [];
+  const usedAvoid = new Set();
+  for (const s of slots) {
+    if (s.outlierTrap && avoidWindows.length < 4) {
+      usedAvoid.add(s.slotIso);
+      avoidWindows.push({
+        slotIso: s.slotIso,
+        type: 'OUTLIER_TRAP',
+        reason: `Single-coin outlier skews volume while score stays ${s.allDaysScore} (${s.allDaysGrade}).`
+      });
+    }
+  }
+  const bestSet = new Set(bestSlots.map(b => b.slotIso));
+  const avgLaunches = slots.length > 0 ? slots.reduce((sum, s) => sum + Number(s.avgLaunchesPerHour || 0), 0) / slots.length : 0;
+  for (const s of [...slots].sort((a, b) => (a.dayAwareScore + a.allDaysScore) - (b.dayAwareScore + b.allDaysScore))) {
+    if (avoidWindows.length >= 4) break;
+    if (usedAvoid.has(s.slotIso) || bestSet.has(s.slotIso)) continue;
+    if (s.dayAwareScore < 40 && s.allDaysScore < 40) {
+      usedAvoid.add(s.slotIso);
+      avoidWindows.push({
+        slotIso: s.slotIso,
+        type: 'DEAD_ZONE',
+        reason: `Weak scores (${s.dayAwareGrade} ${s.dayAwareScore} day-aware / ${s.allDaysGrade} ${s.allDaysScore} all-days) with ${fmtUsdShort(s.medianVolUsd)} median vol.`
+      });
+    } else if (avgLaunches > 0 && s.avgLaunchesPerHour >= avgLaunches * 1.3 && s.medianVolUsd < 250) {
+      usedAvoid.add(s.slotIso);
+      avoidWindows.push({
+        slotIso: s.slotIso,
+        type: 'HIGH_DILUTION',
+        reason: `Heavy dilution (~${s.avgLaunchesPerHour} launches/h) with only ${fmtUsdShort(s.medianVolUsd)} median vol.`
+      });
+    }
+  }
+  if (avoidWindows.length < 4 && rivals[0] && rivals[0].volUsd >= 15000 && slots[0] && !usedAvoid.has(slots[0].slotIso) && !bestSet.has(slots[0].slotIso)) {
+    avoidWindows.push({
+      slotIso: slots[0].slotIso,
+      type: 'WHALE_RIVAL',
+      reason: `Active whale rival ${rivals[0].ticker} holds ${fmtUsdShort(rivals[0].volUsd)} vol (${rivals[0].viewers} viewers).`
+    });
+  }
+
+  // Narrative angle from real recentGraduations + activeRivals
+  const catStats = new Map();
+  for (const item of [...rivals, ...grads]) {
+    const cat = item.category || 'Meme';
+    const entry = catStats.get(cat) || { vol: 0, tickers: [] };
+    entry.vol += Number(item.volUsd || 0);
+    if (item.ticker && entry.tickers.length < 3 && !entry.tickers.includes(item.ticker)) {
+      entry.tickers.push(item.ticker);
+    }
+    catStats.set(cat, entry);
+  }
+  const topCat = [...catStats.entries()].sort((a, b) => b[1].vol - a[1].vol)[0];
+  const trendingAngle = topCat
+    ? {
+        narrative: topCat[0],
+        evidence: `${topCat[1].tickers.join(', ')} leading ${topCat[0]} flow (${fmtUsdShort(topCat[1].vol)} combined vol).`
+      }
+    : {
+        narrative: 'No dominant meta yet',
+        evidence: 'No recent graduations or active rivals tracked in SQLite yet.'
+      };
+
+  const brief = `${headline}. ${reasoning}`;
   return {
     source: 'deterministic',
-    verdict: readiness.takeaway,
-    bestAngle,
-    score: readiness.score,
-    readinessVerdict: readiness.verdict,
-    trimmed1hVol: Math.round(trimmed1hVol),
+    brief,
+    summary: brief,
+    verdict: brief,
+    bestAngle: `${trendingAngle.narrative} — ${trendingAngle.evidence}`,
+    launchNowVerdict: { action, confidence, headline, reasoning },
+    bestSlots,
+    avoidWindows,
+    trendingAngle,
+    score: cur.score,
+    readinessVerdict: cur.verdict,
+    trimmed1hVol: Math.round(cur.trimmed1hVolUsd || 0),
     generatedAt: new Date(now).toISOString()
+  };
+}
+
+function sanitizeCoPilotResponse(ai, snapshot, fallback) {
+  if (!ai || typeof ai !== 'object') return null;
+  const slotMap = new Map((snapshot.next24Hours || []).map(s => [s.slotIso, s]));
+
+  const lnv = ai.launchNowVerdict || {};
+  const action = VALID_ACTIONS.has(String(lnv.action || '').toUpperCase())
+    ? String(lnv.action).toUpperCase()
+    : fallback.launchNowVerdict.action;
+  const confidence = VALID_CONFIDENCE.has(String(lnv.confidence || '').toUpperCase())
+    ? String(lnv.confidence).toUpperCase()
+    : fallback.launchNowVerdict.confidence;
+  const headline = String(lnv.headline || '').trim();
+  const reasoning = String(lnv.reasoning || '').trim();
+  if (!headline || !reasoning) return null;
+
+  // Enforce exact grounding + anti-trap guardrail on bestSlots
+  const seenBest = new Set();
+  const bestSlots = [];
+  if (Array.isArray(ai.bestSlots)) {
+    for (const raw of ai.bestSlots) {
+      const iso = String(raw?.slotIso || '').trim();
+      const slot = slotMap.get(iso);
+      if (!slot || slot.outlierTrap || seenBest.has(iso)) continue;
+      seenBest.add(iso);
+      bestSlots.push({
+        rank: bestSlots.length + 1,
+        slotIso: iso,
+        grade: String(raw?.grade || slot.dayAwareGrade || slot.allDaysGrade || 'C').trim(),
+        confidence: VALID_CONFIDENCE.has(String(raw?.confidence || '').toUpperCase())
+          ? String(raw.confidence).toUpperCase()
+          : slotConfidence(slot),
+        estCreatorFee: raw?.estCreatorFee ? String(raw.estCreatorFee).trim() : null,
+        why: String(raw?.why || '').trim() || `Median vol ${fmtUsdShort(slot.medianVolUsd)}, ${slot.breakoutRatePct}% breakout, ${slot.graduationRatePct}% grad.`
+      });
+      if (bestSlots.length >= 3) break;
+    }
+  }
+  const finalBestSlots = bestSlots.length > 0 ? bestSlots : fallback.bestSlots;
+
+  // Enforce exact grounding on avoidWindows and always preserve real outlier traps
+  const seenAvoid = new Set();
+  const avoidWindows = [];
+  if (Array.isArray(ai.avoidWindows)) {
+    for (const raw of ai.avoidWindows) {
+      const iso = String(raw?.slotIso || '').trim();
+      const type = String(raw?.type || '').toUpperCase();
+      if (!slotMap.has(iso) || !VALID_AVOID_TYPES.has(type) || seenAvoid.has(iso)) continue;
+      const reason = String(raw?.reason || '').trim();
+      if (!reason) continue;
+      seenAvoid.add(iso);
+      avoidWindows.push({ slotIso: iso, type, reason });
+      if (avoidWindows.length >= 4) break;
+    }
+  }
+  for (const s of snapshot.next24Hours || []) {
+    if (s.outlierTrap && !seenAvoid.has(s.slotIso) && avoidWindows.length < 4) {
+      seenAvoid.add(s.slotIso);
+      avoidWindows.unshift({
+        slotIso: s.slotIso,
+        type: 'OUTLIER_TRAP',
+        reason: `Single-coin outlier skews volume while score stays ${s.allDaysScore} (${s.allDaysGrade}).`
+      });
+    }
+  }
+
+  const ta = ai.trendingAngle || {};
+  const trendingAngle = (String(ta.narrative || '').trim() && String(ta.evidence || '').trim())
+    ? { narrative: String(ta.narrative).trim(), evidence: String(ta.evidence).trim() }
+    : fallback.trendingAngle;
+
+  const brief = String(ai.brief || '').trim() || `${headline}. ${reasoning}`;
+  return {
+    source: 'gemini',
+    brief,
+    summary: brief,
+    verdict: brief,
+    bestAngle: `${trendingAngle.narrative} — ${trendingAngle.evidence}`,
+    launchNowVerdict: { action, confidence, headline, reasoning },
+    bestSlots: finalBestSlots,
+    avoidWindows: avoidWindows.slice(0, 4),
+    trendingAngle,
+    score: snapshot.now.score,
+    readinessVerdict: snapshot.now.verdict,
+    trimmed1hVol: Math.round(snapshot.now.trimmed1hVolUsd || 0),
+    generatedAt: fallback.generatedAt
   };
 }
 
@@ -63,13 +269,17 @@ export async function getCachedOrGenerateLaunchBrief({
   solPrice = 0,
   solChange24h = 0,
   fearAndGreed = null,
+  pollerStatus = 'healthy',
+  lastSyncAgoSec = null,
   force = false,
   apiKey = process.env.GEMINI_API_KEY,
-  now = Date.now()
+  now = Date.now(),
+  snapshotOverride = null
 } = {}) {
   const cleanKey = String(apiKey || '').trim();
   const cachedRow = getAppState('ai_launch_brief');
-  if (cachedRow?.value && cachedRow.updated_at > 0) {
+  const hasNewSchema = Boolean(cachedRow?.value?.launchNowVerdict && Array.isArray(cachedRow?.value?.bestSlots));
+  if (hasNewSchema && cachedRow.updated_at > 0) {
     const ageMs = now - cachedRow.updated_at;
     const ttl = force ? BRIEF_MANUAL_COOLDOWN_MS : BRIEF_CACHE_TTL_MS;
     if (ageMs < ttl && (cachedRow.value.source === 'gemini' || !cleanKey)) {
@@ -77,50 +287,31 @@ export async function getCachedOrGenerateLaunchBrief({
     }
   }
 
-  const readiness = getLaunchReadiness({ solPrice, solChange24h, fearAndGreed, now });
-  const live1h = getLive1hStats(now);
-  const trimmed1hVol = Math.round(live1h.trimmedTotal || 0);
-  const fallback = buildDeterministicBrief(readiness, trimmed1hVol, now);
+  const snapshot = snapshotOverride || buildRolling24hSnapshot({
+    solPrice, solChange24h, fearAndGreed, pollerStatus, lastSyncAgoSec, now
+  });
+  const fallback = buildDeterministicCoPilot(snapshot, now);
 
   if (!cleanKey) {
     return { ...fallback, cached: false };
   }
 
   try {
-    const payload = {
-      score: readiness.score,
-      verdict: readiness.verdict,
-      trimmed1hVol,
-      solChange24h: Number(solChange24h || 0),
-      signals: (readiness.signals || []).map(s => `${s.label}: ${s.text}`),
-      topRivals: (readiness.active_rivals || []).slice(0, 3).map(r => ({
-        symbol: r.symbol, narrative: r.narrative, vol1h: r.vol_1h_usd, mcap: r.mcap_usd
-      })),
-      hotBreakouts: (readiness.fresh_launches || []).filter(x => x.survived).slice(0, 3).map(b => ({
-        symbol: b.symbol, peakMcap: b.peak_mcap_usd, vol: b.vol_usd
-      }))
-    };
     const prompt = [
-      'You are a concise Solana Pump.fun launch strategist.',
-      'Return JSON with exactly two keys: "verdict" (crisp 2-sentence launch verdict citing real numbers) and "bestAngle" (1-line best narrative/timing angle).',
-      'Do not invent any numbers not in the input.',
-      `Data: ${JSON.stringify(payload)}`
+      'You are a quantitative Solana Pump.fun launch-timing analyst.',
+      'Analyze the provided live rolling 24-hour UTC SQLite snapshot and return STRICT JSON matching this exact schema:',
+      '{"brief":"1-2 sentence executive takeaway","launchNowVerdict":{"action":"GO|CAUTION|WAIT","confidence":"HIGH|MEDIUM|LOW","headline":"5-8 words","reasoning":"1-2 sentences citing exact live metrics"},"bestSlots":[{"rank":1,"slotIso":"exact slotIso from next24Hours","grade":"A+|A|B|C|D","confidence":"HIGH|MEDIUM|LOW","estCreatorFee":"short fee note or null","why":"1 sentence citing medianVol, breakout/grad %, and dilution"}],"avoidWindows":[{"slotIso":"exact slotIso from next24Hours","type":"OUTLIER_TRAP|DEAD_ZONE|HIGH_DILUTION|WHALE_RIVAL","reason":"1 sentence explaining the trap or risk"}],"trendingAngle":{"narrative":"short meta/angle label","evidence":"1 sentence citing real tickers/categories getting buyers"}}',
+      'Rules:',
+      '1. ANTI-TRAP: Never rank any slot with outlierTrap=true in bestSlots. Always include outlierTrap=true slots in avoidWindows with type OUTLIER_TRAP.',
+      '2. CROSS-SIGNAL: Weigh dayAwareScore vs allDaysScore, breakoutRatePct, graduationRatePct, avgLaunchesPerHour (dilution), survivors4h/freshLaunches4h, repeatDevSharePct, and live whale activeRivals together.',
+      '3. EXACT GROUNDING: Every slotIso in bestSlots (max 3) and avoidWindows (max 4) MUST come verbatim from next24Hours. Cite ONLY numbers present in the payload; never invent stats.',
+      `Snapshot: ${JSON.stringify(snapshot)}`
     ].join('\n');
 
-    const ai = await callGeminiJson({ apiKey: cleanKey, prompt });
-    const verdict = String(ai?.verdict || '').trim();
-    const bestAngle = String(ai?.bestAngle || '').trim();
-    if (!verdict || !bestAngle) throw new Error('Incomplete Gemini brief');
+    const ai = await callGeminiJson({ apiKey: cleanKey, prompt, maxOutputTokens: 1500, timeoutMs: 15000 });
+    const result = sanitizeCoPilotResponse(ai, snapshot, fallback);
+    if (!result) throw new Error('Incomplete Gemini co-pilot payload');
 
-    const result = {
-      source: 'gemini',
-      verdict,
-      bestAngle,
-      score: readiness.score,
-      readinessVerdict: readiness.verdict,
-      trimmed1hVol,
-      generatedAt: new Date(now).toISOString()
-    };
     setAppState('ai_launch_brief', result, now);
     return { ...result, cached: false };
   } catch {

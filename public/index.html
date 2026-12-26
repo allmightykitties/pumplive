@@ -11666,20 +11666,91 @@
       return `in ${h}h ${m}m`;
     }
 
+    function formatAiSlotTime(iso) {
+      try {
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return String(iso || '');
+        const tz = typeof getSelectedTimezone === 'function' ? (getSelectedTimezone() || undefined) : undefined;
+        return d.toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: tz });
+      } catch {
+        return String(iso || '');
+      }
+    }
+
     let lastAiLaunchBrief = null;
     function renderAiBriefInnerHtml() {
       if (!lastAiLaunchBrief) {
-        return `<div style="display:flex; justify-content:space-between; align-items:center; color:var(--text-muted);"><span>Co-Pilot Brief: Loading...</span><button type="button" class="mini-btn" onclick="fetchAiLaunchBrief(true)" style="padding:1px 6px; font-size:10px;">↻</button></div>`;
+        return `<div style="display:flex; justify-content:space-between; align-items:center; color:var(--text-muted); font-size:11.5px;"><span>AI Launch Co-Pilot: Loading rolling 24H analysis...</span><button type="button" class="mini-btn" onclick="fetchAiLaunchBrief(true)" style="padding:2px 7px; font-size:10px;">↻</button></div>`;
       }
       const b = lastAiLaunchBrief;
-      const badge = b.source === 'gemini' ? 'Gemini Brief' : 'Co-Pilot Brief';
+      const badge = b.source === 'gemini' ? 'Gemini Co-Pilot · 24H Context' : 'Co-Pilot Brief · Deterministic';
+      const lnv = b.launchNowVerdict;
+      if (!lnv) {
+        return `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:3px;">
+            <span style="font-size:9.5px; font-weight:800; letter-spacing:0.05em; text-transform:uppercase; color:var(--accent-cyan);">${badge}</span>
+            <button type="button" class="mini-btn" onclick="fetchAiLaunchBrief(true)" title="Refresh brief (2m cooldown)" style="padding:1px 6px; font-size:10px;">↻</button>
+          </div>
+          <div style="color:var(--text);">${escapeHtml(b.brief || b.verdict || '')}</div>
+          ${b.bestAngle ? `<div style="color:var(--accent-green); font-weight:600; margin-top:3px;">${escapeHtml(b.bestAngle)}</div>` : ''}
+        `;
+      }
+
+      const actColor = lnv.action === 'GO' ? '#00FFA3' : (lnv.action === 'CAUTION' ? '#fbbf24' : '#f87171');
+      const actBg = lnv.action === 'GO' ? 'rgba(0,255,163,0.14)' : (lnv.action === 'CAUTION' ? 'rgba(251,191,36,0.14)' : 'rgba(248,113,113,0.14)');
+      const avoidTypeLabel = { OUTLIER_TRAP: 'TRAP', DEAD_ZONE: 'DEAD ZONE', HIGH_DILUTION: 'DILUTION', WHALE_RIVAL: 'WHALE RIVAL' };
+
+      const slotsHtml = (Array.isArray(b.bestSlots) && b.bestSlots.length > 0)
+        ? b.bestSlots.map(s => `
+            <div style="display:flex; flex-direction:column; gap:2px; padding:5px 8px; border-radius:7px; background:rgba(0,255,163,0.06); border:1px solid rgba(0,255,163,0.18);">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                <strong style="font-size:10.5px; color:var(--text);">#${s.rank} ${escapeHtml(formatAiSlotTime(s.slotIso))}</strong>
+                <span style="font-size:9.5px; font-weight:800; color:#00FFA3; white-space:nowrap;">${escapeHtml(s.grade || '')} · ${escapeHtml(s.confidence || '')}${s.estCreatorFee ? ` · ${escapeHtml(s.estCreatorFee)}` : ''}</span>
+              </div>
+              <div style="font-size:10px; color:var(--text-muted); line-height:1.3;">${escapeHtml(s.why || '')}</div>
+            </div>`).join('')
+        : `<div style="font-size:10.5px; color:var(--text-muted);">No high-confidence slots available.</div>`;
+
+      const avoidHtml = (Array.isArray(b.avoidWindows) && b.avoidWindows.length > 0)
+        ? b.avoidWindows.map(a => `
+            <div style="display:flex; flex-direction:column; gap:2px; padding:5px 8px; border-radius:7px; background:rgba(248,113,113,0.06); border:1px solid rgba(248,113,113,0.2);">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                <strong style="font-size:10.5px; color:var(--text);">${escapeHtml(formatAiSlotTime(a.slotIso))}</strong>
+                <span style="font-size:9px; font-weight:800; color:#f87171; background:rgba(248,113,113,0.14); padding:1px 5px; border-radius:4px;">${escapeHtml(avoidTypeLabel[a.type] || a.type || 'RISK')}</span>
+              </div>
+              <div style="font-size:10px; color:var(--text-muted); line-height:1.3;">${escapeHtml(a.reason || '')}</div>
+            </div>`).join('')
+        : `<div style="font-size:10.5px; color:var(--text-muted);">No trap or dead-zone warnings in next 24H.</div>`;
+
+      const ta = b.trendingAngle;
       return `
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:3px;">
-          <span style="font-size:9.5px; font-weight:800; letter-spacing:0.04em; text-transform:uppercase; color:var(--accent-cyan);">${badge}</span>
-          <button type="button" class="mini-btn" onclick="fetchAiLaunchBrief(true)" title="Refresh brief (2m cooldown)" style="padding:1px 6px; font-size:10px;">↻</button>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+          <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+            <span style="font-size:9.5px; font-weight:800; letter-spacing:0.06em; text-transform:uppercase; color:var(--accent-cyan);">${badge}</span>
+            <span style="font-size:10px; font-weight:800; color:${actColor}; background:${actBg}; padding:1px 7px; border-radius:9999px;">${escapeHtml(lnv.action)} · ${escapeHtml(lnv.confidence)}</span>
+            <span style="font-size:11.5px; font-weight:700; color:var(--text);">${escapeHtml(lnv.headline || '')}</span>
+          </div>
+          <button type="button" class="mini-btn" onclick="fetchAiLaunchBrief(true)" title="Refresh brief (2m cooldown)" style="padding:2px 8px; font-size:10px;">↻ Refresh Brief</button>
         </div>
-        <div style="color:var(--text);">${escapeHtml(b.verdict || '')}</div>
-        ${b.bestAngle ? `<div style="color:var(--accent-green); font-weight:600; margin-top:3px;">${escapeHtml(b.bestAngle)}</div>` : ''}
+        <div style="font-size:11px; color:var(--text); line-height:1.4; margin-bottom:9px;">${escapeHtml(lnv.reasoning || b.brief || '')}</div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:10px;">
+          <div style="display:flex; flex-direction:column; gap:5px;">
+            <div style="font-size:9.5px; font-weight:800; letter-spacing:0.05em; text-transform:uppercase; color:var(--accent-green);">Best Upcoming Slots</div>
+            ${slotsHtml}
+          </div>
+          <div style="display:flex; flex-direction:column; gap:5px;">
+            <div style="font-size:9.5px; font-weight:800; letter-spacing:0.05em; text-transform:uppercase; color:#f87171;">Avoid / Trap Windows</div>
+            ${avoidHtml}
+          </div>
+          ${ta ? `
+          <div style="display:flex; flex-direction:column; gap:5px;">
+            <div style="font-size:9.5px; font-weight:800; letter-spacing:0.05em; text-transform:uppercase; color:var(--accent-cyan);">Trending Angle</div>
+            <div style="padding:7px 9px; border-radius:7px; background:rgba(56,189,248,0.07); border:1px solid rgba(56,189,248,0.2);">
+              <div style="font-size:11px; font-weight:800; color:var(--text); margin-bottom:2px;">${escapeHtml(ta.narrative || '')}</div>
+              <div style="font-size:10px; color:var(--text-muted); line-height:1.35;">${escapeHtml(ta.evidence || '')}</div>
+            </div>
+          </div>` : ''}
+        </div>
       `;
     }
 
@@ -11775,9 +11846,6 @@
                   ${renderReadinessSparklineSvg(trend)}
                   <span style="font-size:10.5px; font-weight:700; color:${trendColor};">${escapeHtml(trend.label)}</span>
                 </div>
-                <div id="aiLaunchBriefBox" style="margin-top:8px; padding:7px 9px; border-radius:8px; background:rgba(56,189,248,0.06); border:1px solid rgba(56,189,248,0.18); font-size:11px; line-height:1.35;">
-                  ${renderAiBriefInnerHtml()}
-                </div>
               </div>
             </div>
 
@@ -11851,6 +11919,9 @@
                 </div>
               </details>
             </div>
+          </div>
+          <div id="aiLaunchBriefBox" style="position:relative; z-index:1; margin-top:14px; padding:10px 12px; border-radius:10px; background:rgba(56,189,248,0.05); border:1px solid rgba(56,189,248,0.18); font-size:11px; line-height:1.35;">
+            ${renderAiBriefInnerHtml()}
           </div>
         </div>
       `;
