@@ -1697,5 +1697,108 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   }
 }
 
+// 54. Test Private SITE_PASSWORD Login Gate, Brute-Force Limit, Companion Exemptions & Logout
+{
+  const http = await import('node:http');
+  const { server: appServer } = await import('./server.js');
+  const handler = appServer.listeners('request')[0];
+  const testSrv = http.createServer(handler);
+  await new Promise(resolve => testSrv.listen(0, '127.0.0.1', resolve));
+  const { port } = testSrv.address();
+
+  const reqHttp54 = (method, path, headers = {}, body = null) => new Promise((resolve, reject) => {
+    const req = http.request({ hostname: '127.0.0.1', port, method, path, headers }, res => {
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
+    });
+    req.on('error', reject);
+    if (body !== null) req.write(body);
+    req.end();
+  });
+
+  const prevPass = process.env.SITE_PASSWORD;
+  const prevUser = process.env.SITE_USERNAME;
+  const prevLbKey = process.env.LAUNCHBAR_API_KEY;
+  try {
+    process.env.SITE_PASSWORD = 'super-private-pass-54';
+    process.env.SITE_USERNAME = 'jasper';
+    process.env.LAUNCHBAR_API_KEY = 'lb-key-test-54';
+
+    // 1. Unauthenticated requests are blocked / redirected
+    const rRoot = await reqHttp54('GET', '/', { 'User-Agent': 'Mozilla/5.0' });
+    assert.strictEqual(rRoot.status, 302, 'GET / must redirect to /login when locked');
+    assert.strictEqual(rRoot.headers.location, '/login');
+
+    const rBundle = await reqHttp54('GET', '/dist/app.fake.js', { 'User-Agent': 'Mozilla/5.0' });
+    assert.strictEqual(rBundle.status, 401, 'Frontend JS bundle must return 401 when unauthenticated');
+
+    const rBrief401 = await reqHttp54('GET', '/api/ai/launch-brief', { 'User-Agent': 'Mozilla/5.0' });
+    const rAnalytics401 = await reqHttp54('GET', '/api/analytics', { 'User-Agent': 'Mozilla/5.0' });
+    assert.strictEqual(rBrief401.status, 401, '/api/ai/launch-brief without cookie/key must return 401');
+    assert.strictEqual(rAnalytics401.status, 401, '/api/analytics without cookie/key must return 401');
+    assert.strictEqual(rBrief401.headers['cache-control'], 'no-store');
+
+    const rLoginGet = await reqHttp54('GET', '/login', { 'User-Agent': 'Mozilla/5.0' });
+    assert.strictEqual(rLoginGet.status, 200);
+    assert(rLoginGet.body.toString('utf8').includes('Private Access') && rLoginGet.body.toString('utf8').includes('autocomplete="current-password"'));
+
+    // 2. Companion app exemptions keep working (widget-summary + X-LaunchBar-Key)
+    const rWidget = await reqHttp54('GET', '/api/v1/widget-summary');
+    assert.strictEqual(rWidget.status, 200, 'Widget summary must stay exempt from SITE_PASSWORD');
+    const rLbBrief = await reqHttp54('GET', '/api/ai/launch-brief', { 'X-LaunchBar-Key': 'lb-key-test-54', 'User-Agent': 'curl/8.0' });
+    assert.strictEqual(rLbBrief.status, 200, 'Valid X-LaunchBar-Key must bypass SITE_PASSWORD on /api/ai/launch-brief');
+    const rLbAnalytics = await reqHttp54('GET', '/api/analytics?range=7d', { 'X-LaunchBar-Key': 'lb-key-test-54', 'User-Agent': 'LaunchBar/1.0' });
+    assert.strictEqual(rLbAnalytics.status, 200, 'Valid X-LaunchBar-Key must bypass SITE_PASSWORD on /api/analytics');
+
+    // 3. Brute-force protection: 5 wrong attempts return 401, 6th returns 429
+    const badIpHeaders = { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-Forwarded-For': '203.0.113.54' };
+    for (let i = 0; i < 5; i++) {
+      const rBad = await reqHttp54('POST', '/login', badIpHeaders, JSON.stringify({ username: 'jasper', password: 'wrong' }));
+      assert.strictEqual(rBad.status, 401, `Failed attempt #${i + 1} must return 401`);
+    }
+    const rLocked = await reqHttp54('POST', '/login', badIpHeaders, JSON.stringify({ username: 'jasper', password: 'wrong' }));
+    assert.strictEqual(rLocked.status, 429, '6th consecutive failed login must return 429');
+    assert(rLocked.body.toString('utf8').includes('15 minutes'));
+
+    // 4. Correct login sets HttpOnly pumplive_auth cookie and unlocks GET / + GET /api/ai/launch-brief
+    const goodIpHeaders = { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Forwarded-For': '203.0.113.55' };
+    const rOk = await reqHttp54('POST', '/login', goodIpHeaders, 'username=jasper&password=super-private-pass-54');
+    assert.strictEqual(rOk.status, 302, 'Form POST /login must redirect 302 to /');
+    assert.strictEqual(rOk.headers.location, '/');
+    const setCookie = Array.isArray(rOk.headers['set-cookie']) ? rOk.headers['set-cookie'][0] : String(rOk.headers['set-cookie'] || '');
+    assert(setCookie.includes('pumplive_auth=') && setCookie.includes('HttpOnly') && setCookie.includes('Max-Age=2592000'), 'Login must set HttpOnly 30d pumplive_auth cookie');
+    const authCookiePair = setCookie.split(';')[0];
+
+    const rHome = await reqHttp54('GET', '/', { 'Cookie': authCookiePair, 'User-Agent': 'Mozilla/5.0' });
+    assert.strictEqual(rHome.status, 200, 'Authenticated GET / must return 200');
+    assert(rHome.body.toString('utf8').includes('name="plt-site-auth" content="1"'), 'Locked mode HTML must inject plt-site-auth meta');
+    const sidCookie = (Array.isArray(rHome.headers['set-cookie']) ? rHome.headers['set-cookie'][0] : String(rHome.headers['set-cookie'] || '')).split(';')[0];
+
+    const rBriefOk = await reqHttp54('GET', '/api/ai/launch-brief', { 'Cookie': `${authCookiePair}; ${sidCookie}`, 'User-Agent': 'Mozilla/5.0' });
+    assert.strictEqual(rBriefOk.status, 200, 'Authenticated GET /api/ai/launch-brief must return 200');
+
+    // 5. Logout clears cookie and re-locks access
+    const rLogout = await reqHttp54('POST', '/logout', { 'Cookie': authCookiePair });
+    assert.strictEqual(rLogout.status, 302);
+    assert.strictEqual(rLogout.headers.location, '/login');
+    const clearCookie = Array.isArray(rLogout.headers['set-cookie']) ? rLogout.headers['set-cookie'][0] : String(rLogout.headers['set-cookie'] || '');
+    assert(clearCookie.includes('pumplive_auth=;') && clearCookie.includes('Max-Age=0'), 'Logout must clear pumplive_auth cookie');
+
+    const rRelocked = await reqHttp54('GET', '/api/ai/launch-brief', { 'Cookie': sidCookie, 'User-Agent': 'Mozilla/5.0' });
+    assert.strictEqual(rRelocked.status, 401, 'After logout, access without pumplive_auth must return 401');
+
+    console.log('✓ Test 54 Passed: SITE_PASSWORD gate, 30d signed cookie, brute-force 429, companion exemptions & logout verified');
+  } finally {
+    if (prevPass === undefined) delete process.env.SITE_PASSWORD;
+    else process.env.SITE_PASSWORD = prevPass;
+    if (prevUser === undefined) delete process.env.SITE_USERNAME;
+    else process.env.SITE_USERNAME = prevUser;
+    if (prevLbKey === undefined) delete process.env.LAUNCHBAR_API_KEY;
+    else process.env.LAUNCHBAR_API_KEY = prevLbKey;
+    testSrv.close();
+  }
+}
+
 console.log('🎉 ALL EXTENDED TESTS PASSED!');
 process.exit(0);

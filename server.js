@@ -14,11 +14,143 @@ const __dirname = dirname(__filename);
 const PORT = parseInt(process.env.PORT || '8080', 10);
 const HOST = process.env.HOST || '0.0.0.0';
 const IS_PROD = process.env.NODE_ENV === 'production';
-const SESSION_SECRET = process.env.SESSION_SECRET
-  ? createHash('sha256').update(process.env.SESSION_SECRET).digest()
-  : randomBytes(32);
+const SESSION_SECRET = (() => {
+  if (process.env.SESSION_SECRET) {
+    return createHash('sha256').update(process.env.SESSION_SECRET).digest();
+  }
+  const dbPath = process.env.DATABASE_PATH || '/data/pump_tracker.db';
+  if (dbPath !== ':memory:') {
+    const secretFile = join(dirname(dbPath), '.session_secret');
+    try {
+      if (existsSync(secretFile)) {
+        const saved = readFileSync(secretFile, 'utf8').trim();
+        if (saved.length >= 32) return Buffer.from(saved, 'hex');
+      }
+      const generated = randomBytes(32);
+      mkdirSync(dirname(secretFile), { recursive: true });
+      writeFileSync(secretFile, generated.toString('hex'), { mode: 0o600 });
+      return generated;
+    } catch {}
+  }
+  return randomBytes(32);
+})();
 const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
 const WALLET_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const SITE_AUTH_COOKIE = 'pumplive_auth';
+const SITE_AUTH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const SITE_AUTH_MAX_AGE_SEC = 2592000;
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_FAILURES = 5;
+const LOGIN_FAILURES = new Map();
+
+function getSitePassword() {
+  return String(process.env.SITE_PASSWORD || '');
+}
+
+function getSiteUsername() {
+  return String(process.env.SITE_USERNAME || 'admin').trim() || 'admin';
+}
+
+function isSiteAuthEnabled() {
+  return getSitePassword().length > 0;
+}
+
+function timingSafeDigestEqual(a, b) {
+  const ha = createHash('sha256').update(String(a ?? ''), 'utf8').digest();
+  const hb = createHash('sha256').update(String(b ?? ''), 'utf8').digest();
+  return timingSafeEqual(ha, hb);
+}
+
+function escapeLoginHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function signSiteAuthCookie(username, now = Date.now()) {
+  const payloadObj = { u: username, iat: now, exp: now + SITE_AUTH_TTL_MS };
+  const payload = Buffer.from(JSON.stringify(payloadObj), 'utf8').toString('base64url');
+  const sig = createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function verifySiteAuthCookie(token, now = Date.now()) {
+  if (!token || typeof token !== 'string') return false;
+  const dot = token.indexOf('.');
+  if (dot <= 0) return false;
+  const payload = token.slice(0, dot);
+  const sig = token.slice(dot + 1);
+  if (!payload || !sig) return false;
+  const expected = createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  if (!timingSafeDigestEqual(sig, expected)) return false;
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!data || typeof data.exp !== 'number' || data.exp <= now) return false;
+    return timingSafeDigestEqual(data.u || '', getSiteUsername());
+  } catch {
+    return false;
+  }
+}
+
+function buildSiteAuthCookieHeader(req, val, maxAgeSec) {
+  const isHttps = req.headers['x-forwarded-proto'] === 'https' || IS_PROD;
+  return `${SITE_AUTH_COOKIE}=${encodeURIComponent(val)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${maxAgeSec}${isHttps ? '; Secure' : ''}`;
+}
+
+function renderLoginPageHtml({ error = '', username = '' } = {}) {
+  const errHtml = error
+    ? `<div class="err" role="alert">${escapeLoginHtml(error)}</div>`
+    : '';
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sign In — PumpLiveTracker</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; background: #0b0e14; color: #e5e7eb; }
+    body { display: flex; align-items: center; justify-content: center; padding: 20px; background-image: radial-gradient(circle at 50% 0%, rgba(0, 255, 163, 0.08), transparent 48%); }
+    .card { width: 100%; max-width: 360px; background: #111827; border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 14px; padding: 26px 24px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55); }
+    .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+    .icon-box { width: 34px; height: 34px; border-radius: 9px; background: rgba(0, 255, 163, 0.12); border: 1px solid rgba(0, 255, 163, 0.28); display: flex; align-items: center; justify-content: center; color: #00ffa3; flex-shrink: 0; }
+    h1 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -0.02em; color: #f9fafb; }
+    .badge { display: inline-block; margin-top: 2px; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #94a3b8; }
+    label { display: block; font-size: 11.5px; font-weight: 600; color: #94a3b8; margin-bottom: 6px; }
+    input { width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid rgba(148, 163, 184, 0.22); background: #0b0e14; color: #f9fafb; font-size: 14px; outline: none; margin-bottom: 14px; }
+    input:focus { border-color: #00ffa3; box-shadow: 0 0 0 3px rgba(0, 255, 163, 0.14); }
+    button { width: 100%; padding: 10px 14px; border: 0; border-radius: 9px; background: linear-gradient(135deg, #059669, #10b981); color: #052e16; font-size: 13.5px; font-weight: 800; cursor: pointer; }
+    button:hover { filter: brightness(1.06); }
+    .err { margin-bottom: 14px; padding: 9px 11px; border-radius: 8px; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; font-size: 12px; line-height: 1.35; }
+  </style>
+</head>
+<body>
+  <form class="card" method="POST" action="/login">
+    <div class="brand">
+      <div class="icon-box" aria-hidden="true">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+        </svg>
+      </div>
+      <div>
+        <h1>PumpLiveTracker</h1>
+        <span class="badge">Private Access</span>
+      </div>
+    </div>
+    ${errHtml}
+    <label for="username">Username</label>
+    <input id="username" name="username" type="text" autocomplete="username" value="${escapeLoginHtml(username)}" required />
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" autofocus required />
+    <button type="submit">Unlock Terminal</button>
+  </form>
+</body>
+</html>`;
+}
 const WIDGET_API_KEY = (process.env.WIDGET_API_KEY || '').trim();
 if (!WIDGET_API_KEY) {
   console.log('[Server] WIDGET_API_KEY is unset — /api/v1/widget-summary running in open local-dev mode');
@@ -688,6 +820,113 @@ const server = createServer(async (req, res) => {
     return res.end(bodyBuf);
   }
 
+  // Private Site Login / Logout Routes (opt-in via SITE_PASSWORD)
+  if (pathname === '/login') {
+    if (!isSiteAuthEnabled()) {
+      res.writeHead(302, applySecurityHeaders({ Location: '/', 'Cache-Control': 'no-store' }));
+      return res.end();
+    }
+    if (req.method === 'GET') {
+      if (verifySiteAuthCookie(parseCookie(req, SITE_AUTH_COOKIE))) {
+        res.writeHead(302, applySecurityHeaders({ Location: '/', 'Cache-Control': 'no-store' }));
+        return res.end();
+      }
+      const html = renderLoginPageHtml({ username: getSiteUsername() });
+      res.writeHead(200, applySecurityHeaders({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }));
+      return res.end(html);
+    }
+    if (req.method === 'POST') {
+      const ip = getClientIp(req);
+      const now = Date.now();
+      const wantsJson = /application\/json/i.test(String(req.headers['content-type'] || '')) ||
+        (/application\/json/i.test(String(req.headers.accept || '')) && !/text\/html/i.test(String(req.headers.accept || '')));
+      const sendLoginError = (status, msg, username = '') => {
+        if (wantsJson) {
+          return sendJson(res, status, { error: msg }, { 'Cache-Control': 'no-store' });
+        }
+        const html = renderLoginPageHtml({ error: msg, username: username || getSiteUsername() });
+        res.writeHead(status, applySecurityHeaders({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }));
+        return res.end(html);
+      };
+
+      let fails = (LOGIN_FAILURES.get(ip) || []).filter(ts => (now - ts) < LOGIN_WINDOW_MS);
+      if (fails.length >= LOGIN_MAX_FAILURES) {
+        LOGIN_FAILURES.set(ip, fails);
+        return sendLoginError(429, 'Too many login attempts. Try again in 15 minutes.');
+      }
+
+      let username = '';
+      let password = '';
+      try {
+        const raw = (await readRawBody(req, 8 * 1024)).toString('utf8');
+        if (/application\/json/i.test(String(req.headers['content-type'] || ''))) {
+          const parsed = raw ? JSON.parse(raw) : {};
+          username = String(parsed.username ?? '').trim();
+          password = String(parsed.password ?? '');
+        } else {
+          const form = new URLSearchParams(raw);
+          username = String(form.get('username') ?? '').trim();
+          password = String(form.get('password') ?? '');
+        }
+      } catch {
+        return sendLoginError(400, 'Invalid login request.');
+      }
+
+      const expectedUser = getSiteUsername();
+      const expectedPass = getSitePassword();
+      const userOk = timingSafeDigestEqual(username || expectedUser, expectedUser);
+      const passOk = timingSafeDigestEqual(password, expectedPass);
+      if (!userOk || !passOk) {
+        fails.push(now);
+        LOGIN_FAILURES.set(ip, fails);
+        if (LOGIN_FAILURES.size > 5000) {
+          const first = LOGIN_FAILURES.keys().next().value;
+          if (first) LOGIN_FAILURES.delete(first);
+        }
+        return sendLoginError(401, 'Invalid username or password.', username);
+      }
+
+      LOGIN_FAILURES.delete(ip);
+      const tok = signSiteAuthCookie(expectedUser, now);
+      const cookieHdr = buildSiteAuthCookieHeader(req, tok, SITE_AUTH_MAX_AGE_SEC);
+      if (wantsJson) {
+        return sendJson(res, 200, { ok: true }, { 'Set-Cookie': cookieHdr, 'Cache-Control': 'no-store' });
+      }
+      res.writeHead(302, applySecurityHeaders({ Location: '/', 'Set-Cookie': cookieHdr, 'Cache-Control': 'no-store' }));
+      return res.end();
+    }
+    return sendJson(res, 405, { error: 'Method Not Allowed' });
+  }
+
+  if (pathname === '/logout' && req.method === 'POST') {
+    const clearHdr = buildSiteAuthCookieHeader(req, '', 0);
+    if (/application\/json/i.test(String(req.headers['content-type'] || ''))) {
+      return sendJson(res, 200, { ok: true }, { 'Set-Cookie': clearHdr, 'Cache-Control': 'no-store' });
+    }
+    res.writeHead(302, applySecurityHeaders({ Location: '/login', 'Set-Cookie': clearHdr, 'Cache-Control': 'no-store' }));
+    return res.end();
+  }
+
+  // Scoped read-only API-key bypass check for LaunchBar timing endpoints (used by both site-auth gate and bot gate)
+  const isLaunchBarAuthorized = req.method === 'GET' && LAUNCHBAR_ALLOWED_PATHS.has(pathname) && hasValidLaunchBarKey(req);
+  const rawPathForGate = String(req.url || '').split('?')[0];
+  const isLaunchBarStoragePath = rawPathForGate === '/api/launchbar' || rawPathForGate.startsWith('/api/launchbar/');
+
+  // Global SITE_PASSWORD gate (no-op when SITE_PASSWORD is unset)
+  if (isSiteAuthEnabled() && !isLaunchBarAuthorized && !isLaunchBarStoragePath) {
+    if (!verifySiteAuthCookie(parseCookie(req, SITE_AUTH_COOKIE))) {
+      if (pathname.startsWith('/api/')) {
+        return sendJson(res, 401, { error: 'Authentication required' }, { 'Cache-Control': 'no-store' });
+      }
+      if (/\.(js|css|json|svg|png|ico|woff2?)$/i.test(pathname)) {
+        res.writeHead(401, applySecurityHeaders({ 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }));
+        return res.end('Authentication required');
+      }
+      res.writeHead(302, applySecurityHeaders({ Location: '/login', 'Cache-Control': 'no-store' }));
+      return res.end();
+    }
+  }
+
   // SIWS Auth Routes (exempt from plt_sid and companion widget gate)
   if (pathname === '/api/auth/me' && req.method === 'GET') {
     const wallet = verifyWalletCookie(parseCookie(req, 'plt_wallet'));
@@ -859,9 +1098,6 @@ const server = createServer(async (req, res) => {
 
     return sendJson(res, 404, { error: 'Not Found' });
   }
-
-  // Scoped read-only API-key bypass for LaunchBar timing endpoints only
-  const isLaunchBarAuthorized = req.method === 'GET' && LAUNCHBAR_ALLOWED_PATHS.has(pathname) && hasValidLaunchBarKey(req);
 
   // Block automated scraper / cloner User-Agents on HTML and /api/*
   const ua = req.headers['user-agent'] || '';
@@ -1194,7 +1430,8 @@ const server = createServer(async (req, res) => {
       const isHttps = req.headers['x-forwarded-proto'] === 'https' || IS_PROD;
       headers['Set-Cookie'] = `plt_sid=${encodeURIComponent(tok)}; Path=/; HttpOnly; SameSite=Strict${isHttps ? '; Secure' : ''}`;
       let htmlStr = content.toString('utf8').replace(/\?v=(?:20261124|20261128)/g, `?v=${BUILD_HASH}`);
-      htmlStr = htmlStr.replace('<head>', `<head>\n  <meta name="plt-token" content="${tok}">`);
+      const siteAuthMeta = isSiteAuthEnabled() ? '\n  <meta name="plt-site-auth" content="1">' : '';
+      htmlStr = htmlStr.replace('<head>', `<head>\n  <meta name="plt-token" content="${tok}">${siteAuthMeta}`);
       content = Buffer.from(htmlStr, 'utf8');
       headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
     } else if (pathname.startsWith('/dist/') && ext === '.js') {
