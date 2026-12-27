@@ -15,10 +15,14 @@ const VALID_AVOID_TYPES = new Set(['OUTLIER_TRAP', 'DEAD_ZONE', 'HIGH_DILUTION',
 
 const BRIEF_CACHE_TTL_MS = 20 * 60 * 1000;
 const BRIEF_MANUAL_COOLDOWN_MS = 2 * 60 * 1000;
-const GEMINI_MODEL = 'gemini-2.5-flash';
 
-async function callGeminiJson({ apiKey, prompt, maxOutputTokens = 1500, timeoutMs = 15000 }) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
+function getGeminiModel() {
+  return String(process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim() || 'gemini-2.5-flash';
+}
+
+async function callGeminiJson({ apiKey, prompt, maxOutputTokens = 1800, timeoutMs = 15000 }) {
+  const model = getGeminiModel();
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -32,7 +36,16 @@ async function callGeminiJson({ apiKey, prompt, maxOutputTokens = 1500, timeoutM
     }),
     signal: AbortSignal.timeout(timeoutMs)
   });
-  if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
+  if (!res.ok) {
+    let reason = '';
+    try {
+      const errJson = await res.json();
+      reason = String(errJson?.error?.message || '').replace(/\s+/g, ' ').slice(0, 180);
+    } catch {
+      try { reason = String(await res.text()).replace(/\s+/g, ' ').slice(0, 180); } catch {}
+    }
+    throw new Error(`Gemini HTTP ${res.status}${reason ? `: ${reason}` : ''}`);
+  }
   const data = await res.json();
   const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
   return JSON.parse(rawText);
@@ -76,7 +89,15 @@ export function buildDeterministicCoPilot(snapshot, now = Date.now()) {
   const rivalPart = rivals[0]
     ? `Top rival ${rivals[0].ticker} (${fmtUsdShort(rivals[0].volUsd)} vol).`
     : `${macro.activeStreams ?? 0}/${macro.liveStreams ?? 0} active streams.`;
-  const reasoning = `${sp.survivors4h}/${sp.freshLaunches4h} fresh 4H survived, trimmed 1H flow ${fmtUsdShort(cur.trimmed1hVolUsd)}, repeat-dev share ${sp.repeatDevSharePct}%, ${solPart}. ${rivalPart}`;
+  const reasoning = `${sp.survivors4h}/${sp.freshLaunches4h} fresh 4H survived (${sp.survivors12h ?? 0}/${sp.freshLaunches12h ?? 0} 12H), trimmed 1H flow ${fmtUsdShort(cur.trimmed1hVolUsd)}, repeat-dev share ${sp.repeatDevSharePct}%, ${solPart}. ${rivalPart}`;
+  let whatNeedsToFlip = null;
+  if (action !== 'GO') {
+    if (sp.survivors4h < 2) whatNeedsToFlip = `Fresh 4H survival reaching >=2 runners >$5K (currently ${sp.survivors4h}/${sp.freshLaunches4h}).`;
+    else if (cur.signals?.liveVol?.status === 'bad') whatNeedsToFlip = `Trimmed 1H flow lifting back toward baseline (${cur.signals.liveVol.valueText}).`;
+    else if (sp.repeatDevSharePct >= 40) whatNeedsToFlip = `Repeat-dev share cooling below 40% (currently ${sp.repeatDevSharePct}%).`;
+    else if (rivals[0] && rivals[0].volUsd >= 15000) whatNeedsToFlip = `Whale rival ${rivals[0].ticker} (${fmtUsdShort(rivals[0].volUsd)}) rotation cooling off.`;
+    else whatNeedsToFlip = 'Readiness score climbing >=75 with sustained broad 1H flow.';
+  }
 
   // Anti-trap: never rank outlierTrap slots in bestSlots
   const bestSlots = [...slots]
@@ -137,7 +158,7 @@ export function buildDeterministicCoPilot(snapshot, now = Date.now()) {
     });
   }
 
-  // Narrative angle from real recentGraduations + activeRivals
+  // Narrative angle from real trendingMetas + recentGraduations + activeRivals + Winner DNA duration tip
   const catStats = new Map();
   for (const item of [...rivals, ...grads]) {
     const cat = item.category || 'Meme';
@@ -149,15 +170,25 @@ export function buildDeterministicCoPilot(snapshot, now = Date.now()) {
     catStats.set(cat, entry);
   }
   const topCat = [...catStats.entries()].sort((a, b) => b[1].vol - a[1].vol)[0];
+  const topMeta = Array.isArray(snapshot.trendingMetas) ? snapshot.trendingMetas[0] : null;
+  const wd = snapshot.winnerDna;
+  const dnaTip = (wd && wd.sampleSize > 0 && wd.medianStreamDurationMin > 0)
+    ? ` Grad median stream: ${wd.medianStreamDurationMin}m (n=${wd.sampleSize}).`
+    : '';
   const trendingAngle = topCat
     ? {
         narrative: topCat[0],
-        evidence: `${topCat[1].tickers.join(', ')} leading ${topCat[0]} flow (${fmtUsdShort(topCat[1].vol)} combined vol).`
+        evidence: `${topCat[1].tickers.join(', ')} leading ${topCat[0]} flow (${fmtUsdShort(topCat[1].vol)} combined vol).${dnaTip}`
       }
-    : {
-        narrative: 'No dominant meta yet',
-        evidence: 'No recent graduations or active rivals tracked in SQLite yet.'
-      };
+    : (topMeta
+        ? {
+            narrative: topMeta.category,
+            evidence: `${topMeta.activeCount} active breakouts holding ${topMeta.volumeSharePct}% volume share (${fmtUsdShort(topMeta.volumeUsd)}).${dnaTip}`
+          }
+        : {
+            narrative: 'No dominant meta yet',
+            evidence: `No recent graduations or active rivals tracked in SQLite yet.${dnaTip}`
+          });
 
   const brief = `${headline}. ${reasoning}`;
   return {
@@ -166,7 +197,7 @@ export function buildDeterministicCoPilot(snapshot, now = Date.now()) {
     summary: brief,
     verdict: brief,
     bestAngle: `${trendingAngle.narrative} — ${trendingAngle.evidence}`,
-    launchNowVerdict: { action, confidence, headline, reasoning },
+    launchNowVerdict: { action, confidence, headline, reasoning, whatNeedsToFlip },
     bestSlots,
     avoidWindows,
     trendingAngle,
@@ -191,6 +222,12 @@ function sanitizeCoPilotResponse(ai, snapshot, fallback) {
   const headline = String(lnv.headline || '').trim();
   const reasoning = String(lnv.reasoning || '').trim();
   if (!headline || !reasoning) return null;
+  const rawFlip = lnv.whatNeedsToFlip !== undefined && lnv.whatNeedsToFlip !== null
+    ? String(lnv.whatNeedsToFlip).trim()
+    : '';
+  const whatNeedsToFlip = action === 'GO'
+    ? null
+    : (rawFlip && rawFlip.toLowerCase() !== 'null' ? rawFlip : fallback.launchNowVerdict.whatNeedsToFlip);
 
   // Enforce exact grounding + anti-trap guardrail on bestSlots
   const seenBest = new Set();
@@ -254,7 +291,7 @@ function sanitizeCoPilotResponse(ai, snapshot, fallback) {
     summary: brief,
     verdict: brief,
     bestAngle: `${trendingAngle.narrative} — ${trendingAngle.evidence}`,
-    launchNowVerdict: { action, confidence, headline, reasoning },
+    launchNowVerdict: { action, confidence, headline, reasoning, whatNeedsToFlip },
     bestSlots: finalBestSlots,
     avoidWindows: avoidWindows.slice(0, 4),
     trendingAngle,
@@ -278,7 +315,11 @@ export async function getCachedOrGenerateLaunchBrief({
 } = {}) {
   const cleanKey = String(apiKey || '').trim();
   const cachedRow = getAppState('ai_launch_brief');
-  const hasNewSchema = Boolean(cachedRow?.value?.launchNowVerdict && Array.isArray(cachedRow?.value?.bestSlots));
+  const hasNewSchema = Boolean(
+    cachedRow?.value?.launchNowVerdict &&
+    'whatNeedsToFlip' in cachedRow.value.launchNowVerdict &&
+    Array.isArray(cachedRow?.value?.bestSlots)
+  );
   if (hasNewSchema && cachedRow.updated_at > 0) {
     const ageMs = now - cachedRow.updated_at;
     const ttl = force ? BRIEF_MANUAL_COOLDOWN_MS : BRIEF_CACHE_TTL_MS;
@@ -298,23 +339,26 @@ export async function getCachedOrGenerateLaunchBrief({
 
   try {
     const prompt = [
-      'You are a quantitative Solana Pump.fun launch-timing analyst.',
+      'You are a sharp, no-fluff quantitative Solana Pump.fun memecoin launch strategist.',
       'Analyze the provided live rolling 24-hour UTC SQLite snapshot and return STRICT JSON matching this exact schema:',
-      '{"brief":"1-2 sentence executive takeaway","launchNowVerdict":{"action":"GO|CAUTION|WAIT","confidence":"HIGH|MEDIUM|LOW","headline":"5-8 words","reasoning":"1-2 sentences citing exact live metrics"},"bestSlots":[{"rank":1,"slotIso":"exact slotIso from next24Hours","grade":"A+|A|B|C|D","confidence":"HIGH|MEDIUM|LOW","estCreatorFee":"short fee note or null","why":"1 sentence citing medianVol, breakout/grad %, and dilution"}],"avoidWindows":[{"slotIso":"exact slotIso from next24Hours","type":"OUTLIER_TRAP|DEAD_ZONE|HIGH_DILUTION|WHALE_RIVAL","reason":"1 sentence explaining the trap or risk"}],"trendingAngle":{"narrative":"short meta/angle label","evidence":"1 sentence citing real tickers/categories getting buyers"}}',
+      '{"brief":"1-2 sentence executive summary.","launchNowVerdict":{"action":"GO|CAUTION|WAIT","confidence":"HIGH|MEDIUM|LOW","headline":"Sharp 5-8 word verdict","reasoning":"1-2 sentences citing exact live metrics.","whatNeedsToFlip":"1 short concrete condition needed if WAIT/CAUTION, or null if GO"},"bestSlots":[{"rank":1,"slotIso":"exact slotIso from next24Hours","grade":"A+|A|B|C|D","confidence":"HIGH|MEDIUM|LOW","estCreatorFee":"short fee note from data or null","why":"1 concise sentence citing medianVol, breakout/grad %, and low dilution."}],"avoidWindows":[{"slotIso":"exact slotIso from next24Hours","type":"OUTLIER_TRAP|DEAD_ZONE|HIGH_DILUTION|WHALE_RIVAL","reason":"1 concise sentence explaining the trap or risk."}],"trendingAngle":{"narrative":"short meta label from trendingMetas/recentGraduations","evidence":"1 sentence citing real live tickers/categories and Winner DNA duration tip."}}',
       'Rules:',
-      '1. ANTI-TRAP: Never rank any slot with outlierTrap=true in bestSlots. Always include outlierTrap=true slots in avoidWindows with type OUTLIER_TRAP.',
-      '2. CROSS-SIGNAL: Weigh dayAwareScore vs allDaysScore, breakoutRatePct, graduationRatePct, avgLaunchesPerHour (dilution), survivors4h/freshLaunches4h, repeatDevSharePct, and live whale activeRivals together.',
-      '3. EXACT GROUNDING: Every slotIso in bestSlots (max 3) and avoidWindows (max 4) MUST come verbatim from next24Hours. Cite ONLY numbers present in the payload; never invent stats.',
+      '1. STRICT GROUNDING: Cite exact metrics from the payload (4H/12H survival, 1H vol vs baseline, repeatDevSharePct, whale activeRivals, SOL/Fear & Greed). Never invent numbers or timestamps.',
+      '2. ANTI-TRAP: NEVER rank any slot with outlierTrap=true in bestSlots. Always call out single-coin outlier traps and high-dilution dead zones in avoidWindows (type OUTLIER_TRAP for outlierTrap=true).',
+      '3. CROSS-SIGNAL VERDICT: Weigh dayAwareScore vs allDaysScore, 4H/12H survival, repeat-dev spam pressure, active whale rivals, and SOL/Fear & Greed together.',
+      '4. ACTIONABLE PLAYBOOK: Use winnerDna (medianStreamDurationMin, creator fee ladder) and trendingMetas to suggest the strongest narrative angle + stream duration benchmark.',
+      '5. Every slotIso in bestSlots (max 3) and avoidWindows (max 4) MUST come verbatim from next24Hours.',
       `Snapshot: ${JSON.stringify(snapshot)}`
     ].join('\n');
 
-    const ai = await callGeminiJson({ apiKey: cleanKey, prompt, maxOutputTokens: 1500, timeoutMs: 15000 });
+    const ai = await callGeminiJson({ apiKey: cleanKey, prompt, maxOutputTokens: 1800, timeoutMs: 15000 });
     const result = sanitizeCoPilotResponse(ai, snapshot, fallback);
     if (!result) throw new Error('Incomplete Gemini co-pilot payload');
 
     setAppState('ai_launch_brief', result, now);
     return { ...result, cached: false };
-  } catch {
+  } catch (err) {
+    console.warn(`[Gemini] launch-brief failed (${getGeminiModel()}), falling back to deterministic: ${err?.message || err}`);
     return { ...fallback, cached: false };
   }
 }
@@ -337,8 +381,8 @@ export async function runSmartMetaTaggingTick({ apiKey = process.env.GEMINI_API_
       const matched = ALLOWED_AI_CATEGORIES.find(cat => cat.toLowerCase() === rawCat.toLowerCase()) || 'Other';
       setCoinAiCategory(c.mint, matched);
       tagged++;
-    } catch {
-      // Skip on transient API error; retry on next tick
+    } catch (err) {
+      console.warn(`[Gemini] meta-tagging failed (${getGeminiModel()}) for ${c.mint}: ${err?.message || err}`);
     }
   }
   return { tagged };

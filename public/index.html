@@ -11732,7 +11732,8 @@
           </div>
           <button type="button" class="mini-btn" onclick="fetchAiLaunchBrief(true)" title="Refresh brief (2m cooldown)" style="padding:2px 8px; font-size:10px;">↻ Refresh Brief</button>
         </div>
-        <div style="font-size:11px; color:var(--text); line-height:1.4; margin-bottom:9px;">${escapeHtml(lnv.reasoning || b.brief || '')}</div>
+        <div style="font-size:11px; color:var(--text); line-height:1.4; margin-bottom:${lnv.whatNeedsToFlip ? '6px' : '9px'};">${escapeHtml(lnv.reasoning || b.brief || '')}</div>
+        ${lnv.whatNeedsToFlip ? `<div style="font-size:10.5px; color:#fbbf24; background:rgba(251,191,36,0.08); border:1px solid rgba(251,191,36,0.22); border-radius:6px; padding:4px 8px; margin-bottom:9px;"><strong>To flip GO:</strong> ${escapeHtml(lnv.whatNeedsToFlip)}</div>` : ''}
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:10px;">
           <div style="display:flex; flex-direction:column; gap:5px;">
             <div style="font-size:9.5px; font-weight:800; letter-spacing:0.05em; text-transform:uppercase; color:var(--accent-green);">Best Upcoming Slots</div>

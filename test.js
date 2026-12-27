@@ -1194,6 +1194,9 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   const snap50 = buildRolling24hSnapshot({ solPrice: 150, solChange24h: 0.5, now: now50 });
   assert(snap50.now && snap50.now.signals && snap50.now.macro, 'Snapshot must include unified now + macro');
   assert(snap50.spamAndPulse && typeof snap50.spamAndPulse.repeatDevSharePct === 'number', 'Snapshot must include spamAndPulse');
+  assert(typeof snap50.spamAndPulse.freshLaunches12h === 'number' && typeof snap50.spamAndPulse.survivors12h === 'number', 'spamAndPulse must include 12H counts');
+  assert(snap50.winnerDna && typeof snap50.winnerDna.medianStreamDurationMin === 'number' && typeof snap50.winnerDna.medianGraduatedCreatorFeeUsd === 'number', 'Snapshot must include winnerDna');
+  assert(Array.isArray(snap50.trendingMetas) && snap50.trendingMetas.length <= 4, 'trendingMetas capped at 4');
   assert.strictEqual(snap50.next24Hours.length, 24, 'Snapshot must include exactly 24 rolling UTC slots');
   assert(snap50.next24Hours.every(s => s.slotIso.endsWith('Z') && s.weekday), 'Each slot must carry UTC slotIso and weekday');
   assert(Array.isArray(snap50.recentGraduations) && snap50.recentGraduations.length <= 8, 'recentGraduations capped at 8');
@@ -1205,6 +1208,7 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   assert.strictEqual(briefNoKey.source, 'deterministic', 'Missing GEMINI_API_KEY must fall back to deterministic brief');
   assert(briefNoKey.verdict && briefNoKey.bestAngle && briefNoKey.brief && briefNoKey.summary, 'Backward-compatible fields must remain populated');
   assert(briefNoKey.launchNowVerdict && ['GO', 'CAUTION', 'WAIT'].includes(briefNoKey.launchNowVerdict.action), 'launchNowVerdict.action must be valid');
+  assert('whatNeedsToFlip' in briefNoKey.launchNowVerdict, 'launchNowVerdict must include whatNeedsToFlip');
   assert(Array.isArray(briefNoKey.bestSlots) && Array.isArray(briefNoKey.avoidWindows), 'Structured arrays must be present');
   assert(briefNoKey.trendingAngle && briefNoKey.trendingAngle.narrative, 'trendingAngle must be present');
 
@@ -1221,38 +1225,63 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   assert(!detTrap.bestSlots.some(s => s.slotIso === trapIso), 'Deterministic bestSlots must exclude outlierTrap slot');
   assert(detTrap.avoidWindows.some(a => a.slotIso === trapIso && a.type === 'OUTLIER_TRAP'), 'Deterministic avoidWindows must flag OUTLIER_TRAP');
 
-  // Mock Gemini response with hallucinated slotIso + trap slotIso in bestSlots to verify sanitization
+  // Mock Gemini response with GEMINI_MODEL override, hallucinated slotIso + trap slotIso, and clean error logging
   const origFetch = globalThis.fetch;
+  const origWarn = console.warn;
+  const prevModel = process.env.GEMINI_MODEL;
+  let capturedUrl = '';
+  let capturedGenCfg = null;
+  const loggedWarns = [];
   try {
-    globalThis.fetch = async () => ({
-      ok: true,
-      json: async () => ({
-        candidates: [{
-          content: {
-            parts: [{
-              text: JSON.stringify({
-                brief: 'Wait for the clean slot.',
-                launchNowVerdict: { action: 'CAUTION', confidence: 'MEDIUM', headline: 'Mixed flow, avoid trap hour', reasoning: 'Wait for clean slot volume.' },
-                bestSlots: [
-                  { rank: 1, slotIso: trapIso, grade: 'A+', confidence: 'HIGH', estCreatorFee: '$5', why: 'trap' },
-                  { rank: 2, slotIso: '2099-01-01T00:00:00.000Z', grade: 'A', confidence: 'HIGH', estCreatorFee: null, why: 'hallucinated' },
-                  { rank: 3, slotIso: safeIso, grade: 'A', confidence: 'MEDIUM', estCreatorFee: '$4.20', why: 'Clean 20% breakout.' }
-                ],
-                avoidWindows: [],
-                trendingAngle: { narrative: 'AI & Agents', evidence: 'Citing live tickers.' }
-              })
-            }]
-          }
-        }]
-      })
-    });
-    const aiBrief = await getCachedOrGenerateLaunchBrief({ apiKey: 'fake-key-test', force: true, now: now50 + 1000, snapshotOverride: trapSnap });
+    process.env.GEMINI_MODEL = 'gemini-2.5-pro-preview';
+    console.warn = (...args) => loggedWarns.push(args.join(' '));
+    globalThis.fetch = async (url, init) => {
+      capturedUrl = String(url);
+      capturedGenCfg = JSON.parse(init.body).generationConfig;
+      return {
+        ok: true,
+        json: async () => ({
+          candidates: [{
+            content: {
+              parts: [{
+                text: JSON.stringify({
+                  brief: 'Wait for the clean slot.',
+                  launchNowVerdict: { action: 'CAUTION', confidence: 'MEDIUM', headline: 'Mixed flow, avoid trap hour', reasoning: 'Wait for clean slot volume.', whatNeedsToFlip: '2+ fresh 4H runners above $5K.' },
+                  bestSlots: [
+                    { rank: 1, slotIso: trapIso, grade: 'A+', confidence: 'HIGH', estCreatorFee: '$5', why: 'trap' },
+                    { rank: 2, slotIso: '2099-01-01T00:00:00.000Z', grade: 'A', confidence: 'HIGH', estCreatorFee: null, why: 'hallucinated' },
+                    { rank: 3, slotIso: safeIso, grade: 'A', confidence: 'MEDIUM', estCreatorFee: '$4.20', why: 'Clean 20% breakout.' }
+                  ],
+                  avoidWindows: [],
+                  trendingAngle: { narrative: 'AI & Agents', evidence: 'Citing live tickers.' }
+                })
+              }]
+            }
+          }]
+        })
+      };
+    };
+    const aiBrief = await getCachedOrGenerateLaunchBrief({ apiKey: 'fake-secret-key-xyz', force: true, now: now50 + 1000, snapshotOverride: trapSnap });
+    assert(capturedUrl.includes('models/gemini-2.5-pro-preview:generateContent'), 'GEMINI_MODEL env override must be honored');
+    assert.strictEqual(capturedGenCfg.maxOutputTokens, 1800, 'maxOutputTokens must be 1800');
+    assert(!('topK' in capturedGenCfg) && !('thinkingBudget' in capturedGenCfg), 'Legacy unsupported sampling params must not be sent');
     assert.strictEqual(aiBrief.source, 'gemini', 'Valid mocked Gemini JSON must return source=gemini');
+    assert.strictEqual(aiBrief.launchNowVerdict.whatNeedsToFlip, '2+ fresh 4H runners above $5K.');
     assert.strictEqual(aiBrief.bestSlots.length, 1, 'Sanitizer must strip trap and hallucinated slots');
     assert.strictEqual(aiBrief.bestSlots[0].slotIso, safeIso, 'Only grounded non-trap slot may remain');
     assert(aiBrief.avoidWindows.some(a => a.slotIso === trapIso && a.type === 'OUTLIER_TRAP'), 'Sanitizer must inject missed OUTLIER_TRAP');
+
+    // Error logging must never leak API key and must fall back cleanly
+    globalThis.fetch = async () => ({ ok: false, status: 400, json: async () => ({ error: { message: 'bad field' } }) });
+    const failBrief = await getCachedOrGenerateLaunchBrief({ apiKey: 'fake-secret-key-xyz', force: true, now: now50 + 200000, snapshotOverride: trapSnap });
+    assert.strictEqual(failBrief.source, 'deterministic');
+    assert(loggedWarns.some(w => w.includes('HTTP 400') && w.includes('bad field')), 'Failure warning must include status + reason');
+    assert(!loggedWarns.some(w => w.includes('fake-secret-key-xyz')), 'Warning logs must never leak API key');
   } finally {
     globalThis.fetch = origFetch;
+    console.warn = origWarn;
+    if (prevModel === undefined) delete process.env.GEMINI_MODEL;
+    else process.env.GEMINI_MODEL = prevModel;
     db.prepare("DELETE FROM app_state WHERE key = 'ai_launch_brief'").run();
   }
 
@@ -1279,8 +1308,10 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
 
   const srv50 = fs.readFileSync('server.js', 'utf8');
   const html50 = fs.readFileSync('public/index.html', 'utf8');
+  const dockerfile50 = fs.readFileSync('Dockerfile', 'utf8');
+  assert(/COPY\s+db\.js\s+tracker\.js\s+server\.js\s+build\.js\s+gemini\.js\s+\./.test(dockerfile50), 'Dockerfile must copy gemini.js');
   assert(srv50.includes('/api/ai/launch-brief'), 'server.js must expose /api/ai/launch-brief');
-  assert(html50.includes('id="aiLaunchBriefBox"') && html50.includes('Best Upcoming Slots'), 'Hero card must render structured aiLaunchBriefBox');
+  assert(html50.includes('id="aiLaunchBriefBox"') && html50.includes('Best Upcoming Slots') && html50.includes('To flip GO:'), 'Hero card must render structured aiLaunchBriefBox v2');
   console.log('✓ Test 50 Passed: Full-context Gemini Co-Pilot, anti-trap sanitization, app_state cache & meta tagging verified');
 }
 

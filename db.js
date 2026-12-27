@@ -3573,6 +3573,8 @@ export function buildRolling24hSnapshot({
   const spamAndPulse = {
     freshLaunches4h: Number(readiness.fresh_4h_total || 0),
     survivors4h: Number(readiness.fresh_4h_passed || 0),
+    freshLaunches12h: Number(readiness.pulse_12h_total || 0),
+    survivors12h: Number(readiness.pulse_12h_passed || 0),
     repeatDevSharePct,
     launchesLast60m: Number(mom.launches_last_30m || 0) + Number(mom.launches_prior_30m || 0),
     graduationsLast24h: Number(grad24Row?.cnt || 0)
@@ -3638,6 +3640,25 @@ export function buildRolling24hSnapshot({
     ageMin: Number(rv.age_min || 0)
   }));
 
+  const wd = analyticsAll.winner_dna || {};
+  const winnerDna = {
+    sampleSize: Number(wd.graduated_count || 0),
+    medianStreamDurationMin: Math.round(Number(wd.graduated_median_duration_sec || 0) / 60),
+    medianVolUsd: Math.round(Number(wd.graduated_median_vol || 0)),
+    medianActiveCreatorFeeUsd: Number(wd.fee_ladder?.median_active_usd || 0),
+    medianGraduatedCreatorFeeUsd: Number(wd.fee_ladder?.graduated_pumpswap_usd || 0)
+  };
+
+  const trendingMetas = (analyticsAll.narrative_pulse || [])
+    .filter(m => Number(m.count || 0) > 0 || Number(m.volume || 0) > 0)
+    .slice(0, 4)
+    .map(m => ({
+      category: m.name,
+      activeCount: Number(m.count || 0),
+      volumeUsd: Math.round(Number(m.volume || 0)),
+      volumeSharePct: Number(m.volume_share_pct || 0)
+    }));
+
   return {
     generatedAt: new Date(now).toISOString(),
     feed: { status: pollerStatus, lastSyncAgoSec },
@@ -3648,6 +3669,8 @@ export function buildRolling24hSnapshot({
     },
     spamAndPulse,
     next24Hours,
+    winnerDna,
+    trendingMetas,
     recentGraduations,
     activeRivals
   };

@@ -6,7 +6,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
-COPY db.js tracker.js server.js build.js ./
+COPY db.js tracker.js server.js build.js gemini.js ./
 COPY public ./public
 RUN npm run build && npm prune --omit=dev
 
