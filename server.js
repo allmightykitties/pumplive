@@ -50,7 +50,7 @@ function verifyWidgetApiKey(req) {
   return false;
 }
 
-const LAUNCHBAR_ALLOWED_PATHS = new Set(['/api/launch-readiness', '/api/analytics', '/api/timeline']);
+const LAUNCHBAR_ALLOWED_PATHS = new Set(['/api/launch-readiness', '/api/analytics', '/api/timeline', '/api/ai/launch-brief']);
 
 export function hasValidLaunchBarKey(req) {
   const expectedKey = (process.env.LAUNCHBAR_API_KEY || '').trim();
@@ -1272,7 +1272,7 @@ let alertTimer = null;
 if (process.env.NODE_ENV !== 'test') {
   startTracker();
   alertTimer = setInterval(runAlertSchedulerTick, 5 * 60 * 1000);
-  if (process.env.GEMINI_API_KEY) {
+  if (process.env.GEMINI_API_KEY && process.env.GEMINI_META_TAGGING === '1') {
     setInterval(() => { runSmartMetaTaggingTick().catch(() => {}); }, 60 * 1000);
   }
 }

@@ -44,7 +44,9 @@ async function callGeminiJson({ apiKey, prompt, maxOutputTokens = 1800, timeoutM
     } catch {
       try { reason = String(await res.text()).replace(/\s+/g, ' ').slice(0, 180); } catch {}
     }
-    throw new Error(`Gemini HTTP ${res.status}${reason ? `: ${reason}` : ''}`);
+    const err = new Error(`Gemini HTTP ${res.status}${reason ? `: ${reason}` : ''}`);
+    err.status = res.status;
+    throw err;
   }
   const data = await res.json();
   const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
@@ -363,11 +365,28 @@ export async function getCachedOrGenerateLaunchBrief({
   }
 }
 
-export async function runSmartMetaTaggingTick({ apiKey = process.env.GEMINI_API_KEY, limit = 3 } = {}) {
+const META_TAG_MINT_BACKOFF_MS = 60 * 60 * 1000;
+const META_TAG_429_BACKOFF_MS = 15 * 60 * 1000;
+const metaTagMintBackoff = new Map();
+let metaTagGlobalBackoffUntil = 0;
+
+export async function runSmartMetaTaggingTick({
+  apiKey = process.env.GEMINI_API_KEY,
+  enabled = process.env.GEMINI_META_TAGGING === '1',
+  limit = 3,
+  now = Date.now()
+} = {}) {
+  if (!enabled) return { tagged: 0, skipped: 'disabled' };
   const cleanKey = String(apiKey || '').trim();
   if (!cleanKey) return { tagged: 0, skipped: 'no_api_key' };
+  if (now < metaTagGlobalBackoffUntil) return { tagged: 0, skipped: 'backoff_429' };
 
-  const candidates = getCoinsNeedingAiTag(limit);
+  for (const [m, until] of metaTagMintBackoff) {
+    if (now >= until) metaTagMintBackoff.delete(m);
+  }
+  const candidates = getCoinsNeedingAiTag(Math.max(limit * 5, 25))
+    .filter(c => (metaTagMintBackoff.get(c.mint) || 0) <= now)
+    .slice(0, limit);
   let tagged = 0;
   for (const c of candidates) {
     try {
@@ -380,8 +399,19 @@ export async function runSmartMetaTaggingTick({ apiKey = process.env.GEMINI_API_
       const rawCat = String(ai?.category || '').trim();
       const matched = ALLOWED_AI_CATEGORIES.find(cat => cat.toLowerCase() === rawCat.toLowerCase()) || 'Other';
       setCoinAiCategory(c.mint, matched);
+      metaTagMintBackoff.delete(c.mint);
       tagged++;
     } catch (err) {
+      if (metaTagMintBackoff.size >= 2000) {
+        const first = metaTagMintBackoff.keys().next().value;
+        if (first) metaTagMintBackoff.delete(first);
+      }
+      metaTagMintBackoff.set(c.mint, now + META_TAG_MINT_BACKOFF_MS);
+      if (err?.status === 429 || /\bHTTP 429\b/.test(String(err?.message || ''))) {
+        metaTagGlobalBackoffUntil = now + META_TAG_429_BACKOFF_MS;
+        console.warn(`[Gemini] meta-tagging hit HTTP 429 (${getGeminiModel()}), pausing globally for 15m`);
+        break;
+      }
       console.warn(`[Gemini] meta-tagging failed (${getGeminiModel()}) for ${c.mint}: ${err?.message || err}`);
     }
   }

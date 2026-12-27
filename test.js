@@ -1285,13 +1285,15 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
     db.prepare("DELETE FROM app_state WHERE key = 'ai_launch_brief'").run();
   }
 
-  const tagNoKey = await runSmartMetaTaggingTick({ apiKey: '' });
+  const tagDefaultOff = await runSmartMetaTaggingTick({ apiKey: 'fake-key' });
+  assert.strictEqual(tagDefaultOff.tagged, 0, 'Meta tagging must be disabled by default even when GEMINI_API_KEY is set');
+  assert.strictEqual(tagDefaultOff.skipped, 'disabled');
+
+  const tagNoKey = await runSmartMetaTaggingTick({ apiKey: '', enabled: true });
   assert.strictEqual(tagNoKey.tagged, 0, 'Missing GEMINI_API_KEY must skip meta tagging');
   assert.strictEqual(tagNoKey.skipped, 'no_api_key');
 
-  setAppState('test_key_50', { ok: true });
-  assert.strictEqual(getAppState('test_key_50')?.value?.ok, true, 'app_state must persist JSON');
-
+  // Verify 60m per-mint backoff + 15m global 429 backoff when explicitly opted in
   processLiveCoinsBatch([{
     mint: 'AiTagMint50',
     name: 'Agentic Dog',
@@ -1302,6 +1304,40 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   }]);
   db.prepare('UPDATE coins SET volume_24h_usd = 1200 WHERE mint = ?').run('AiTagMint50');
   assert(getCoinsNeedingAiTag(10).some(c => c.mint === 'AiTagMint50'), 'Untagged >=$500 coin must be queued');
+
+  const origFetchTag = globalThis.fetch;
+  const origWarnTag = console.warn;
+  const seenPrompts = [];
+  try {
+    console.warn = () => {};
+    const totalEligible = getCoinsNeedingAiTag(25).length;
+    globalThis.fetch = async (_url, init) => {
+      seenPrompts.push(String(init?.body || ''));
+      return { ok: false, status: 500, json: async () => ({ error: { message: 'boom' } }) };
+    };
+    await runSmartMetaTaggingTick({ apiKey: 'fake-tag-key', enabled: true, limit: 25, now: now50 });
+    assert.strictEqual(seenPrompts.length, totalEligible, 'First tick should attempt each eligible coin once');
+    // Within 60m per-mint backoff -> zero retries across all failed mints
+    await runSmartMetaTaggingTick({ apiKey: 'fake-tag-key', enabled: true, limit: 25, now: now50 + 5 * 60 * 1000 });
+    assert.strictEqual(seenPrompts.length, totalEligible, 'Failed mints must stay backed off for 60m');
+    // After 60m -> HTTP 429 breaks loop immediately (1 call) and pauses globally for 15m
+    const before429 = seenPrompts.length;
+    globalThis.fetch = async (_url, init) => {
+      seenPrompts.push(String(init?.body || ''));
+      return { ok: false, status: 429, json: async () => ({ error: { message: 'quota' } }) };
+    };
+    await runSmartMetaTaggingTick({ apiKey: 'fake-tag-key', enabled: true, limit: 25, now: now50 + 61 * 60 * 1000 });
+    assert.strictEqual(seenPrompts.length - before429, 1, 'HTTP 429 must break loop immediately');
+    const hit429Backoff = await runSmartMetaTaggingTick({ apiKey: 'fake-tag-key', enabled: true, now: now50 + 65 * 60 * 1000 });
+    assert.strictEqual(hit429Backoff.skipped, 'backoff_429', 'HTTP 429 must trigger 15m global backoff');
+  } finally {
+    globalThis.fetch = origFetchTag;
+    console.warn = origWarnTag;
+  }
+
+  setAppState('test_key_50', { ok: true });
+  assert.strictEqual(getAppState('test_key_50')?.value?.ok, true, 'app_state must persist JSON');
+
   setCoinAiCategory('AiTagMint50', 'AI & Agents');
   assert(!getCoinsNeedingAiTag(10).some(c => c.mint === 'AiTagMint50'), 'Tagged coin must not be re-queued');
   assert(ALLOWED_AI_CATEGORIES.includes('AI & Agents'));
@@ -1386,6 +1422,15 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
       'User-Agent': 'LaunchBar/1.0'
     });
     assert.strictEqual(okTimeline.status, 200, 'GET /api/timeline with Bearer key must return 200');
+
+    const okBrief = await reqHttp('GET', '/api/ai/launch-brief', {
+      'X-LaunchBar-Key': lbKey,
+      'Accept-Encoding': 'gzip',
+      'User-Agent': 'curl/8.0'
+    });
+    assert.strictEqual(okBrief.status, 200, 'GET /api/ai/launch-brief with X-LaunchBar-Key must return 200');
+    const briefJson = JSON.parse(gunzipSync(okBrief.body).toString('utf8'));
+    assert(briefJson.launchNowVerdict && Array.isArray(briefJson.bestSlots), 'Launch brief must return structured JSON');
 
     // 4. POST routes and /api/tokens (plus /api/coins) must remain blocked even with valid key
     const postAnalytics = await reqHttp('POST', '/api/analytics', { 'X-LaunchBar-Key': lbKey, 'User-Agent': 'LaunchBar/1.0' });
