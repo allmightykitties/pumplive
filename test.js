@@ -2230,5 +2230,50 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   }
 }
 
+// 58. Test devCurrency USD/SOL formatting helper & UI toggle extracted from public/index.html
+{
+  const vm = await import('node:vm');
+  const html58 = fs.readFileSync('public/index.html', 'utf8');
+  assert(html58.includes("toggleDevCurrency()") && html58.includes("pump_dev_currency"), 'UI must include persisted USD/SOL dev toggle');
+  assert(html58.includes("localStorage.removeItem('pump_dev_currency')"), 'Factory Reset must clear pump_dev_currency');
+
+  const startIdx = html58.indexOf('    function getRawLiveSolPrice() {');
+  const endIdx = html58.indexOf('    function getDevTradeMeta(c) {');
+  assert(startIdx > 0 && endIdx > startIdx, 'Must locate formatDevAmount block in public/index.html');
+  const snippet = html58.slice(startIdx, endIdx);
+
+  const ctx = vm.createContext({
+    devCurrency: 'usd',
+    window: { liveSolPriceUsd: 59.17 },
+    lastReadinessData: null
+  });
+  vm.runInContext(snippet, ctx);
+
+  assert.strictEqual(ctx.formatDevAmount(0), '$0');
+  assert.strictEqual(ctx.formatDevAmount(0.0001), '<$0.01');
+  assert.strictEqual(ctx.formatDevAmount(0.0001, { signed: true }), '+$0.00');
+  assert.strictEqual(ctx.formatDevAmount(0.06), '$3.55');
+  assert.strictEqual(ctx.formatDevAmount(0.79), '$46.74');
+  assert.strictEqual(ctx.formatDevAmount(13.8), '$817');
+  assert.strictEqual(ctx.formatDevAmount(20.3), '$1.2K');
+  assert.strictEqual(ctx.formatDevAmount(0.82, { signed: true }), '+$48.52');
+  assert.strictEqual(ctx.formatDevAmount(-0.06, { signed: true }), '-$3.55');
+  assert.strictEqual(ctx.formatDevDual(0.06), '$3.55 (0.06 SOL)');
+
+  // SOL mode
+  ctx.devCurrency = 'sol';
+  assert.strictEqual(ctx.formatDevAmount(0.06), '0.06 SOL');
+  assert.strictEqual(ctx.formatDevAmount(0.82, { signed: true }), '+0.82 SOL');
+  assert.strictEqual(ctx.formatDevAmount(-0.06, { signed: true }), '-0.06 SOL');
+
+  // Missing SOL price falls back gracefully to SOL even when devCurrency is 'usd'
+  ctx.devCurrency = 'usd';
+  ctx.window.liveSolPriceUsd = 0;
+  assert.strictEqual(ctx.formatDevAmount(0.06), '0.06 SOL');
+  assert.strictEqual(ctx.formatDevAmount(-0.06, { signed: true }), '-0.06 SOL');
+  assert.strictEqual(ctx.formatDevDual(0.06), '0.06 SOL');
+  console.log('✓ Test 58 Passed: devCurrency USD/SOL toggle, formatting thresholds, dual tooltip & missing-SOL fallback verified');
+}
+
 console.log('🎉 ALL EXTENDED TESTS PASSED!');
 process.exit(0);

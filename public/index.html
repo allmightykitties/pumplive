@@ -7260,7 +7260,7 @@
       stream: 185,
       vol: 108,
       rewards: 132,
-      dev_launches: 138,
+      dev_launches: 146,
       migrated: 116,
       mcap: 98,
       ath: 98,
@@ -7274,7 +7274,7 @@
       stream: 140,
       vol: 96,
       rewards: 132,
-      dev_launches: 112,
+      dev_launches: 124,
       migrated: 112,
       mcap: 96,
       ath: 96,
@@ -7516,6 +7516,7 @@
         localStorage.removeItem('pump_wrap_mode');
         localStorage.removeItem('pump_col_align');
         localStorage.removeItem('pump_col_valign');
+        localStorage.removeItem('pump_dev_currency');
       } catch (e) {}
       colConfig = { ...defaultCols };
       colOrder.length = 0;
@@ -7526,6 +7527,7 @@
       isTextWrap = true;
       colAlign = 'center';
       colValign = 'middle';
+      devCurrency = 'usd';
       updateTextWrapUI();
       updateDateTimeUI();
       updateColAlignUI();
@@ -9494,6 +9496,7 @@
           `;
         case 'dev_launches': {
           const dActive = devLaunchFilterMode !== 'all';
+          const devUnitLbl = devCurrency.toUpperCase();
           return `
             <th class="th-col-header col-draggable th-resizable" data-col="dev_launches" style="width:${w}px; min-width:${w}px;" title="Tracked launches by this dev wallet">
               <div class="col-header-flex">
@@ -9501,6 +9504,7 @@
                 <span class="col-title-btn" onclick="toggleSort('dev_launches')" title="Sort by Dev Launches">
                   DEV<span class="sort-indicator">${getSortIndicator('dev_launches')}</span>
                 </span>
+                <button type="button" onclick="event.stopPropagation(); toggleDevCurrency()" title="Switch USD / SOL dev amounts" style="background:rgba(148,163,184,0.12); border:1px solid rgba(148,163,184,0.22); color:var(--text-muted); border-radius:4px; font-size:9px; font-weight:800; padding:1px 4px; cursor:pointer; line-height:1.2; flex-shrink:0;">${devUnitLbl}</button>
                 <button class="col-filter-btn ${dActive ? 'active' : ''}" onclick="toggleColPopover(this, event)" title="Filter by Dev Launches">
                   <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
                   ${dActive ? `<span class="col-filter-dot"></span>` : ''}
@@ -10242,11 +10246,64 @@
       });
     }
 
+    let devCurrency = (() => {
+      try {
+        const v = localStorage.getItem('pump_dev_currency');
+        return (v === 'sol' || v === 'usd') ? v : 'usd';
+      } catch (e) { return 'usd'; }
+    })();
+
+    function toggleDevCurrency() {
+      devCurrency = devCurrency === 'usd' ? 'sol' : 'usd';
+      try { localStorage.setItem('pump_dev_currency', devCurrency); } catch (e) {}
+      renderCurrentView(false);
+    }
+
+    function getRawLiveSolPrice() {
+      const p = Number(window.liveSolPriceUsd || lastReadinessData?.signals?.find(s => s.key === 'macro')?.meta?.sol_price || 0);
+      return Number.isFinite(p) && p > 0 ? p : 0;
+    }
+
     function formatSolCompact(val) {
       const n = Number(val);
       if (!Number.isFinite(n) || Math.abs(n) < 0.0001) return '0';
       if (Math.abs(n) < 0.01) return n.toFixed(3);
       return Math.abs(n) < 10 ? n.toFixed(2) : n.toFixed(1);
+    }
+
+    function formatDevAmount(solVal, { signed = false, compact = true } = {}) {
+      if (solVal === null || solVal === undefined || solVal === '') return '';
+      const sol = Number(solVal);
+      if (!Number.isFinite(sol)) return '';
+      const solPrice = getRawLiveSolPrice();
+      const useUsd = devCurrency === 'usd' && solPrice > 0;
+      if (!useUsd) {
+        const absSol = Math.abs(sol);
+        const sign = signed ? (sol < -0.00005 ? '-' : '+') : (sol < -0.00005 ? '-' : '');
+        return `${sign}${formatSolCompact(absSol)} SOL`;
+      }
+      const usd = sol * solPrice;
+      const absUsd = Math.abs(usd);
+      if (absUsd < 0.0001) return signed ? '+$0.00' : '$0';
+      const sign = signed ? (usd < 0 ? '-' : '+') : (usd < 0 ? '-' : '');
+      if (absUsd < 0.01) return signed ? `${sign}$0.00` : '<$0.01';
+      if (absUsd < 100) return `${sign}$${absUsd.toFixed(2)}`;
+      if (absUsd < 1000) return `${sign}$${Math.round(absUsd)}`;
+      return compact ? `${sign}$${(absUsd / 1000).toFixed(1)}K` : `${sign}$${Math.round(absUsd).toLocaleString('en-US')}`;
+    }
+
+    function formatDevDual(solVal, { signed = false, solPrice = getRawLiveSolPrice() } = {}) {
+      const sol = Number(solVal);
+      if (!Number.isFinite(sol)) return '';
+      const sign = signed ? (sol < -0.00005 ? '-' : '+') : (sol < -0.00005 ? '-' : '');
+      const solStr = `${sign}${formatSolCompact(Math.abs(sol))} SOL`;
+      if (!(solPrice > 0)) return solStr;
+      const prevUnit = devCurrency;
+      devCurrency = 'usd';
+      let usdStr = '';
+      try { usdStr = formatDevAmount(sol, { signed, compact: true }); }
+      finally { devCurrency = prevUnit; }
+      return `${usdStr} (${solStr})`;
     }
 
     function getDevTradeMeta(c) {
@@ -10257,31 +10314,28 @@
       const pnlSol = numOrNull(c?.devPnlSol ?? c?.dev_pnl_sol);
       const tradeStatus = c?.devTradeStatus ?? c?.dev_trade_status ?? null;
       const hasSell = totalSellSol !== null && totalSellSol > 0 && pnlSol !== null;
-      const solPrice = getLiveSolPrice();
+      const solPrice = getRawLiveSolPrice();
       const rw = calcCoinCreatorRewards(c, currentTf);
       const estFeesSol = rw?.tier?.eligible ? Number(rw.sol || 0) : 0;
       const estFeesUsd = rw?.tier?.eligible ? Number(rw.usd || 0) : 0;
       const lines = [getDevTrackRecord(c).summary];
-      if (initSol !== null && initSol >= 0) lines.push(`Init Buy: ${formatSolCompact(initSol)} SOL`);
+      if (initSol !== null && initSol >= 0) lines.push(`Init Buy: ${formatDevDual(initSol, { solPrice })}`);
       if (totalBuySol !== null || totalSellSol !== null) {
-        lines.push(`Total Buy: ${formatSolCompact(totalBuySol ?? 0)} SOL · Sold: ${formatSolCompact(totalSellSol ?? 0)} SOL`);
+        lines.push(`Total Buy: ${formatDevDual(totalBuySol ?? 0, { solPrice })} · Sold: ${formatDevDual(totalSellSol ?? 0, { solPrice })}`);
       }
       if (hasSell) {
-        const sign = pnlSol >= 0 ? '+' : '';
-        const pnlUsd = pnlSol * solPrice;
-        lines.push(`Trade P&L: ${sign}${formatSolCompact(pnlSol)} SOL (${pnlUsd >= 0 ? '+' : '-'}${formatUsd(Math.abs(pnlUsd))})`);
+        lines.push(`Trade P&L: ${formatDevDual(pnlSol, { signed: true, solPrice })}`);
       } else if (tradeStatus === 'holding') {
         lines.push('Trade P&L: Holding (0 sold)');
       } else if (tradeStatus === 'no_buy') {
         lines.push('Trade P&L: No dev buy');
       }
       if (estFeesSol > 0) {
-        lines.push(`Est. Creator Fees: +${formatSolCompact(estFeesSol)} SOL (+${formatUsd(estFeesUsd)})`);
+        lines.push(`Est. Creator Fees: ${formatDevDual(estFeesSol, { signed: true, solPrice })}`);
       }
       if (hasSell || estFeesSol > 0) {
         const combinedSol = (hasSell ? pnlSol : 0) + estFeesSol;
-        const combinedUsd = combinedSol * solPrice;
-        lines.push(`Combined Est. Net: ${combinedSol >= 0 ? '+' : ''}${formatSolCompact(combinedSol)} SOL (${combinedUsd >= 0 ? '+' : '-'}${formatUsd(Math.abs(combinedUsd))})`);
+        lines.push(`Combined Est. Net: ${formatDevDual(combinedSol, { signed: true, solPrice })}`);
       }
       return { initSol, totalBuySol, totalSellSol, pnlSol, tradeStatus, hasSell, estFeesSol, estFeesUsd, solPrice, tooltip: lines.join('\n') };
     }
@@ -10291,21 +10345,21 @@
       if (raw === null || raw === undefined || raw === '') return '';
       const sol = Number(raw);
       if (!Number.isFinite(sol) || sol < 0) return '';
-      const solStr = formatSolCompact(sol);
+      const amtStr = formatDevAmount(sol);
+      const tipAmt = formatDevDual(sol);
       let bg = 'rgba(16,185,129,0.14)', color = '#34d399', border = 'rgba(16,185,129,0.34)';
       if (sol > 1.0) { bg = 'rgba(245,158,11,0.15)'; color = '#fbbf24'; border = 'rgba(245,158,11,0.38)'; }
       else if (sol > 0.5) { bg = 'rgba(56,189,248,0.14)'; color = '#38bdf8'; border = 'rgba(56,189,248,0.34)'; }
       const tier = sol <= 0.5 ? 'Micro' : (sol <= 1.0 ? 'Small' : 'Heavy');
-      return `<span title="${tier}-dev initial buy: ${solStr} SOL" style="display:inline-flex; align-items:center; font-family:ui-monospace,monospace; font-size:9.5px; font-weight:700; padding:1px 5px; border-radius:4px; background:${bg}; color:${color}; border:1px solid ${border}; white-space:nowrap; font-variant-numeric:tabular-nums;">${prefix} ${solStr} SOL</span>`;
+      return `<span title="${tier}-dev initial buy: ${escapeHtml(tipAmt)}" style="display:inline-flex; align-items:center; font-family:ui-monospace,monospace; font-size:9.5px; font-weight:700; padding:1px 5px; border-radius:4px; background:${bg}; color:${color}; border:1px solid ${border}; white-space:nowrap; font-variant-numeric:tabular-nums;">${prefix} ${amtStr}</span>`;
     }
 
     function renderDevTradeOutcomeHtml(c, compact = false) {
       const m = getDevTradeMeta(c);
       if (m.hasSell) {
-        const sign = m.pnlSol >= 0 ? '+' : '';
         const color = m.pnlSol >= 0 ? '#34d399' : '#f87171';
-        const soldSub = !compact ? `<span style="color:#64748b; font-size:9px; font-weight:600;">Sold ${formatSolCompact(m.totalSellSol)}</span>` : '';
-        return `<span title="${escapeHtml(m.tooltip)}" style="display:inline-flex; align-items:center; gap:4px; font-family:ui-monospace,monospace; font-size:10px; font-weight:700; white-space:nowrap; font-variant-numeric:tabular-nums;"><span style="color:${color};">${sign}${formatSolCompact(m.pnlSol)} SOL</span>${soldSub}</span>`;
+        const soldSub = !compact ? `<span style="color:#64748b; font-size:9px; font-weight:600;">Sold ${formatDevAmount(m.totalSellSol)}</span>` : '';
+        return `<span title="${escapeHtml(m.tooltip)}" style="display:inline-flex; align-items:center; gap:4px; font-family:ui-monospace,monospace; font-size:10px; font-weight:700; white-space:nowrap; font-variant-numeric:tabular-nums;"><span style="color:${color};">${formatDevAmount(m.pnlSol, { signed: true })}</span>${soldSub}</span>`;
       }
       if (m.tradeStatus === 'holding') {
         return `<span title="${escapeHtml(m.tooltip)}" style="display:inline-flex; align-items:center; font-size:9.5px; font-weight:700; padding:1px 5px; border-radius:4px; background:rgba(148,163,184,0.12); color:#94a3b8; border:1px solid rgba(148,163,184,0.22); white-space:nowrap;">Holding</span>`;
@@ -11692,11 +11746,10 @@
             const dm = getDevTradeMeta(c);
             if (dm.initSol === null && dm.totalBuySol === null && dm.totalSellSol === null && !dm.tradeStatus) return '';
             const netSol = (dm.hasSell ? dm.pnlSol : 0) + dm.estFeesSol;
-            const netUsd = netSol * dm.solPrice;
             const pnlPart = dm.hasSell
-              ? `<span style="color:${dm.pnlSol >= 0 ? '#34d399' : '#f87171'}; font-weight:700;">${dm.pnlSol >= 0 ? '+' : ''}${formatSolCompact(dm.pnlSol)} SOL (${dm.pnlSol >= 0 ? '+' : '-'}${formatUsd(Math.abs(dm.pnlSol * dm.solPrice))})</span>`
+              ? `<span style="color:${dm.pnlSol >= 0 ? '#34d399' : '#f87171'}; font-weight:700;">${escapeHtml(formatDevDual(dm.pnlSol, { signed: true, solPrice: dm.solPrice }))}</span>`
               : (dm.tradeStatus === 'holding' ? '<span>Holding</span>' : '<span>No Buy</span>');
-            return `<div style="font-size:11px; color:var(--text-muted); margin-top:4px; font-variant-numeric:tabular-nums; font-family:ui-monospace,monospace;">Dev Trades: Init <strong>${formatSolCompact(dm.initSol ?? 0)}</strong> &middot; Buy <strong>${formatSolCompact(dm.totalBuySol ?? 0)}</strong> &middot; Sold <strong>${formatSolCompact(dm.totalSellSol ?? 0)}</strong> &middot; P&amp;L ${pnlPart}${(dm.hasSell || dm.estFeesSol > 0) ? ` &middot; Est. Net <strong style="color:${netSol >= 0 ? '#34d399' : '#f87171'};">${netSol >= 0 ? '+' : ''}${formatSolCompact(netSol)} SOL (${netSol >= 0 ? '+' : '-'}${formatUsd(Math.abs(netUsd))})</strong>` : ''}</div>`;
+            return `<div style="font-size:11px; color:var(--text-muted); margin-top:4px; font-variant-numeric:tabular-nums; font-family:ui-monospace,monospace;">Dev Trades: Init <strong>${escapeHtml(formatDevAmount(dm.initSol ?? 0))}</strong> &middot; Buy <strong>${escapeHtml(formatDevAmount(dm.totalBuySol ?? 0))}</strong> &middot; Sold <strong>${escapeHtml(formatDevAmount(dm.totalSellSol ?? 0))}</strong> &middot; P&amp;L ${pnlPart}${(dm.hasSell || dm.estFeesSol > 0) ? ` &middot; Est. Net <strong style="color:${netSol >= 0 ? '#34d399' : '#f87171'};">${escapeHtml(formatDevDual(netSol, { signed: true, solPrice: dm.solPrice }))}</strong>` : ''}</div>`;
           })()}
           <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:4px; font-size:12px;">
             ${c.social_twitter ? `<a href="${c.social_twitter}" target="_blank" rel="noopener noreferrer" style="color:var(--accent-cyan);">𝕏 Twitter ↗</a>` : ''}
