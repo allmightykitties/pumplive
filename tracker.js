@@ -9,7 +9,7 @@ import {
   getMintsForDevBuyCheck,
   getMintsForDevSellRefresh,
   saveDevTradeSummary,
-  touchDevPnlCheckedAt
+  markDevBuyCapped
 } from './db.js';
 
 const PUMP_LIVE_URL = 'https://frontend-api-v3.pump.fun/coins/currently-live';
@@ -373,18 +373,12 @@ export async function fetchDevTradesSummary(mint, creatorWallet, createdTimestam
         devBuyBackoffUntil = Date.now() + 60000;
         return null;
       }
-      if (!res.ok) {
-        if (page === 0) return null;
-        break;
-      }
+      if (!res.ok) return null;
       const payload = await res.json();
       const pageTrades = Array.isArray(payload)
         ? payload
         : (Array.isArray(payload?.trades) ? payload.trades : null);
-      if (!pageTrades) {
-        if (page === 0) return null;
-        break;
-      }
+      if (!pageTrades) return null;
       if (page === 0 && pageTrades.length === 0) {
         return { initialBuySol: 0, totalBuySol: 0, totalSellSol: 0, pnlSol: null, tradeStatus: 'no_buy' };
       }
@@ -406,7 +400,9 @@ export async function fetchDevTradesSummary(mint, creatorWallet, createdTimestam
         await new Promise(resolve => setTimeout(resolve, 150));
       }
     }
-    return parseDevTradesSummary(allTrades, creatorWallet, createdTimestamp, { hasMore, pageLimit });
+    const parsed = parseDevTradesSummary(allTrades, creatorWallet, createdTimestamp, { hasMore, pageLimit });
+    if (!parsed && hasMore) return { capped: true };
+    return parsed;
   } catch {
     // Leave NULL on network/API failure so it can retry later
     return null;
@@ -415,7 +411,7 @@ export async function fetchDevTradesSummary(mint, creatorWallet, createdTimestam
 
 export async function fetchDevInitialBuySol(mint, creatorWallet, createdTimestamp = 0) {
   const summary = await fetchDevTradesSummary(mint, creatorWallet, createdTimestamp);
-  return summary ? summary.initialBuySol : null;
+  return summary && !summary.capped ? summary.initialBuySol : null;
 }
 
 export async function updateDevInitialBuys({ batchSize = 8, refreshBatchSize = 3 } = {}) {
@@ -424,6 +420,7 @@ export async function updateDevInitialBuys({ batchSize = 8, refreshBatchSize = 3
   isPollingDevBuy = true;
   let saved = 0;
   let refreshed = 0;
+  let capped = 0;
   try {
     const freshRows = getMintsForDevBuyCheck(batchSize, now).map(r => ({ ...r, isRefresh: false }));
     const seen = new Set(freshRows.map(r => r.mint));
@@ -435,20 +432,23 @@ export async function updateDevInitialBuys({ batchSize = 8, refreshBatchSize = 3
       if (Date.now() < devBuyBackoffUntil) break;
       const r = queue[i];
       const summary = await fetchDevTradesSummary(r.mint, r.creator, r.created_timestamp);
-      if (summary) {
+      if (summary?.capped) {
+        markDevBuyCapped(r.mint, Date.now());
+        capped++;
+      } else if (summary) {
         saveDevTradeSummary(r.mint, summary, Date.now());
         saved++;
         if (r.isRefresh) refreshed++;
-      } else if (r.isRefresh && Date.now() >= devBuyBackoffUntil) {
-        // Avoid spinning the same >200-trade holding coin every cycle without fabricating P&L
-        touchDevPnlCheckedAt(r.mint, Date.now());
       }
       if (i + 1 < queue.length) {
         await new Promise(resolve => setTimeout(resolve, 250));
       }
     }
-    if (saved > 0) {
-      console.log(`[Tracker] DevBuy batch updated ${saved} coin${saved === 1 ? '' : 's'}${refreshed > 0 ? ` (${refreshed} sell-refresh)` : ''}`);
+    if (saved > 0 || capped > 0) {
+      const notes = [];
+      if (refreshed > 0) notes.push(`${refreshed} sell-refresh`);
+      if (capped > 0) notes.push(`${capped} capped`);
+      console.log(`[Tracker] DevBuy batch updated ${saved} coin${saved === 1 ? '' : 's'}${notes.length > 0 ? ` (${notes.join(', ')})` : ''}`);
     }
   } finally {
     isPollingDevBuy = false;

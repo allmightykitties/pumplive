@@ -278,6 +278,13 @@ export function saveDevTradeSummary(mint, summary, now = Date.now()) {
   return true;
 }
 
+export function markDevBuyCapped(mint, now = Date.now()) {
+  if (!mint) return false;
+  db.prepare('UPDATE coins SET dev_buy_checked_at = ?, dev_pnl_updated_at = ? WHERE mint = ?')
+    .run(now, now, mint);
+  return true;
+}
+
 export function touchDevPnlCheckedAt(mint, now = Date.now()) {
   if (!mint) return;
   db.prepare('UPDATE coins SET dev_pnl_updated_at = ? WHERE mint = ?').run(now, mint);
@@ -291,24 +298,32 @@ export function getMintsForDevSellRefresh(limit = 4, now = Date.now()) {
   return db.prepare(`
     SELECT mint, creator, created_timestamp
     FROM coins
-    WHERE dev_buy_checked_at IS NOT NULL
-      AND dev_trade_status = 'holding'
-      AND COALESCE(dev_total_sell_sol, 0) = 0
-      AND creator IS NOT NULL AND TRIM(creator) != ''
+    WHERE creator IS NOT NULL AND TRIM(creator) != ''
       AND (
-        ((is_currently_live = 0 OR is_currently_live IS NULL)
-          AND stream_ended_at IS NOT NULL
-          AND ${endedMsSql} >= ?
-          AND COALESCE(dev_pnl_updated_at, 0) < ${endedMsSql})
-        OR (${createdMsSql} BETWEEN ? AND ?
-          AND COALESCE(dev_pnl_updated_at, 0) <= ?)
+        (dev_initial_buy_sol IS NOT NULL
+          AND dev_trade_status IS NULL
+          AND dev_pnl_updated_at IS NULL)
+        OR (
+          dev_buy_checked_at IS NOT NULL
+          AND dev_trade_status = 'holding'
+          AND COALESCE(dev_total_sell_sol, 0) = 0
+          AND (
+            ((is_currently_live = 0 OR is_currently_live IS NULL)
+              AND stream_ended_at IS NOT NULL
+              AND ${endedMsSql} >= ?
+              AND COALESCE(dev_pnl_updated_at, 0) < ${endedMsSql})
+            OR (${createdMsSql} BETWEEN ? AND ?
+              AND COALESCE(dev_pnl_updated_at, 0) <= ?)
+          )
+        )
       )
     ORDER BY
       CASE
+        WHEN dev_initial_buy_sol IS NOT NULL AND dev_trade_status IS NULL THEN 0
         WHEN (is_currently_live = 0 OR is_currently_live IS NULL)
           AND stream_ended_at IS NOT NULL
           AND COALESCE(dev_pnl_updated_at, 0) < ${endedMsSql}
-        THEN 0 ELSE 1
+        THEN 1 ELSE 2
       END ASC,
       COALESCE(dev_pnl_updated_at, 0) ASC
     LIMIT ?

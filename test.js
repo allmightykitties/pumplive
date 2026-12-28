@@ -2121,5 +2121,114 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   }
 }
 
+// 57. Test >200-trade capped queue unblocking & legacy dev_trade_status backfill
+{
+  const { getMintsForDevBuyCheck, getMintsForDevSellRefresh, saveDevInitialBuy, markDevBuyCapped } = await import('./db.js');
+  const { fetchDevTradesSummary, updateDevInitialBuys } = await import('./tracker.js');
+
+  const now57 = Date.now();
+  const mints57 = ['CapMega57', 'LegacyBackfill57', 'TransientErr57'];
+  const ins57 = db.prepare(`
+    INSERT OR REPLACE INTO coins (mint, symbol, name, creator, created_timestamp, market_cap_usd, ath_market_cap, volume_24h_usd, is_currently_live, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+  `);
+  const origFetch57 = globalThis.fetch;
+  try {
+    ins57.run('CapMega57', 'CM57', 'Mega', 'DevM57', now57 - 3600000, 50000, 60000, 20000, now57);
+    ins57.run('LegacyBackfill57', 'LB57', 'Legacy', 'DevL57', now57 - 7200000, 10000, 15000, 2000, now57);
+    ins57.run('TransientErr57', 'TE57', 'Transient', 'DevT57', now57 - 1800000, 8000, 9000, 1000, now57);
+    saveDevInitialBuy('LegacyBackfill57', 0.1, now57 - 3600000);
+
+    // 1. Legacy row (dev_initial_buy_sol = 0.1, dev_trade_status = NULL) must be prioritized in refresh queue
+    const refreshQueue57 = getMintsForDevSellRefresh(10, now57);
+    assert.strictEqual(refreshQueue57[0]?.mint, 'LegacyBackfill57', 'Legacy row with NULL dev_trade_status must queue first');
+
+    // 2. >200-trade capped response returns { capped: true }, while transient 500 returns null
+    let pageCalls = 0;
+    globalThis.fetch = async (url) => {
+      if (String(url).includes('CapMega57')) {
+        pageCalls++;
+        const trades = Array.from({ length: 50 }, (_, i) => ({
+          side: 'buy', trader: { address: `W${pageCalls}_${i}` }, valueNative: '0.1', blockTimeMs: now57 - i * 1000
+        }));
+        return { ok: true, status: 200, json: async () => ({ trades, cursor: `cur-${pageCalls}` }) };
+      }
+      if (String(url).includes('TransientErr57')) {
+        return { ok: false, status: 500, json: async () => ({}) };
+      }
+      return { ok: true, status: 200, json: async () => ({ trades: [] }) };
+    };
+
+    const cappedRes = await fetchDevTradesSummary('CapMega57', 'DevM57', now57 - 3600000);
+    assert.deepStrictEqual(cappedRes, { capped: true }, '>200-trade cap without reaching launch window must return { capped: true }');
+    assert.strictEqual(pageCalls, 4, 'Should fetch all 4 pages before declaring capped');
+
+    const errRes = await fetchDevTradesSummary('TransientErr57', 'DevT57', now57 - 1800000);
+    assert.strictEqual(errRes, null, 'HTTP 500 must return null so coin retries later');
+
+    // 3. HTTP 500 on page 2 must return null, NOT { capped: true }
+    let p2 = 0;
+    globalThis.fetch = async () => {
+      p2++;
+      if (p2 === 2) return { ok: false, status: 502, json: async () => ({}) };
+      const trades = Array.from({ length: 50 }, (_, i) => ({
+        side: 'buy', trader: { address: `X${i}` }, valueNative: '0.1', blockTimeMs: now57 - i * 1000
+      }));
+      return { ok: true, status: 200, json: async () => ({ trades, cursor: 'next' }) };
+    };
+    assert.strictEqual(await fetchDevTradesSummary('CapMega57', 'DevM57', now57 - 3600000), null, 'Page-2 502 must stay transient null');
+
+    // 4. updateDevInitialBuys marks capped coin checked with all P&L/buy columns strictly NULL & removes from queue
+    globalThis.fetch = async (url) => {
+      if (String(url).includes('CapMega57')) {
+        const trades = Array.from({ length: 50 }, (_, i) => ({
+          side: 'buy', trader: { address: `W${i}` }, valueNative: '0.1', blockTimeMs: now57 - i * 1000
+        }));
+        return { ok: true, status: 200, json: async () => ({ trades, cursor: 'more' }) };
+      }
+      if (String(url).includes('LegacyBackfill57')) {
+        return { ok: true, status: 200, json: async () => ({ trades: [{ side: 'buy', trader: { address: 'DevL57' }, valueNative: '0.1', blockTimeMs: now57 - 7200000 }] }) };
+      }
+      return { ok: false, status: 500, json: async () => ({}) };
+    };
+    const origLog57 = console.log;
+    try {
+      console.log = () => {};
+      await updateDevInitialBuys({ batchSize: 10, refreshBatchSize: 5 });
+    } finally {
+      console.log = origLog57;
+    }
+
+    const capRow = db.prepare('SELECT dev_buy_checked_at, dev_pnl_updated_at, dev_initial_buy_sol, dev_buy_tier, dev_total_buy_sol, dev_total_sell_sol, dev_pnl_sol, dev_trade_status FROM coins WHERE mint = ?').get('CapMega57');
+    assert(capRow.dev_buy_checked_at > 0 && capRow.dev_pnl_updated_at > 0, 'Capped coin must stamp checked_at and pnl_updated_at');
+    assert.strictEqual(capRow.dev_initial_buy_sol, null);
+    assert.strictEqual(capRow.dev_buy_tier, null);
+    assert.strictEqual(capRow.dev_total_buy_sol, null);
+    assert.strictEqual(capRow.dev_total_sell_sol, null);
+    assert.strictEqual(capRow.dev_pnl_sol, null);
+    assert.strictEqual(capRow.dev_trade_status, null);
+
+    const nextFresh57 = getMintsForDevBuyCheck(50, now57).map(r => r.mint);
+    assert(!nextFresh57.includes('CapMega57'), 'Capped coin must NOT be re-selected by getMintsForDevBuyCheck');
+    assert(nextFresh57.includes('TransientErr57'), 'Transient 500 coin must remain in getMintsForDevBuyCheck');
+
+    const legRow = db.prepare('SELECT dev_trade_status, dev_total_buy_sol, dev_pnl_sol FROM coins WHERE mint = ?').get('LegacyBackfill57');
+    assert.strictEqual(legRow.dev_trade_status, 'holding', 'Legacy row must be backfilled cleanly');
+    assert.strictEqual(legRow.dev_total_buy_sol, 0.1);
+    assert.strictEqual(legRow.dev_pnl_sol, null);
+
+    // Direct markDevBuyCapped on a legacy row leaves dev_initial_buy_sol intact while stopping infinite requeue
+    db.prepare('UPDATE coins SET dev_trade_status = NULL, dev_pnl_updated_at = NULL WHERE mint = ?').run('LegacyBackfill57');
+    assert(getMintsForDevSellRefresh(10, now57).some(r => r.mint === 'LegacyBackfill57'));
+    markDevBuyCapped('LegacyBackfill57', now57);
+    assert(!getMintsForDevSellRefresh(10, now57).some(r => r.mint === 'LegacyBackfill57'));
+    console.log('✓ Test 57 Passed: >200-trade capped unblocking, transient error retry & legacy dev_trade_status backfill verified');
+  } finally {
+    globalThis.fetch = origFetch57;
+    const del = db.prepare('DELETE FROM coins WHERE mint = ?');
+    for (const m of mints57) del.run(m);
+  }
+}
+
 console.log('🎉 ALL EXTENDED TESTS PASSED!');
 process.exit(0);
