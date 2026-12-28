@@ -183,7 +183,10 @@ const newCols = [
   ['vol_delta_24_120', 'REAL DEFAULT NULL'],
   ['vol_delta_24_168', 'REAL DEFAULT NULL'],
   ['peak_observed_volume', 'REAL DEFAULT 0'],
-  ['ai_category', 'TEXT DEFAULT NULL']
+  ['ai_category', 'TEXT DEFAULT NULL'],
+  ['dev_initial_buy_sol', 'REAL DEFAULT NULL'],
+  ['dev_buy_tier', 'TEXT DEFAULT NULL'],
+  ['dev_buy_checked_at', 'INTEGER DEFAULT NULL']
 ];
 for (const [col, type] of newCols) {
   if (!existingCols.has(col)) {
@@ -191,6 +194,63 @@ for (const [col, type] of newCols) {
       db.exec(`ALTER TABLE coins ADD COLUMN ${col} ${type}`);
     } catch {}
   }
+}
+try {
+  db.exec('CREATE INDEX IF NOT EXISTS idx_coins_dev_buy_tier ON coins(dev_buy_tier, created_timestamp DESC)');
+} catch {}
+
+export function classifyDevBuyTier(sol) {
+  if (sol === null || sol === undefined || sol === '') return null;
+  const n = Number(sol);
+  if (!Number.isFinite(n) || n < 0) return null;
+  if (n <= 0.5) return 'micro';
+  if (n <= 1.0) return 'small';
+  return 'heavy';
+}
+
+export function normalizeDevCohort(raw) {
+  const v = String(raw || '').trim().toLowerCase();
+  if (v === 'micro' || v === 'all') return v;
+  return 'small';
+}
+
+export function matchesDevCohort(row, cohort = 'small') {
+  const c = normalizeDevCohort(cohort);
+  if (c === 'all') return true;
+  const sol = row?.dev_initial_buy_sol;
+  if (sol === null || sol === undefined) return false;
+  const n = Number(sol);
+  if (!Number.isFinite(n) || n < 0) return false;
+  return c === 'micro' ? n <= 0.5 : n <= 1.0;
+}
+
+export function saveDevInitialBuy(mint, solAmount, now = Date.now()) {
+  if (!mint || solAmount === null || solAmount === undefined) return false;
+  const n = Number(solAmount);
+  if (!Number.isFinite(n) || n < 0) return false;
+  const rounded = Math.round(n * 10000) / 10000;
+  const tier = classifyDevBuyTier(rounded);
+  db.prepare('UPDATE coins SET dev_initial_buy_sol = ?, dev_buy_tier = ?, dev_buy_checked_at = ? WHERE mint = ?')
+    .run(rounded, tier, now, mint);
+  return true;
+}
+
+export function getMintsForDevBuyCheck(limit = 6, now = Date.now()) {
+  const cutoff12h = now - 12 * 3600 * 1000;
+  return db.prepare(`
+    SELECT mint, creator, created_timestamp
+    FROM coins
+    WHERE dev_buy_checked_at IS NULL
+      AND creator IS NOT NULL AND TRIM(creator) != ''
+    ORDER BY
+      CASE
+        WHEN (created_timestamp >= ? OR (created_timestamp < 10000000000 AND created_timestamp * 1000 >= ?)) THEN 0
+        WHEN (market_cap_usd >= 3000 OR ath_market_cap >= 3000 OR volume_24h_usd >= 300 OR is_migrated = 1) THEN 1
+        ELSE 2
+      END ASC,
+      (CASE WHEN created_timestamp < 10000000000 THEN created_timestamp * 1000 ELSE created_timestamp END) DESC
+    LIMIT ?
+  `).all(cutoff12h, cutoff12h, Math.max(1, limit));
 }
 
 // Reconcile any legacy coins that ended but have stream_ended_at IS NULL
@@ -1145,6 +1205,8 @@ export function queryCoins({
   min_vol = null,
   migrated = 'all',
   hide_repeat_devs = false,
+  devCohort = 'all',
+  dev_cohort = null,
   limit = null,
   offset = 0
 } = {}) {
@@ -1198,6 +1260,13 @@ export function queryCoins({
   const hideRepeatDevs = hide_repeat_devs === true || hide_repeat_devs === '1' || hide_repeat_devs === 'true';
   if (hideRepeatDevs) {
     whereClauses.push('COALESCE(ds.dev_launch_count, 0) < 5');
+  }
+
+  const cohortRaw = String(devCohort || dev_cohort || 'all').trim().toLowerCase();
+  if (cohortRaw === 'micro') {
+    whereClauses.push('c.dev_initial_buy_sol IS NOT NULL AND c.dev_initial_buy_sol <= 0.5');
+  } else if (cohortRaw === 'small') {
+    whereClauses.push('c.dev_initial_buy_sol IS NOT NULL AND c.dev_initial_buy_sol <= 1.0');
   }
 
   const whereStr = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
@@ -1309,6 +1378,8 @@ export function queryCoins({
     ${devStatsCte}
     SELECT c.*,
       c.creator as dev_wallet,
+      c.dev_initial_buy_sol as devInitialBuySol,
+      c.dev_buy_tier as devBuyTier,
       COALESCE(ds.dev_launch_count, CASE WHEN c.creator IS NOT NULL AND TRIM(c.creator) != '' THEN 1 ELSE 0 END) as devLaunchCount,
       COALESCE(ds.dev_grad_count, 0) as devGradCount,
       COALESCE(ds.dev_best_ath_mcap, 0) as devBestAthMcap,
@@ -1509,13 +1580,14 @@ function blendActiveMedian(recArr, oldArr) {
 const ANALYTICS_CACHE = new Map();
 const ANALYTICS_CACHE_TTL_MS = 45000;
 
-export function getAnalytics(timeframeInput = 'all', nowArg = undefined, { tzOffsetMin = 0, dateStr = '', weighted = false } = {}) {
+export function getAnalytics(timeframeInput = 'all', nowArg = undefined, { tzOffsetMin = 0, dateStr = '', weighted = false, devCohort = 'small' } = {}) {
   const tfRaw = String(timeframeInput || 'all').toLowerCase();
   const timeframe = weighted ? 'all' : (Object.prototype.hasOwnProperty.call(TIMEFRAME_DAYS, tfRaw) ? tfRaw : 'all');
+  const normDevCohort = normalizeDevCohort(devCohort);
   const validDate = /^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || '').trim()) ? String(dateStr).trim() : '';
   const useCache = nowArg === undefined && process.env.DATABASE_PATH !== ':memory:';
   const now = nowArg !== undefined ? nowArg : Date.now();
-  const cacheKey = `${timeframe}:${tzOffsetMin}:${validDate}:${weighted ? 'w' : 's'}`;
+  const cacheKey = `${timeframe}:${tzOffsetMin}:${validDate}:${weighted ? 'w' : 's'}:${normDevCohort}`;
   if (useCache) {
     const cached = ANALYTICS_CACHE.get(cacheKey);
     if (cached && (now - cached.ts) < ANALYTICS_CACHE_TTL_MS) {
@@ -1552,13 +1624,14 @@ export function getAnalytics(timeframeInput = 'all', nowArg = undefined, { tzOff
 
   const globalStats = getStats(now);
 
-  const coins = db.prepare(`
+  const rawCoins = db.prepare(`
     SELECT
       mint, name, symbol, description, livestream_title, image_uri, created_timestamp, is_currently_live,
       first_seen_live_at, last_seen_live_at,
       is_migrated, market_cap_usd, ath_market_cap, volume_24h_usd,
       volume_1h_usd, volume_7d_usd, peak_observed_volume, total_stream_duration_sec, num_participants, peak_participants,
       initial_mcap_usd, social_twitter, social_telegram, social_website,
+      dev_initial_buy_sol, dev_buy_tier,
       CASE
         WHEN initial_mcap_usd > 0 THEN ROUND(((market_cap_usd - initial_mcap_usd) / initial_mcap_usd) * 100, 2)
         ELSE 0
@@ -1566,6 +1639,58 @@ export function getAnalytics(timeframeInput = 'all', nowArg = undefined, { tzOff
     FROM coins
     ${whereClause}
   `).all();
+
+  const devBuyTotalCount = rawCoins.length;
+  const devBuyCheckedCount = rawCoins.filter(c => c.dev_initial_buy_sol !== null && c.dev_initial_buy_sol !== undefined).length;
+  const devBuyCoveragePct = devBuyTotalCount > 0 ? Number(((devBuyCheckedCount / devBuyTotalCount) * 100).toFixed(1)) : 0;
+  // Wait until >=10% of the window is checked before strictly hiding NULL historical rows
+  const devCohortFallbackActive = normDevCohort !== 'all' && (devBuyTotalCount === 0 || devBuyCoveragePct < 10);
+  const coins = (normDevCohort === 'all' || devCohortFallbackActive)
+    ? rawCoins
+    : rawCoins.filter(c => matchesDevCohort(c, normDevCohort));
+
+  // Per-hour & per-(dow,hour) heavy-dev (>1 SOL) trap metrics computed over ALL coins in the timeframe
+  const hourlyAllBreakouts5k = Array(24).fill(0);
+  const hourlyHeavyBreakouts5k = Array(24).fill(0);
+  const hourlyExcludedHeavy = Array(24).fill(0);
+  const hourlySmallBreakouts5k = Array(24).fill(0);
+  const dowAllBreakouts5k = Array.from({ length: 7 }, () => Array(24).fill(0));
+  const dowHeavyBreakouts5k = Array.from({ length: 7 }, () => Array(24).fill(0));
+  const dowExcludedHeavy = Array.from({ length: 7 }, () => Array(24).fill(0));
+  const dowSmallBreakouts5k = Array.from({ length: 7 }, () => Array(24).fill(0));
+  for (const rc of rawCoins) {
+    const rts = normalizeTsMs(rc.created_timestamp);
+    if (rts <= 0) continue;
+    const rd = new Date(rts);
+    if (isNaN(rd.getTime())) continue;
+    const rh = rd.getUTCHours();
+    const rdLocal = new Date(rts + tzOffsetMin * 60000);
+    const lDow = rdLocal.getUTCDay();
+    const lH = rdLocal.getUTCHours();
+    const rVol24 = Number(rc.volume_24h_usd || 0);
+    const rVol7d = Math.max(Number(rc.volume_7d_usd || 0), rVol24);
+    const rVolAll = Math.max(Number(rc.peak_observed_volume || 0), rVol7d, rVol24);
+    const rVol = (timeframe === '24h' || validDate) ? rVol24 : ((timeframe === '3d' || timeframe === '7d') ? rVol7d : rVolAll);
+    const rPeakMc = Math.max(Number(rc.ath_market_cap || 0), Number(rc.market_cap_usd || 0));
+    const hasDevBuy = rc.dev_initial_buy_sol !== null && rc.dev_initial_buy_sol !== undefined;
+    const isHeavy = hasDevBuy && Number(rc.dev_initial_buy_sol) > 1.0;
+    const isSmallOrMicro = hasDevBuy && Number(rc.dev_initial_buy_sol) <= 1.0;
+    if (isHeavy) {
+      hourlyExcludedHeavy[rh]++;
+      dowExcludedHeavy[lDow][lH]++;
+    }
+    if (rPeakMc >= 5000 && rVol >= 500) {
+      hourlyAllBreakouts5k[rh]++;
+      dowAllBreakouts5k[lDow][lH]++;
+      if (isHeavy) {
+        hourlyHeavyBreakouts5k[rh]++;
+        dowHeavyBreakouts5k[lDow][lH]++;
+      } else if (isSmallOrMicro) {
+        hourlySmallBreakouts5k[rh]++;
+        dowSmallBreakouts5k[lDow][lH]++;
+      }
+    }
+  }
 
   const totalCoins = coins.length;
   let totalVolume24h = 0;
@@ -1652,7 +1777,7 @@ export function getAnalytics(timeframeInput = 'all', nowArg = undefined, { tzOff
     const gradMcap = getDynamicGradMcapUsd();
     const effectiveAth = Math.max(c.ath_market_cap || 0, c.market_cap_usd || 0);
     const isMigrated = (c.is_migrated === 1 || (c.market_cap_usd || 0) >= gradMcap || (c.ath_market_cap || 0) >= gradMcap);
-    const isBreakout = effectiveAth >= 10000;
+    const isBreakout = effectiveAth >= 5000 && vol >= 500;
     const isRealLive = isActiveLiveStream(c, now, { requireTradingVolume: false });
 
     if (isRealLive && normalizeTsMs(c.created_timestamp) >= cutoff24h) {
@@ -1944,6 +2069,14 @@ return {
     h.grade = h.score >= 80 ? 'A+' : (h.score >= 65 ? 'A' : (h.score >= 50 ? 'B' : (h.score >= 35 ? 'C' : 'D')));
     h.is_outlier_trap = h.launches >= 5 && h.volume > avg24hHourVol * 1.5 && h.top_coin_share_pct > 65 && h.score < 60;
     h.is_dead_zone = h.score < 40 || h.launches === 0;
+    const allBrk5k = hourlyAllBreakouts5k[h.hour] || 0;
+    const heavyBrk5k = hourlyHeavyBreakouts5k[h.hour] || 0;
+    const heavyShare = allBrk5k > 0 ? Number(((heavyBrk5k / allBrk5k) * 100).toFixed(1)) : 0;
+    h.totalBreakouts5k = allBrk5k;
+    h.smallDevBreakouts = hourlySmallBreakouts5k[h.hour] || 0;
+    h.excludedHeavyDevCount = hourlyExcludedHeavy[h.hour] || 0;
+    h.heavyDevBreakoutSharePct = heavyShare;
+    h.devPumpedTrap = allBrk5k >= 2 && heavyShare > 50;
   }
 
   const peakHoursRanking = [...hourlyLaunchScores]
@@ -2128,6 +2261,11 @@ return {
         top_coin_share_pct: topShare,
         is_outlier_trap: n >= 5 && cellVol > avg24hHourVol * 1.5 && topShare > 65 && sc < 60,
         is_dead_zone: sc < 40 || n === 0,
+        totalBreakouts5k: dowAllBreakouts5k[dow][h],
+        smallDevBreakouts: dowSmallBreakouts5k[dow][h],
+        excludedHeavyDevCount: dowExcludedHeavy[dow][h],
+        heavyDevBreakoutSharePct: dowAllBreakouts5k[dow][h] > 0 ? Number(((dowHeavyBreakouts5k[dow][h] / dowAllBreakouts5k[dow][h]) * 100).toFixed(1)) : 0,
+        devPumpedTrap: dowAllBreakouts5k[dow][h] >= 2 && ((dowHeavyBreakouts5k[dow][h] / dowAllBreakouts5k[dow][h]) * 100) > 50,
         est_creator_fee_bonding: Math.round(activeMed * 0.003 * 100) / 100,
         est_creator_fee_graduated: Math.round(gradVolFee * 0.0095 * 100) / 100,
         graduated_sample_size: gradIsGlobal ? allGradVols.length : cellGradCount,
@@ -2325,6 +2463,11 @@ return {
 
   const result = {
     timeframe,
+    devCohort: normDevCohort,
+    devBuyCoveragePct,
+    devBuyCheckedCount,
+    devBuyTotalCount,
+    devCohortFallbackActive,
     coverage,
     ...(weighted ? {
       weighted_meta: {
@@ -2405,7 +2548,8 @@ return {
  * Computes real-time "Is It Safe Now?" Launch Readiness (0-100) strictly from tracked DB + live macro.
  * Weights: Fresh Launch Survival (30) + Live Vol vs Hourly Baseline (25) + Macro/SOL (25) + Crowding (20).
  */
-export function getLaunchReadiness({ solPrice = 0, solChange24h = 0, fearAndGreed = null, now = Date.now(), lookback = undefined, horizonHours = undefined, tz = undefined } = {}) {
+export function getLaunchReadiness({ solPrice = 0, solChange24h = 0, fearAndGreed = null, now = Date.now(), lookback = undefined, horizonHours = undefined, tz = undefined, devCohort = 'small' } = {}) {
+  const normDevCohort = normalizeDevCohort(devCohort);
   const cutoff4h = now - 4 * 3600 * 1000;
   const cutoff12h = now - 12 * 3600 * 1000;
   const cutoff24h = now - 24 * 3600 * 1000;
@@ -2438,6 +2582,8 @@ return {
       social_twitter: c.social_twitter || null,
       social_telegram: c.social_telegram || null,
       social_website: c.social_website || null,
+      devInitialBuySol: c.dev_initial_buy_sol !== null && c.dev_initial_buy_sol !== undefined ? Number(c.dev_initial_buy_sol) : null,
+      devBuyTier: c.dev_buy_tier || classifyDevBuyTier(c.dev_initial_buy_sol),
       survived: peakMc >= 5000 && vol >= 500
     };
   };
@@ -2446,7 +2592,7 @@ return {
   const cutoff2h = now - 2 * 3600 * 1000;
   const freshCoins = db.prepare(`
     SELECT mint, symbol, name, image_uri, creator, is_currently_live, is_migrated, market_cap_usd, ath_market_cap, volume_24h_usd, volume_1h_usd, created_timestamp,
-           num_participants, social_twitter, social_telegram, social_website
+           num_participants, social_twitter, social_telegram, social_website, dev_initial_buy_sol, dev_buy_tier
     FROM coins
     WHERE created_timestamp >= ? OR (created_timestamp < 10000000000 AND created_timestamp * 1000 >= ?)
     ORDER BY created_timestamp ASC
@@ -2459,7 +2605,7 @@ return {
 
   const pulse12hCoinsAll = db.prepare(`
     SELECT mint, symbol, name, image_uri, creator, is_currently_live, is_migrated, market_cap_usd, ath_market_cap, volume_24h_usd, volume_1h_usd, created_timestamp,
-           num_participants, social_twitter, social_telegram, social_website
+           num_participants, social_twitter, social_telegram, social_website, dev_initial_buy_sol, dev_buy_tier
     FROM coins
     WHERE created_timestamp >= ? OR (created_timestamp < 10000000000 AND created_timestamp * 1000 >= ?)
     ORDER BY (CASE WHEN created_timestamp < 10000000000 THEN created_timestamp * 1000 ELSE created_timestamp END) ASC
@@ -2467,7 +2613,7 @@ return {
 
   const pulseLast10Coins = db.prepare(`
     SELECT mint, symbol, name, image_uri, creator, is_currently_live, is_migrated, market_cap_usd, ath_market_cap, volume_24h_usd, volume_1h_usd, created_timestamp,
-           num_participants, social_twitter, social_telegram, social_website
+           num_participants, social_twitter, social_telegram, social_website, dev_initial_buy_sol, dev_buy_tier
     FROM coins
     ORDER BY (CASE WHEN created_timestamp < 10000000000 THEN created_timestamp * 1000 ELSE created_timestamp END) DESC
     LIMIT 10
@@ -2477,15 +2623,20 @@ return {
   const pulse12hDetailAll = pulse12hCoinsAll.map(mapLaunchItem);
   const pulseLast10Detail = pulseLast10Coins.map(mapLaunchItem);
 
+  const freshCheckedCount = freshCoins.filter(c => c.dev_initial_buy_sol !== null && c.dev_initial_buy_sol !== undefined).length;
+  const freshCoveragePct = freshCoins.length > 0 ? Number(((freshCheckedCount / freshCoins.length) * 100).toFixed(1)) : 0;
+  const freshFallbackActive = normDevCohort !== 'all' && (freshCoins.length === 0 || freshCoveragePct < 10);
+  const cohortFreshPairs = freshLaunchesDetail
+    .map((item, idx) => ({ item, raw: freshCoins[idx] }))
+    .filter(({ raw }) => freshFallbackActive || normDevCohort === 'all' || matchesDevCohort(raw, normDevCohort));
+
   let survivalCount = 0;
   let survival10kCount = 0;
   let velocityBonus = 0;
   let repeatDevCount = 0;
-  const matureSampleCount = freshLaunchesDetail.filter(i => i.age_min >= 15).length;
+  const matureSampleCount = cohortFreshPairs.filter(({ item }) => item.age_min >= 15).length;
 
-  for (let idx = 0; idx < freshLaunchesDetail.length; idx++) {
-    const item = freshLaunchesDetail[idx];
-    const raw = freshCoins[idx];
+  for (const { item, raw } of cohortFreshPairs) {
     const devCnt = raw?.creator ? (devCountsMap.get(raw.creator) || 1) : 1;
     if (devCnt >= 5) repeatDevCount++;
 
@@ -2498,19 +2649,25 @@ return {
       }
     }
   }
+  const freshTotalPassed = freshLaunchesDetail.filter(i => i.survived).length;
+  const freshSmallPassed = freshLaunchesDetail.filter((i, idx) => i.survived && matchesDevCohort(freshCoins[idx], 'small')).length;
+  const freshMicroPassed = freshLaunchesDetail.filter((i, idx) => i.survived && matchesDevCohort(freshCoins[idx], 'micro')).length;
   const pulse12hPassed = pulse12hDetailAll.filter(i => i.survived).length;
+  const pulse12hSmallPassed = pulse12hDetailAll.filter((i, idx) => i.survived && matchesDevCohort(pulse12hCoinsAll[idx], 'small')).length;
+  const pulse12hMicroPassed = pulse12hDetailAll.filter((i, idx) => i.survived && matchesDevCohort(pulse12hCoinsAll[idx], 'micro')).length;
 
   let survivalScore = 0;
   let survivalStatus = 'warn';
   let survivalText = 'Insufficient fresh launches (<4h)';
-  if (freshLaunchesDetail.length > 0) {
-    const denom = matureSampleCount >= 4 ? matureSampleCount : freshLaunchesDetail.length;
+  if (cohortFreshPairs.length > 0) {
+    const denom = matureSampleCount >= 4 ? matureSampleCount : cohortFreshPairs.length;
     const rate = survivalCount / Math.max(1, denom);
-    const repeatShare = repeatDevCount / freshLaunchesDetail.length;
+    const repeatShare = repeatDevCount / cohortFreshPairs.length;
     const spamPenalty = repeatShare >= 0.4 ? Math.min(5, Math.round((repeatShare - 0.35) * 10)) : 0;
     survivalScore = Math.max(0, Math.min(30, Math.round(rate * 28) + Math.min(8, velocityBonus) - spamPenalty));
     survivalStatus = survivalScore >= 18 ? 'ok' : (survivalScore >= 10 ? 'warn' : 'bad');
-    survivalText = `${survivalCount}/${denom} >$5K · ${survival10kCount} hit >$10K`;
+    const cohortTag = freshFallbackActive || normDevCohort === 'all' ? '' : ` (${normDevCohort})`;
+    survivalText = `${survivalCount}/${denom} >$5K${cohortTag} · ${survival10kCount} hit >$10K`;
   }
 
   // 2. Breadth-Adjusted Live Flow (25 pts) — excludes #1 single highest-volume outlier coin
@@ -2680,7 +2837,7 @@ return {
     : (momDeltaPct >= 10 ? `↑ Volume building +${momDeltaPct}% into window` : (momDeltaPct <= -15 ? `↓ Quiet lead-in (${momDeltaPct}% vs prior 30m)` : `→ Steady lead-in (${momDeltaPct >= 0 ? '+' : ''}${momDeltaPct}%)`));
 
   // Next High-Probability Window (chronologically nearest A or B+ >= 60) AND Best Window Today
-  const analyticsAll = getAnalytics('all', now);
+  const analyticsAll = getAnalytics('all', now, { devCohort: normDevCohort });
   const matrix = analyticsAll.launch_calculator?.hourly_matrix || [];
   const dNow = new Date(now);
   const curH = dNow.getUTCHours();
@@ -2785,7 +2942,7 @@ return {
   };
   const liveCandidates = db.prepare(`
     SELECT mint, symbol, name, livestream_title, description, ai_category, created_timestamp, first_seen_live_at, last_seen_live_at,
-           is_currently_live, volume_1h_usd, volume_24h_usd, num_participants, market_cap_usd
+           is_currently_live, volume_1h_usd, volume_24h_usd, num_participants, market_cap_usd, dev_initial_buy_sol, dev_buy_tier
     FROM coins WHERE is_currently_live = 1
   `).all();
   const activeRivals = liveCandidates
@@ -2806,7 +2963,9 @@ return {
         age_min: Math.max(1, Math.round((now - startMs) / 60000)),
         num_participants: viewers,
         vol_per_viewer: viewers > 0 ? Math.round((recentVol / viewers) * 100) / 100 : Math.round(recentVol),
-        is_whale: recentVol >= 15000
+        is_whale: recentVol >= 15000,
+        devInitialBuySol: c.dev_initial_buy_sol !== null && c.dev_initial_buy_sol !== undefined ? Number(c.dev_initial_buy_sol) : null,
+        devBuyTier: c.dev_buy_tier || classifyDevBuyTier(c.dev_initial_buy_sol)
       };
     })
     .sort((a, b) => Math.max(b.vol_1h_usd, b.vol_24h_usd) - Math.max(a.vol_1h_usd, a.vol_24h_usd))
@@ -2841,9 +3000,18 @@ return {
       { key: 'crowding', label: 'Front-Page Crowding', score: crowdScore, max: 20, status: crowdStatus, text: crowdText, meta: { active_live_streams: activeStreams, total_live_streams: totalLiveStreams } }
     ],
     fresh_4h_total: freshLaunchesDetail.length,
-    fresh_4h_passed: survivalCount,
+    fresh_4h_passed: freshTotalPassed,
+    fresh_4h_cohort_total: cohortFreshPairs.length,
+    fresh_4h_cohort_passed: survivalCount,
+    fresh_4h_small_passed: freshSmallPassed,
+    fresh_4h_micro_passed: freshMicroPassed,
     pulse_12h_total: pulse12hDetailAll.length,
     pulse_12h_passed: pulse12hPassed,
+    pulse_12h_small_passed: pulse12hSmallPassed,
+    pulse_12h_micro_passed: pulse12hMicroPassed,
+    devCohort: normDevCohort,
+    devBuyCoveragePct: freshCoveragePct,
+    devCohortFallbackActive: freshFallbackActive,
     fresh_launches: selectPulseItems(freshLaunchesDetail, 36),
     pulse_12h: selectPulseItems(pulse12hDetailAll, 36),
     pulse_last10: pulseLast10Detail,
@@ -2876,7 +3044,7 @@ return {
       minutes_until: Number.isFinite(bestTodayMins) ? bestTodayMins : 0
     } : null,
     active_rivals: activeRivals,
-    ...buildLaunchReadinessForecastExtras({ lookback, horizonHours, tz, now })
+    ...buildLaunchReadinessForecastExtras({ lookback, horizonHours, tz, now, devCohort: normDevCohort })
   };
 }
 
@@ -2928,7 +3096,7 @@ function buildForecastSlotRecords({ analyticsAll, count, tz, tzOffsetMin, sample
   return slots;
 }
 
-function buildLaunchReadinessForecastExtras({ lookback, horizonHours, tz, now }) {
+function buildLaunchReadinessForecastExtras({ lookback, horizonHours, tz, now, devCohort = 'small' }) {
   if (lookback === undefined && horizonHours === undefined) return {};
   const normLookback = normalizeLookback(lookback);
   const parsedH = parseInt(horizonHours, 10);
@@ -2937,8 +3105,8 @@ function buildLaunchReadinessForecastExtras({ lookback, horizonHours, tz, now })
   const tzOffsetMin = getTzOffsetMinutes(validTz, now);
   const lbDays = normLookback === '7d' ? 7 : (normLookback === '14d' ? 14 : (normLookback === '30d' ? 30 : null));
   const forecastAnalytics = normLookback === 'weighted'
-    ? getAnalytics('all', now, { tzOffsetMin, weighted: true })
-    : getAnalytics(normLookback, now, { tzOffsetMin });
+    ? getAnalytics('all', now, { tzOffsetMin, weighted: true, devCohort })
+    : getAnalytics(normLookback, now, { tzOffsetMin, devCohort });
 
   const covDaysRaw = Number(forecastAnalytics.coverage?.coverage_days || 0);
   const daysCovered = lbDays !== null
@@ -3537,10 +3705,16 @@ export function buildRolling24hSnapshot({
   fearAndGreed = null,
   pollerStatus = 'healthy',
   lastSyncAgoSec = null,
+  devCohort = 'small',
   now = Date.now()
 } = {}) {
-  const readiness = getLaunchReadiness({ solPrice, solChange24h, fearAndGreed, now });
-  const analyticsAll = getAnalytics('all', now, { tzOffsetMin: 0 });
+  const normDevCohort = normalizeDevCohort(devCohort);
+  const readiness = getLaunchReadiness({ solPrice, solChange24h, fearAndGreed, now, devCohort: normDevCohort });
+  const analyticsAll = getAnalytics('all', now, { tzOffsetMin: 0, devCohort: normDevCohort });
+  const smallAnalytics = normDevCohort === 'small' ? analyticsAll : getAnalytics('all', now, { tzOffsetMin: 0, devCohort: 'small' });
+  const microAnalytics = normDevCohort === 'micro' ? analyticsAll : getAnalytics('all', now, { tzOffsetMin: 0, devCohort: 'micro' });
+  const smallMatrix = smallAnalytics.launch_calculator?.hourly_matrix || [];
+  const microMatrix = microAnalytics.launch_calculator?.hourly_matrix || [];
   const unified = buildUnifiedNowBlock(readiness, { solPrice, solChange24h, fearAndGreed });
   const live1h = getLive1hStats(now);
 
@@ -3593,20 +3767,31 @@ export function buildRolling24hSnapshot({
     tzOffsetMin: 0,
     sampleDays,
     now
-  }).map(s => ({
-    slotIso: s.slotIso,
-    weekday: s.weekday,
-    dayAwareScore: s.dayAwareScore,
-    dayAwareGrade: s.dayAwareGrade,
-    allDaysScore: s.allDaysScore,
-    allDaysGrade: s.allDaysGrade,
-    medianVolUsd: s.medianVolUsd,
-    breakoutRatePct: s.breakoutRatePct,
-    graduationRatePct: s.graduationRatePct,
-    avgLaunchesPerHour: s.avgLaunchesPerHour,
-    outlierTrap: s.outlierTrap,
-    estCreatorFeeMedianUsd: s.estCreatorFeeMedianUsd
-  }));
+  }).map(s => {
+    const smCell = smallMatrix.find(m => m.hour === s.utcHour) || {};
+    const miCell = microMatrix.find(m => m.hour === s.utcHour) || {};
+    return {
+      slotIso: s.slotIso,
+      weekday: s.weekday,
+      dayAwareScore: s.dayAwareScore,
+      dayAwareGrade: s.dayAwareGrade,
+      allDaysScore: s.allDaysScore,
+      allDaysGrade: s.allDaysGrade,
+      smallScore: Number(smCell.score ?? s.allDaysScore),
+      smallGrade: smCell.grade || s.allDaysGrade,
+      microScore: Number(miCell.score ?? s.allDaysScore),
+      microGrade: miCell.grade || s.allDaysGrade,
+      medianVolUsd: s.medianVolUsd,
+      breakoutRatePct: s.breakoutRatePct,
+      graduationRatePct: s.graduationRatePct,
+      avgLaunchesPerHour: s.avgLaunchesPerHour,
+      outlierTrap: s.outlierTrap,
+      devPumpedTrap: Boolean(smCell.devPumpedTrap),
+      heavyDevBreakoutSharePct: Number(smCell.heavyDevBreakoutSharePct || 0),
+      excludedHeavyDevCount: Number(smCell.excludedHeavyDevCount || 0),
+      estCreatorFeeMedianUsd: s.estCreatorFeeMedianUsd
+    };
+  });
 
   const recentGradRows = db.prepare(`
     SELECT mint, symbol, name, ai_category, livestream_title, description,
@@ -3637,7 +3822,9 @@ export function buildRolling24hSnapshot({
     volUsd: Math.round(Math.max(Number(rv.vol_1h_usd || 0), Number(rv.vol_24h_usd || 0))),
     viewers: Number(rv.num_participants || 0),
     dollarsPerViewer: Number(rv.vol_per_viewer || 0),
-    ageMin: Number(rv.age_min || 0)
+    ageMin: Number(rv.age_min || 0),
+    devInitialBuySol: rv.devInitialBuySol ?? null,
+    devBuyTier: rv.devBuyTier ?? null
   }));
 
   const wd = analyticsAll.winner_dna || {};
@@ -3662,6 +3849,8 @@ export function buildRolling24hSnapshot({
   return {
     generatedAt: new Date(now).toISOString(),
     feed: { status: pollerStatus, lastSyncAgoSec },
+    devCohort: normDevCohort,
+    devBuyCoveragePct: analyticsAll.devBuyCoveragePct,
     now: {
       ...unified.readiness,
       trimmed1hVolUsd: Math.round(live1h.trimmedTotal || 0),
@@ -3807,7 +3996,9 @@ export function getWidgetSummary({
         volUsd,
         estFeesUsd: calcWidgetEstFeeUsd({ isGraduated: graduated, mcapUsd, volUsd, solPrice }),
         graduated,
-        isLive: Boolean(item.is_currently_live)
+        isLive: Boolean(item.is_currently_live),
+        devInitialBuySol: item.devInitialBuySol ?? null,
+        devBuyTier: item.devBuyTier ?? null
       };
     });
 
@@ -3821,7 +4012,9 @@ export function getWidgetSummary({
       viewers: Number(rv.num_participants || 0),
       volUsd: Math.round(Math.max(Number(rv.vol_1h_usd || 0), Number(rv.vol_24h_usd || 0))),
       ageMin: Number(rv.age_min || 0),
-      category: rv.narrative || 'Meme'
+      category: rv.narrative || 'Meme',
+      devInitialBuySol: rv.devInitialBuySol ?? null,
+      devBuyTier: rv.devBuyTier ?? null
     }));
 
   // Compact 24-hour local shape for widget sparkbars

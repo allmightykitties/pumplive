@@ -11,7 +11,7 @@ export const ALLOWED_AI_CATEGORIES = [
 
 const VALID_ACTIONS = new Set(['GO', 'CAUTION', 'WAIT']);
 const VALID_CONFIDENCE = new Set(['HIGH', 'MEDIUM', 'LOW']);
-const VALID_AVOID_TYPES = new Set(['OUTLIER_TRAP', 'DEAD_ZONE', 'HIGH_DILUTION', 'WHALE_RIVAL']);
+const VALID_AVOID_TYPES = new Set(['OUTLIER_TRAP', 'DEV_PUMPED', 'DEAD_ZONE', 'HIGH_DILUTION', 'WHALE_RIVAL']);
 
 const BRIEF_CACHE_TTL_MS = 20 * 60 * 1000;
 const BRIEF_MANUAL_COOLDOWN_MS = 2 * 60 * 1000;
@@ -101,28 +101,35 @@ export function buildDeterministicCoPilot(snapshot, now = Date.now()) {
     else whatNeedsToFlip = 'Readiness score climbing >=75 with sustained broad 1H flow.';
   }
 
-  // Anti-trap: never rank outlierTrap slots in bestSlots
+  // Anti-trap: never rank outlierTrap or devPumpedTrap slots in bestSlots
   const bestSlots = [...slots]
-    .filter(s => !s.outlierTrap && (s.dayAwareScore > 0 || s.allDaysScore > 0))
+    .filter(s => !s.outlierTrap && !s.devPumpedTrap && (s.microScore > 0 || s.smallScore > 0 || s.dayAwareScore > 0 || s.allDaysScore > 0))
     .sort((a, b) => {
-      const scoreA = a.dayAwareScore * 0.6 + a.allDaysScore * 0.4;
-      const scoreB = b.dayAwareScore * 0.6 + b.allDaysScore * 0.4;
+      const scoreA = (a.microScore ?? a.dayAwareScore) * 0.4 + (a.smallScore ?? a.allDaysScore) * 0.35 + a.dayAwareScore * 0.25;
+      const scoreB = (b.microScore ?? b.dayAwareScore) * 0.4 + (b.smallScore ?? b.allDaysScore) * 0.35 + b.dayAwareScore * 0.25;
       return scoreB - scoreA || b.medianVolUsd - a.medianVolUsd || b.breakoutRatePct - a.breakoutRatePct;
     })
     .slice(0, 3)
     .map((s, idx) => ({
       rank: idx + 1,
       slotIso: s.slotIso,
-      grade: s.dayAwareGrade || s.allDaysGrade || 'C',
+      grade: s.smallGrade || s.dayAwareGrade || s.allDaysGrade || 'C',
       confidence: slotConfidence(s),
       estCreatorFee: s.estCreatorFeeMedianUsd > 0 ? `${fmtUsdShort(s.estCreatorFeeMedianUsd)} median fee` : null,
-      why: `Median vol ${fmtUsdShort(s.medianVolUsd)}, ${s.breakoutRatePct}% breakout, ${s.graduationRatePct}% grad, ~${s.avgLaunchesPerHour} launches/h.`
+      why: `Small/Micro organic score ${s.smallScore ?? s.allDaysScore}/${s.microScore ?? s.allDaysScore}, median vol ${fmtUsdShort(s.medianVolUsd)}, ${s.breakoutRatePct}% breakout, ${s.graduationRatePct}% grad.`
     }));
 
   const avoidWindows = [];
   const usedAvoid = new Set();
   for (const s of slots) {
-    if (s.outlierTrap && avoidWindows.length < 4) {
+    if (s.devPumpedTrap && avoidWindows.length < 4) {
+      usedAvoid.add(s.slotIso);
+      avoidWindows.push({
+        slotIso: s.slotIso,
+        type: 'DEV_PUMPED',
+        reason: `Dev-pumped hour — ${s.heavyDevBreakoutSharePct}% of breakouts had >1 SOL dev buys (${s.excludedHeavyDevCount} heavy excluded).`
+      });
+    } else if (s.outlierTrap && avoidWindows.length < 4) {
       usedAvoid.add(s.slotIso);
       avoidWindows.push({
         slotIso: s.slotIso,
@@ -238,7 +245,7 @@ function sanitizeCoPilotResponse(ai, snapshot, fallback) {
     for (const raw of ai.bestSlots) {
       const iso = String(raw?.slotIso || '').trim();
       const slot = slotMap.get(iso);
-      if (!slot || slot.outlierTrap || seenBest.has(iso)) continue;
+      if (!slot || slot.outlierTrap || slot.devPumpedTrap || seenBest.has(iso)) continue;
       seenBest.add(iso);
       bestSlots.push({
         rank: bestSlots.length + 1,
@@ -271,7 +278,14 @@ function sanitizeCoPilotResponse(ai, snapshot, fallback) {
     }
   }
   for (const s of snapshot.next24Hours || []) {
-    if (s.outlierTrap && !seenAvoid.has(s.slotIso) && avoidWindows.length < 4) {
+    if (s.devPumpedTrap && !seenAvoid.has(s.slotIso) && avoidWindows.length < 4) {
+      seenAvoid.add(s.slotIso);
+      avoidWindows.unshift({
+        slotIso: s.slotIso,
+        type: 'DEV_PUMPED',
+        reason: `Dev-pumped hour — ${s.heavyDevBreakoutSharePct}% of breakouts had >1 SOL dev buys (${s.excludedHeavyDevCount} heavy excluded).`
+      });
+    } else if (s.outlierTrap && !seenAvoid.has(s.slotIso) && avoidWindows.length < 4) {
       seenAvoid.add(s.slotIso);
       avoidWindows.unshift({
         slotIso: s.slotIso,
@@ -310,6 +324,7 @@ export async function getCachedOrGenerateLaunchBrief({
   fearAndGreed = null,
   pollerStatus = 'healthy',
   lastSyncAgoSec = null,
+  devCohort = 'small',
   force = false,
   apiKey = process.env.GEMINI_API_KEY,
   now = Date.now(),
@@ -322,7 +337,7 @@ export async function getCachedOrGenerateLaunchBrief({
     'whatNeedsToFlip' in cachedRow.value.launchNowVerdict &&
     Array.isArray(cachedRow?.value?.bestSlots)
   );
-  if (hasNewSchema && cachedRow.updated_at > 0) {
+  if (hasNewSchema && cachedRow.updated_at > 0 && cachedRow.value.devCohort === devCohort) {
     const ageMs = now - cachedRow.updated_at;
     const ttl = force ? BRIEF_MANUAL_COOLDOWN_MS : BRIEF_CACHE_TTL_MS;
     if (ageMs < ttl && (cachedRow.value.source === 'gemini' || !cleanKey)) {
@@ -331,9 +346,9 @@ export async function getCachedOrGenerateLaunchBrief({
   }
 
   const snapshot = snapshotOverride || buildRolling24hSnapshot({
-    solPrice, solChange24h, fearAndGreed, pollerStatus, lastSyncAgoSec, now
+    solPrice, solChange24h, fearAndGreed, pollerStatus, lastSyncAgoSec, devCohort, now
   });
-  const fallback = buildDeterministicCoPilot(snapshot, now);
+  const fallback = { ...buildDeterministicCoPilot(snapshot, now), devCohort };
 
   if (!cleanKey) {
     return { ...fallback, cached: false };
@@ -341,21 +356,23 @@ export async function getCachedOrGenerateLaunchBrief({
 
   try {
     const prompt = [
-      'You are a sharp, no-fluff quantitative Solana Pump.fun memecoin launch strategist.',
+      'You are a sharp, no-fluff quantitative Solana Pump.fun memecoin launch strategist advising a small-dev team (<= 0.5–1.0 SOL initial dev buys).',
       'Analyze the provided live rolling 24-hour UTC SQLite snapshot and return STRICT JSON matching this exact schema:',
-      '{"brief":"1-2 sentence executive summary.","launchNowVerdict":{"action":"GO|CAUTION|WAIT","confidence":"HIGH|MEDIUM|LOW","headline":"Sharp 5-8 word verdict","reasoning":"1-2 sentences citing exact live metrics.","whatNeedsToFlip":"1 short concrete condition needed if WAIT/CAUTION, or null if GO"},"bestSlots":[{"rank":1,"slotIso":"exact slotIso from next24Hours","grade":"A+|A|B|C|D","confidence":"HIGH|MEDIUM|LOW","estCreatorFee":"short fee note from data or null","why":"1 concise sentence citing medianVol, breakout/grad %, and low dilution."}],"avoidWindows":[{"slotIso":"exact slotIso from next24Hours","type":"OUTLIER_TRAP|DEAD_ZONE|HIGH_DILUTION|WHALE_RIVAL","reason":"1 concise sentence explaining the trap or risk."}],"trendingAngle":{"narrative":"short meta label from trendingMetas/recentGraduations","evidence":"1 sentence citing real live tickers/categories and Winner DNA duration tip."}}',
+      '{"brief":"1-2 sentence executive summary.","launchNowVerdict":{"action":"GO|CAUTION|WAIT","confidence":"HIGH|MEDIUM|LOW","headline":"Sharp 5-8 word verdict","reasoning":"1-2 sentences citing exact live metrics.","whatNeedsToFlip":"1 short concrete condition needed if WAIT/CAUTION, or null if GO"},"bestSlots":[{"rank":1,"slotIso":"exact slotIso from next24Hours","grade":"A+|A|B|C|D","confidence":"HIGH|MEDIUM|LOW","estCreatorFee":"short fee note from data or null","why":"1 concise sentence citing organic micro/small-dev score, medianVol, breakout/grad %, and Creator Fee EV."}],"avoidWindows":[{"slotIso":"exact slotIso from next24Hours","type":"DEV_PUMPED|OUTLIER_TRAP|DEAD_ZONE|HIGH_DILUTION|WHALE_RIVAL","reason":"1 concise sentence explaining the trap or risk."}],"trendingAngle":{"narrative":"short meta label from trendingMetas/recentGraduations","evidence":"1 sentence citing real live tickers/categories and Winner DNA duration tip."}}',
       'Rules:',
-      '1. STRICT GROUNDING: Cite exact metrics from the payload (4H/12H survival, 1H vol vs baseline, repeatDevSharePct, whale activeRivals, SOL/Fear & Greed). Never invent numbers or timestamps.',
-      '2. ANTI-TRAP: NEVER rank any slot with outlierTrap=true in bestSlots. Always call out single-coin outlier traps and high-dilution dead zones in avoidWindows (type OUTLIER_TRAP for outlierTrap=true).',
-      '3. CROSS-SIGNAL VERDICT: Weigh dayAwareScore vs allDaysScore, 4H/12H survival, repeat-dev spam pressure, active whale rivals, and SOL/Fear & Greed together.',
-      '4. ACTIONABLE PLAYBOOK: Use winnerDna (medianStreamDurationMin, creator fee ladder) and trendingMetas to suggest the strongest narrative angle + stream duration benchmark.',
-      '5. Every slotIso in bestSlots (max 3) and avoidWindows (max 4) MUST come verbatim from next24Hours.',
+      '1. MICRO/SMALL-DEV PRIORITY: Prioritize windows with strong microScore (<=0.5 SOL) and smallScore (<=1.0 SOL) organic breakout rates and Creator Fee EV.',
+      '2. DEV-PUMPED & ANTI-TRAP: NEVER rank any slot with devPumpedTrap=true or outlierTrap=true in bestSlots. Always put devPumpedTrap=true slots into avoidWindows with type DEV_PUMPED (e.g. "Dev-pumped hour — >50% of breakouts had >1 SOL dev buys") and outlierTrap=true slots with type OUTLIER_TRAP.',
+      '3. STRICT GROUNDING: Cite exact metrics from the payload (4H/12H survival, 1H vol vs baseline, repeatDevSharePct, whale activeRivals, SOL/Fear & Greed, devBuyCoveragePct). Never invent numbers or timestamps.',
+      '4. CROSS-SIGNAL VERDICT: Weigh dayAwareScore vs allDaysScore, smallScore vs microScore, 4H/12H survival, repeat-dev spam pressure, active whale rivals, and SOL/Fear & Greed together.',
+      '5. ACTIONABLE PLAYBOOK: Use winnerDna (medianStreamDurationMin, creator fee ladder) and trendingMetas to suggest the strongest narrative angle + stream duration benchmark.',
+      '6. Every slotIso in bestSlots (max 3) and avoidWindows (max 4) MUST come verbatim from next24Hours.',
       `Snapshot: ${JSON.stringify(snapshot)}`
     ].join('\n');
 
     const ai = await callGeminiJson({ apiKey: cleanKey, prompt, maxOutputTokens: 1800, timeoutMs: 15000 });
     const result = sanitizeCoPilotResponse(ai, snapshot, fallback);
     if (!result) throw new Error('Incomplete Gemini co-pilot payload');
+    result.devCohort = devCohort;
 
     setAppState('ai_launch_brief', result, now);
     return { ...result, cached: false };

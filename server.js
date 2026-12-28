@@ -1239,13 +1239,14 @@ const server = createServer(async (req, res) => {
     const min_vol = rawMinVol === 'nonzero' ? 'nonzero' : (rawMinVol ? parseFloat(rawMinVol) : null);
     const migrated = parsedUrl.searchParams.get('migrated') || 'all';
     const hide_repeat_devs = parsedUrl.searchParams.get('hide_repeat_devs') || '';
+    const devCohort = parsedUrl.searchParams.get('devCohort') || parsedUrl.searchParams.get('dev_cohort') || 'all';
     const rawLimit = parsedUrl.searchParams.get('limit');
     const limit = (rawLimit === null || rawLimit === '' || rawLimit === 'all' || rawLimit === 'unlimited' || rawLimit === '-1')
       ? -1
       : parseInt(rawLimit, 10);
     const offset = parseInt(parsedUrl.searchParams.get('offset') || '0', 10);
 
-    const result = queryCoins({ status, sort, timeframe, search, min_mcap, min_vol, migrated, hide_repeat_devs, limit, offset });
+    const result = queryCoins({ status, sort, timeframe, search, min_mcap, min_vol, migrated, hide_repeat_devs, devCohort, limit, offset });
     return sendJson(res, 200, result);
   }
 
@@ -1274,7 +1275,8 @@ const server = createServer(async (req, res) => {
     const dateStr = parsedUrl.searchParams.get('date') || '';
     const tzParam = parsedUrl.searchParams.get('tz') || '';
     const tzOffsetMin = tzParam.toLowerCase() === 'utc' ? 0 : (parseInt(parsedUrl.searchParams.get('tzOffsetMin') || '0', 10) || 0);
-    const analytics = getAnalytics(timeframe, undefined, { tzOffsetMin, dateStr });
+    const devCohort = parsedUrl.searchParams.get('devCohort') || 'small';
+    const analytics = getAnalytics(timeframe, undefined, { tzOffsetMin, dateStr, devCohort });
     return sendJson(res, 200, analytics);
   }
 
@@ -1284,10 +1286,14 @@ const server = createServer(async (req, res) => {
     const dateStr = parsedUrl.searchParams.get('date') || '';
     const tzParam = parsedUrl.searchParams.get('tz') || '';
     const tzOffsetMin = tzParam.toLowerCase() === 'utc' ? 0 : (parseInt(parsedUrl.searchParams.get('tzOffsetMin') || '0', 10) || 0);
-    const analytics = getAnalytics(timeframe, undefined, { tzOffsetMin, dateStr });
+    const devCohort = parsedUrl.searchParams.get('devCohort') || 'small';
+    const analytics = getAnalytics(timeframe, undefined, { tzOffsetMin, dateStr, devCohort });
     return sendJson(res, 200, {
       timeframe: analytics.timeframe,
       date: analytics.date || null,
+      devCohort: analytics.devCohort,
+      devBuyCoveragePct: analytics.devBuyCoveragePct,
+      devCohortFallbackActive: analytics.devCohortFallbackActive,
       coverage: analytics.coverage,
       live_timeline: analytics.live_timeline
     });
@@ -1303,10 +1309,12 @@ const server = createServer(async (req, res) => {
     const lookbackParam = parsedUrl.searchParams.get('lookback');
     const horizonParam = parsedUrl.searchParams.get('horizon_hours');
     const tzParam = parsedUrl.searchParams.get('tz');
+    const devCohort = parsedUrl.searchParams.get('devCohort') || 'small';
     const readiness = getLaunchReadiness({
       solPrice: qPrice,
       solChange24h: qChg,
       fearAndGreed: marketStatusCache.fear_and_greed,
+      devCohort,
       ...(lookbackParam !== null ? { lookback: lookbackParam } : {}),
       ...(horizonParam !== null ? { horizonHours: horizonParam } : {}),
       ...(tzParam !== null ? { tz: tzParam } : {})
@@ -1316,12 +1324,14 @@ const server = createServer(async (req, res) => {
 
   if (pathname === '/api/ai/launch-brief' && req.method === 'GET') {
     const force = parsedUrl.searchParams.get('refresh') === '1';
+    const devCohort = parsedUrl.searchParams.get('devCohort') || 'small';
     const brief = await getCachedOrGenerateLaunchBrief({
       solPrice: solPriceCache.price,
       solChange24h: solPriceCache.change24h,
       fearAndGreed: marketStatusCache.fear_and_greed,
       pollerStatus: trackerStats.status,
       lastSyncAgoSec: trackerStats.lastSyncAgoSec,
+      devCohort,
       force
     });
     return sendJson(res, 200, brief);

@@ -1800,5 +1800,180 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   }
 }
 
+// 55. Test Small-Dev / Micro-Dev Organic Scoring, devPumpedTrap, Trade Parser & LaunchBar devCohort
+{
+  const http = await import('node:http');
+  const { gunzipSync } = await import('node:zlib');
+  const { server: appServer } = await import('./server.js');
+  const { classifyDevBuyTier, saveDevInitialBuy, getMintsForDevBuyCheck, buildRolling24hSnapshot } = await import('./db.js');
+  const { parseDevInitialBuyFromTrades } = await import('./tracker.js');
+  const { buildDeterministicCoPilot, getCachedOrGenerateLaunchBrief } = await import('./gemini.js');
+
+  // 1. Tier classification
+  assert.strictEqual(classifyDevBuyTier(0), 'micro');
+  assert.strictEqual(classifyDevBuyTier(0.15), 'micro');
+  assert.strictEqual(classifyDevBuyTier(0.5), 'micro');
+  assert.strictEqual(classifyDevBuyTier(0.85), 'small');
+  assert.strictEqual(classifyDevBuyTier(1.0), 'small');
+  assert.strictEqual(classifyDevBuyTier(1.5), 'heavy');
+  assert.strictEqual(classifyDevBuyTier(null), null);
+
+  // 2. Trade parser (never fabricate 0 on incomplete full-page history)
+  assert.strictEqual(parseDevInitialBuyFromTrades([
+    { user: 'DevA', is_buy: true, sol_amount: 150000000, timestamp: 1700000000 },
+    { user: 'BuyerB', is_buy: true, sol_amount: 500000000, timestamp: 1700000005 }
+  ], 'DevA', 1700000000), 0.15);
+  assert.strictEqual(parseDevInitialBuyFromTrades([
+    { user: 'BuyerB', is_buy: true, sol_amount: 500000000, timestamp: 1700000005 }
+  ], 'DevA', 1700000000), 0, 'Short trade history with no creator buy must record 0 SOL');
+  const fullPage = Array.from({ length: 20 }, (_, i) => ({ user: `Other${i}`, is_buy: true, sol_amount: 100000000, timestamp: 1700010000 + i }));
+  assert.strictEqual(parseDevInitialBuyFromTrades(fullPage, 'DevA', 1700000000), null, 'Full 20-trade page past launch window must return null');
+
+  // 3. Analytics cohort filtering + devPumpedTrap (>50% of >=2 breakouts from >1.0 SOL dev buys)
+  const now55 = Date.UTC(2026, 11, 28, 16, 0, 0); // Mon 16:00 UTC
+  const hour14Ms = Date.UTC(2026, 11, 28, 14, 0, 0);
+  const hour15Ms = Date.UTC(2026, 11, 28, 15, 0, 0);
+  const ins55 = db.prepare(`
+    INSERT OR REPLACE INTO coins (mint, symbol, name, creator, created_timestamp, market_cap_usd, ath_market_cap, volume_24h_usd, volume_7d_usd, peak_observed_volume, is_currently_live, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+  `);
+  const mints55 = ['CohMicro1', 'CohSmall1', 'CohHeavy1', 'CohHeavy2', 'CohMicroDead', 'CohUnchecked'];
+  try {
+    // Hour 14 UTC: 1 micro breakout + 2 heavy breakouts -> 2/3 = 66.7% heavy => devPumpedTrap = true!
+    ins55.run('CohMicro1', 'CM1', 'Micro One', 'DevMicro1', hour14Ms, 9000, 12000, 1800, 1800, 1800, now55);
+    ins55.run('CohHeavy1', 'CH1', 'Heavy One', 'DevHeavy1', hour14Ms, 15000, 20000, 5000, 5000, 5000, now55);
+    ins55.run('CohHeavy2', 'CH2', 'Heavy Two', 'DevHeavy2', hour14Ms, 14000, 18000, 4200, 4200, 4200, now55);
+    // Hour 15 UTC: 1 small breakout + 1 micro non-breakout -> clean organic hour (0% heavy)
+    ins55.run('CohSmall1', 'CS1', 'Small One', 'DevSmall1', hour15Ms, 8000, 10000, 1200, 1200, 1200, now55);
+    ins55.run('CohMicroDead', 'CMD', 'Micro Dead', 'DevMicro2', hour15Ms, 2500, 2800, 100, 100, 100, now55);
+    ins55.run('CohUnchecked', 'CUC', 'Unchecked', 'DevUnk', hour15Ms, 2500, 2800, 100, 100, 100, now55);
+
+    saveDevInitialBuy('CohMicro1', 0.15, now55);
+    saveDevInitialBuy('CohSmall1', 0.85, now55);
+    saveDevInitialBuy('CohHeavy1', 2.5, now55);
+    saveDevInitialBuy('CohHeavy2', 1.5, now55);
+    saveDevInitialBuy('CohMicroDead', 0.1, now55);
+
+    // Backfill queue must include unchecked creator coin and omit already-checked coins
+    const queue55 = getMintsForDevBuyCheck(50, now55);
+    assert(queue55.some(r => r.mint === 'CohUnchecked'), 'Unchecked coin with creator must enter dev-buy queue');
+    assert(!queue55.some(r => r.mint === 'CohMicro1'), 'Checked coin must not re-enter dev-buy queue');
+
+    const anMicro = getAnalytics('24h', now55, { devCohort: 'micro' });
+    const anSmall = getAnalytics('24h', now55, { devCohort: 'small' });
+    const anAll = getAnalytics('24h', now55, { devCohort: 'all' });
+
+    const byHour = (an, h) => an.launch_calculator.hourly_matrix.find(x => x.hour === h);
+    assert.strictEqual(anMicro.devCohort, 'micro');
+    assert.strictEqual(anMicro.devCohortFallbackActive, false, 'With checked coins >=10%, micro cohort must filter strictly');
+    assert.strictEqual(byHour(anMicro, 14).launches, 1, 'Micro cohort hour 14 must exclude heavy coins');
+    assert.strictEqual(byHour(anMicro, 15).launches, 1, 'Micro cohort hour 15 must exclude small (0.85) & unchecked coins');
+    assert.strictEqual(byHour(anSmall, 14).launches, 1, 'Small cohort hour 14 must exclude heavy coins');
+    assert.strictEqual(byHour(anSmall, 15).launches, 2, 'Small cohort hour 15 must keep 0.1 + 0.85 SOL coins');
+    assert.strictEqual(byHour(anAll, 14).launches, 3, 'All devs hour 14 must keep all 3 coins');
+
+    const h14 = byHour(anSmall, 14);
+    assert.strictEqual(h14.devPumpedTrap, true, 'Hour 14 with 2/3 heavy breakouts (>50%) must flag devPumpedTrap');
+    assert.strictEqual(h14.heavyDevBreakoutSharePct, 66.7);
+    assert.strictEqual(h14.excludedHeavyDevCount, 2);
+    assert.strictEqual(h14.smallDevBreakouts, 1);
+    assert.strictEqual(byHour(anSmall, 15).devPumpedTrap, false, 'Clean hour 15 must not flag devPumpedTrap');
+
+    // Readiness surfaces devCohort + devInitialBuySol/devBuyTier
+    const rdMicro = getLaunchReadiness({ solPrice: 150, solChange24h: 0.2, now: now55, devCohort: 'micro' });
+    assert.strictEqual(rdMicro.devCohort, 'micro');
+    const microItem = rdMicro.fresh_launches.find(i => i.mint === 'CohMicro1');
+    assert(microItem && microItem.devInitialBuySol === 0.15 && microItem.devBuyTier === 'micro');
+
+    // Gemini Co-Pilot excludes devPumpedTrap from bestSlots and pushes DEV_PUMPED to avoidWindows
+    const snap55 = buildRolling24hSnapshot({ solPrice: 150, solChange24h: 0.2, now: now55, devCohort: 'small' });
+    const dpIso = snap55.next24Hours[0].slotIso;
+    const cleanIso = snap55.next24Hours[1].slotIso;
+    const dpSnap = {
+      ...snap55,
+      next24Hours: snap55.next24Hours.map((s, idx) => idx === 0
+        ? { ...s, smallScore: 99, microScore: 99, devPumpedTrap: true, heavyDevBreakoutSharePct: 75, excludedHeavyDevCount: 3 }
+        : (idx === 1 ? { ...s, smallScore: 70, microScore: 72, devPumpedTrap: false, outlierTrap: false } : s))
+    };
+    const detDp = buildDeterministicCoPilot(dpSnap, now55);
+    assert(!detDp.bestSlots.some(s => s.slotIso === dpIso), 'bestSlots must exclude devPumpedTrap slot');
+    assert(detDp.avoidWindows.some(a => a.slotIso === dpIso && a.type === 'DEV_PUMPED'), 'avoidWindows must flag DEV_PUMPED');
+
+    const origFetch55 = globalThis.fetch;
+    try {
+      globalThis.fetch = async () => ({
+        ok: true,
+        json: async () => ({
+          candidates: [{
+            content: {
+              parts: [{
+                text: JSON.stringify({
+                  brief: 'Organic slots only.',
+                  launchNowVerdict: { action: 'WAIT', confidence: 'MEDIUM', headline: 'Wait for clean small-dev hour', reasoning: 'Dev-pumped activity.', whatNeedsToFlip: '2 clean small-dev runners.' },
+                  bestSlots: [
+                    { rank: 1, slotIso: dpIso, grade: 'A+', confidence: 'HIGH', estCreatorFee: '$10', why: 'dev pumped' },
+                    { rank: 2, slotIso: cleanIso, grade: 'A', confidence: 'MEDIUM', estCreatorFee: '$4', why: 'Clean micro score.' }
+                  ],
+                  avoidWindows: [],
+                  trendingAngle: { narrative: 'Meme', evidence: 'Organic flow.' }
+                })
+              }]
+            }
+          }]
+        })
+      });
+      const aiDp = await getCachedOrGenerateLaunchBrief({ apiKey: 'fake-key-55', devCohort: 'small', force: true, now: now55 + 5000, snapshotOverride: dpSnap });
+      assert(!aiDp.bestSlots.some(s => s.slotIso === dpIso), 'Gemini sanitizer must strip devPumpedTrap from bestSlots');
+      assert(aiDp.avoidWindows.some(a => a.slotIso === dpIso && a.type === 'DEV_PUMPED'), 'Gemini sanitizer must inject missed DEV_PUMPED');
+    } finally {
+      globalThis.fetch = origFetch55;
+      db.prepare("DELETE FROM app_state WHERE key = 'ai_launch_brief'").run();
+    }
+
+    // 4. LaunchBar key works on /api/analytics and /api/launch-readiness with devCohort=micro
+    const handler = appServer.listeners('request')[0];
+    const testSrv = http.createServer(handler);
+    await new Promise(resolve => testSrv.listen(0, '127.0.0.1', resolve));
+    const { port } = testSrv.address();
+    const prevKey = process.env.LAUNCHBAR_API_KEY;
+    process.env.LAUNCHBAR_API_KEY = 'lb-key-test-55';
+    const getLb55 = (path) => new Promise((resolve, reject) => {
+      http.get({ hostname: '127.0.0.1', port, path, headers: { 'X-LaunchBar-Key': 'lb-key-test-55', 'Accept-Encoding': 'gzip' } }, res => {
+        const chunks = [];
+        res.on('data', c => chunks.push(c));
+        res.on('end', () => {
+          const buf = Buffer.concat(chunks);
+          const text = res.headers['content-encoding'] === 'gzip' ? gunzipSync(buf).toString('utf8') : buf.toString('utf8');
+          resolve({ status: res.statusCode, json: JSON.parse(text) });
+        });
+      }).on('error', reject);
+    });
+    try {
+      const rAn = await getLb55('/api/analytics?range=7d&tz=Asia/Dubai&devCohort=micro');
+      assert.strictEqual(rAn.status, 200);
+      assert.strictEqual(rAn.json.devCohort, 'micro');
+      assert(typeof rAn.json.devBuyCoveragePct === 'number');
+
+      const rRd = await getLb55('/api/launch-readiness?tz=Asia/Dubai&devCohort=micro');
+      assert.strictEqual(rRd.status, 200);
+      assert.strictEqual(rRd.json.devCohort, 'micro');
+      assert(typeof rRd.json.devBuyCoveragePct === 'number');
+    } finally {
+      if (prevKey === undefined) delete process.env.LAUNCHBAR_API_KEY;
+      else process.env.LAUNCHBAR_API_KEY = prevKey;
+      testSrv.close();
+    }
+
+    // UI smoke assertions
+    const html55 = fs.readFileSync('public/index.html', 'utf8');
+    assert(html55.includes('Micro &le;0.5 SOL') && html55.includes('Small &le;1 SOL') && html55.includes('tableDevCohortSelect'), 'UI must include cohort switcher and table filter');
+    assert(html55.includes('DEV-PUMPED') && html55.includes('Small-Dev Breakouts:'), 'UI must include DEV-PUMPED badge and inspector breakdown');
+    console.log('✓ Test 55 Passed: Micro/Small-Dev cohort scoring, devPumpedTrap, trade parser, Gemini guard & LaunchBar devCohort verified');
+  } finally {
+    const del = db.prepare('DELETE FROM coins WHERE mint = ?');
+    for (const m of mints55) del.run(m);
+  }
+}
+
 console.log('🎉 ALL EXTENDED TESTS PASSED!');
 process.exit(0);

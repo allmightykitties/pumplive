@@ -5876,6 +5876,12 @@
             <svg class="svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="17" y1="8" x2="22" y2="13"/><line x1="22" y1="8" x2="17" y2="13"/></svg><span>Hide Repeat Devs</span>
           </button>
 
+          <select id="tableDevCohortSelect" class="wrap-toggle-btn" onchange="setTableDevCohort(this.value)" title="Filter coins by creator initial buy size" style="padding:5px 8px; cursor:pointer; background:var(--card-bg, rgba(15,23,42,0.7)); color:var(--text);">
+            <option value="all">All Devs</option>
+            <option value="small">Small Dev (≤1 SOL)</option>
+            <option value="micro">Micro Dev (≤0.5 SOL)</option>
+          </select>
+
           <button class="wrap-toggle-btn" id="rewardsCalcBtn" onclick="openRewardsCalcDrawer()" title="Open Dynamic Pump.fun Creator Rewards Calculator" style="border-color:rgba(16,185,129,0.35); color:var(--accent-green);">
             <svg class="svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></svg><span>Rewards Calc</span>
           </button>
@@ -6672,6 +6678,8 @@
           hideRepeatDevs = serverPrefs.hideRepeatDevs;
           localStorage.setItem('pump_hide_repeat_devs', String(hideRepeatDevs));
           document.getElementById('hideRepeatDevsBtn')?.classList.toggle('active', hideRepeatDevs);
+    const _devSel = document.getElementById('tableDevCohortSelect');
+    if (_devSel) _devSel.value = tableDevCohort;
         }
         updateWalletUI();
         updateSavedBadges();
@@ -8252,6 +8260,8 @@
         hideRepeatDevs = p.hideRepeatDevs;
         try { localStorage.setItem('pump_hide_repeat_devs', String(hideRepeatDevs)); } catch (e) {}
         document.getElementById('hideRepeatDevsBtn')?.classList.toggle('active', hideRepeatDevs);
+    const _devSel = document.getElementById('tableDevCohortSelect');
+    if (_devSel) _devSel.value = tableDevCohort;
       }
       rewardsFilterState = {
         min: (p.rewardsMin !== undefined && p.rewardsMin !== null) ? String(p.rewardsMin) : '',
@@ -9058,6 +9068,13 @@
       if (hideRepeatDevs) {
         filtered = filtered.filter(c => Number(c.devLaunchCount || 0) < 5);
       }
+      if (tableDevCohort === 'micro' || tableDevCohort === 'small') {
+        const cap = tableDevCohort === 'micro' ? 0.5 : 1.0;
+        filtered = filtered.filter(c => {
+          const raw = c.devInitialBuySol ?? c.dev_initial_buy_sol;
+          return raw !== null && raw !== undefined && Number(raw) <= cap;
+        });
+      }
 
       const activeSort = document.getElementById('sortSelect')?.value;
       const sortedFiltered = (activeSort === 'rewards' || activeSort === 'rewards_asc')
@@ -9257,6 +9274,7 @@
                         <button class="gmgn-action-btn" onclick="event.stopPropagation(); openCoinListsModal('${c.mint}', '${escapeHtml(c.name)}', '${escapeHtml(c.symbol)}')" title="Add to Custom List">${svgIcon('list-plus', 13)}</button>
                       </div>
                       ${renderDevLaunchesBadgeHtml(c, 'card')}
+                      ${renderDevBuyPillHtml(c)}
                     </div>
                   ` : ''}
                 </div>
@@ -9788,7 +9806,7 @@
           `;
         }
         case 'dev_launches':
-          return `<td data-col="dev_launches" style="font-variant-numeric:tabular-nums;">${renderDevLaunchesBadgeHtml(c, 'table')}</td>`;
+          return `<td data-col="dev_launches" style="font-variant-numeric:tabular-nums;"><div style="display:flex; flex-direction:column; gap:3px; align-items:center;">${renderDevLaunchesBadgeHtml(c, 'table')}${renderDevBuyPillHtml(c)}</div></td>`;
         case 'gain':
           return `<td data-col="gain"><span class="gain-badge ${gainBadgeClass}">${gainSign}${gainPct}%</span></td>`;
         case 'created': {
@@ -10179,6 +10197,38 @@
     }
 
     let hideRepeatDevs = localStorage.getItem('pump_hide_repeat_devs') === 'true';
+    let analyticsDevCohort = ['micro', 'small', 'all'].includes(localStorage.getItem('pump_dev_cohort')) ? localStorage.getItem('pump_dev_cohort') : 'small';
+    let tableDevCohort = ['micro', 'small', 'all'].includes(localStorage.getItem('pump_table_dev_cohort')) ? localStorage.getItem('pump_table_dev_cohort') : 'all';
+
+    function setTableDevCohort(cohort) {
+      tableDevCohort = ['micro', 'small', 'all'].includes(cohort) ? cohort : 'all';
+      try { localStorage.setItem('pump_table_dev_cohort', tableDevCohort); } catch (e) {}
+      currentPage = 1;
+      renderCurrentView();
+    }
+
+    function setAnalyticsDevCohort(cohort) {
+      analyticsDevCohort = ['micro', 'small', 'all'].includes(cohort) ? cohort : 'small';
+      try { localStorage.setItem('pump_dev_cohort', analyticsDevCohort); } catch (e) {}
+      launchCalcSelectedHour = null;
+      lastAiLaunchBrief = null;
+      Promise.all([loadAnalyticsData(), fetchLaunchReadiness(), fetchAiLaunchBrief(false)]).then(([data]) => {
+        if (data && currentView === 'analytics') renderAnalyticsDashboardContent(data);
+      });
+    }
+
+    function renderDevBuyPillHtml(c) {
+      const raw = c?.devInitialBuySol ?? c?.dev_initial_buy_sol;
+      if (raw === null || raw === undefined || raw === '') return '';
+      const sol = Number(raw);
+      if (!Number.isFinite(sol) || sol < 0) return '';
+      const solStr = sol === 0 ? '0' : (sol < 1 ? sol.toFixed(2) : sol.toFixed(1));
+      let bg = 'rgba(16,185,129,0.14)', color = '#34d399', border = 'rgba(16,185,129,0.34)';
+      if (sol > 1.0) { bg = 'rgba(245,158,11,0.15)'; color = '#fbbf24'; border = 'rgba(245,158,11,0.38)'; }
+      else if (sol > 0.5) { bg = 'rgba(56,189,248,0.14)'; color = '#38bdf8'; border = 'rgba(56,189,248,0.34)'; }
+      const tier = sol <= 0.5 ? 'Micro' : (sol <= 1.0 ? 'Small' : 'Heavy');
+      return `<span title="${tier}-dev initial buy: ${solStr} SOL" style="display:inline-flex; align-items:center; font-family:ui-monospace,monospace; font-size:9.5px; font-weight:700; padding:1px 5px; border-radius:4px; background:${bg}; color:${color}; border:1px solid ${border}; white-space:nowrap; font-variant-numeric:tabular-nums;">Dev ${solStr} SOL</span>`;
+    }
     function toggleHideRepeatDevs() {
       hideRepeatDevs = !hideRepeatDevs;
       try { localStorage.setItem('pump_hide_repeat_devs', String(hideRepeatDevs)); } catch (e) {}
@@ -11483,6 +11533,7 @@
               <h3 style="margin:0; font-size:17px; font-weight:800;">${escapeHtml(c.name || 'Unknown')}</h3>
               <span class="coin-ticker">${escapeHtml(formatTicker(c.symbol, c.name, c.mint))}</span>
               ${isGrad ? `<span class="badge-migrated">PumpSwap</span>` : `<span class="badge-bonding">Bonding</span>`}
+              ${renderDevBuyPillHtml(c)}
             </div>
             <div style="font-size:11px; color:var(--text-muted); margin-top:4px; font-family:ui-monospace, monospace;">
               ${c.mint} <button class="copy-mint-btn" onclick="copyMint('${c.mint}', this)" title="Copy Mint">${svgIcon('copy', 13)}</button>
@@ -11611,6 +11662,7 @@
         if (typeof window.liveSolChange24h === 'number' && Number.isFinite(window.liveSolChange24h)) {
           queryParams.set('solChange24h', window.liveSolChange24h.toFixed(2));
         }
+        queryParams.set('devCohort', analyticsDevCohort);
         const qs = queryParams.toString();
         const res = await fetch('/api/launch-readiness' + (qs ? `?${qs}` : ''));
         if (!res.ok) return null;
@@ -11708,7 +11760,7 @@
 
       const actColor = lnv.action === 'GO' ? '#00FFA3' : (lnv.action === 'CAUTION' ? '#fbbf24' : '#f87171');
       const actBg = lnv.action === 'GO' ? 'rgba(0,255,163,0.14)' : (lnv.action === 'CAUTION' ? 'rgba(251,191,36,0.14)' : 'rgba(248,113,113,0.14)');
-      const avoidTypeLabel = { OUTLIER_TRAP: 'TRAP', DEAD_ZONE: 'DEAD ZONE', HIGH_DILUTION: 'DILUTION', WHALE_RIVAL: 'WHALE RIVAL' };
+      const avoidTypeLabel = { DEV_PUMPED: 'DEV-PUMPED', OUTLIER_TRAP: 'TRAP', DEAD_ZONE: 'DEAD ZONE', HIGH_DILUTION: 'DILUTION', WHALE_RIVAL: 'WHALE RIVAL' };
 
       const slotsHtml = (Array.isArray(b.bestSlots) && b.bestSlots.length > 0)
         ? b.bestSlots.map(s => `
@@ -11767,7 +11819,9 @@
 
     async function fetchAiLaunchBrief(force = false) {
       try {
-        const res = await fetch('/api/ai/launch-brief' + (force ? '?refresh=1' : ''));
+        const qs = new URLSearchParams({ devCohort: analyticsDevCohort });
+        if (force) qs.set('refresh', '1');
+        const res = await fetch('/api/ai/launch-brief?' + qs.toString());
         if (!res.ok) return;
         lastAiLaunchBrief = await res.json();
         const box = document.getElementById('aiLaunchBriefBox');
@@ -11984,7 +12038,7 @@
                           ${item.is_currently_live ? '<span class="live-dot-pulse" title="Streaming Live"></span>' : ''}
                           <strong style="font-size:13.5px; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(ticker)}</strong>
                         </div>
-                        <div style="font-size:10.5px; color:var(--text-muted); font-variant-numeric:tabular-nums;">${item.age_min}m ago &bull; ${item.num_participants || 0} viewers</div>
+                        <div style="font-size:10.5px; color:var(--text-muted); font-variant-numeric:tabular-nums; display:flex; align-items:center; gap:5px; flex-wrap:wrap;"><span>${item.age_min}m ago &bull; ${item.num_participants || 0} viewers</span>${renderDevBuyPillHtml(item)}</div>
                       </div>
                     </div>
                     <div style="text-align:right; font-variant-numeric:tabular-nums; flex-shrink:0;">
@@ -12347,71 +12401,6 @@
             score: sc,
             grade: gr,
             top_token: topCell?.top_token || null,
-            est_creator_fee_bonding: Math.round(wAvg('est_creator_fee_bonding') * 100) / 100,
-            est_creator_fee_graduated: Math.round(wAvg('est_creator_fee_graduated') * 100) / 100,
-            graduated_sample_size: topCell?.graduated_sample_size ?? 0,
-            graduated_sample_is_global: topCell?.graduated_sample_is_global ?? true
-          };
-        });
-      }
-      const avgMatrixVol = baseMatrix.reduce((s, m) => s + Number(m.volume || 0), 0) / Math.max(1, baseMatrix.length);
-      const scored = baseMatrix.map(m => {
-        const adjScore = computeGoalAdjustedScore(m, strategy, budget, goal);
-        const adjGrade = adjScore >= 80 ? 'A+' : (adjScore >= 65 ? 'A' : (adjScore >= 50 ? 'B' : (adjScore >= 35 ? 'C' : 'D')));
-        const launches = m.launches ?? m.sample_size ?? 0;
-        const topShare = m.top_coin_share_pct ?? 0;
-        const isTrap = launches >= 5 && Number(m.volume || 0) > avgMatrixVol * 1.5 && topShare > 65 && adjScore < 60;
-        return { ...m, score: adjScore, grade: adjGrade, adjScore, adjGrade, is_outlier_trap: isTrap };
-      });
-      const bestHour = [...scored].sort((a, b) => b.score - a.score || b.median_vol - a.median_vol)[0];
-      if (bestHour) bestHour.is_outlier_trap = false;
-      return scored;
-    }
-
-    function calculateOptimalLaunch(data, strategy, budget, goal) {
-      if (!data || !data.launch_calculator) return null;
-      const calc = data.launch_calculator;
-      const matrix = getScoredHourlyMatrix(data, strategy, budget, goal);
-      const ranked = [...matrix].sort((a, b) => b.score - a.score || b.median_vol - a.median_vol);
-      const best = ranked[0] || calc.best_overall;
-      const recommendedHour = best.hour;
-
-      let strategyName = 'Balanced Golden Window';
-      let reasoning = 'Optimal convergence of median buyer liquidity, low front-page dilution, breakout rate, and PumpSwap graduation probability.';
-      if (goal === 'stealth' || strategy === 'low_competition' || budget === 'micro') {
-        strategyName = 'Low-Competition Stealth';
-        reasoning = 'Re-ranked to favor fewer competing launches and higher trimmed-average volume per coin.';
-      } else if (goal === 'long_stream') {
-        strategyName = 'Long-Stream Fee Grind (2h+)';
-        reasoning = 'Re-ranked to favor hours where 2h+ streams sustain higher retention and recurring trading fees.';
-      } else if (goal === 'bonding') {
-        strategyName = 'Bonding Breakout ($15K+)';
-        reasoning = 'Re-ranked to favor hours with the highest >$10K–$15K ATH breakout velocity.';
-      } else if (strategy === 'volume' || (budget === 'whale' && goal === 'moonshot')) {
-        strategyName = 'Highest Median Volume';
-        reasoning = 'Re-ranked by log-scaled median volume (60% Last 7D + 40% All Time blend).';
-      } else if (strategy === 'graduation') {
-        strategyName = `PumpSwap Graduation (~${formatUsd(getGradMcapUsd())} / 411 SOL)`;
-        reasoning = 'Re-ranked by quality-weighted PumpSwap graduation probability.';
-      }
-
-      const hourData = matrix.find(m => m.hour === recommendedHour) || best;
-
-      // Calculate countdown to next occurrence of recommendedHour
-      const now = new Date();
-      const currentUtcHour = now.getUTCHours();
-      const currentUtcMin = now.getUTCMinutes();
-      let diffHours = recommendedHour - currentUtcHour;
-      let diffMins = 0 - currentUtcMin;
-      if (diffMins < 0) {
-        diffMins += 60;
-        diffHours -= 1;
-      }
-      if (diffHours < 0) {
-        diffHours += 24;
-      }
-      const countdownStr = currentUtcHour === recommendedHour
-        ? `ACTIVE RIGHT NOW (${59 - currentUtcMin}m left)`
         : ((diffHours === 0 || (diffHours === 1 && diffMins === 0)) ? `OPENS SOON (in ${diffHours * 60 + diffMins}m)` : `in ${diffHours}h ${diffMins}m`);
 
       let tacticalTip = '';
@@ -12596,7 +12585,8 @@
         const n = item.launches ?? item.sample_size ?? 0;
         const sc = n === 0 ? 0 : (item.score || 0);
         const isTrap = Boolean(item.is_outlier_trap && sc < 60 && item.hour !== recommendedHour);
-        const isTrapOrDead = n > 0 && (isTrap || sc < 40);
+        const isDevPumped = Boolean(item.devPumpedTrap);
+        const isTrapOrDead = n > 0 && (isTrap || isDevPumped || sc < 40);
         let bg = isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.72)';
         let border = isLight ? '#e2e8f0' : 'rgba(239, 68, 68, 0.45)';
         let glow = 'none';
@@ -12632,7 +12622,7 @@
         const hourLabel = formatTimelineHourLabel(item.hour, tz);
         const tipText = n === 0
           ? `Hour ${hourLabel} (${userTzName}) • No data (0 launches)`
-          : `Hour ${hourLabel} (${userTzName}) • Grade ${item.grade} (${sc}/100)${isTrap ? ` • OUTLIER TRAP (1 coin = ${item.top_coin_share_pct}% vol)` : (item.top_coin_share_pct > 65 ? ` • Top coin share: ${item.top_coin_share_pct}%` : '')}`;
+          : `Hour ${hourLabel} (${userTzName}) • Grade ${item.grade} (${sc}/100)${isDevPumped ? ` • DEV-PUMPED (${item.heavyDevBreakoutSharePct}% >1 SOL dev buys)` : ''}${isTrap ? ` • OUTLIER TRAP (1 coin = ${item.top_coin_share_pct}% vol)` : (item.top_coin_share_pct > 65 ? ` • Top coin share: ${item.top_coin_share_pct}%` : '')}`;
         return `
           <div class="heatmap-glow-cell analytics-matrix-hour ${isAct ? 'active' : ''}" data-hour="${item.hour}" onclick="selectMatrixHour(${item.hour})"
                style="background:${bg}; border:1px solid ${border}; ${accentBottom ? `border-bottom:${accentBottom};` : ''} box-shadow:${glow};"
@@ -12682,6 +12672,7 @@
                 <span style="font-size:12px; color:var(--accent-green); font-weight:700;">${cdStr}</span>
               </div>
               <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">${utcStr} &bull; Top Coin: ${topTokenHtml} ${hourData.low_sample ? `<span style="color:var(--accent-amber);">(Low sample n=${hourData.launches})</span>` : ''}</div>
+              <div style="font-size:10.5px; color:var(--text-muted); margin-top:3px; font-variant-numeric:tabular-nums;">Small-Dev Breakouts: <strong style="color:var(--text);">${hourData.smallDevBreakouts ?? 0}/${hourData.totalBreakouts5k ?? 0}</strong> &bull; Excluded Heavy Devs (&gt;1 SOL): <strong style="color:${(hourData.excludedHeavyDevCount || 0) > 0 ? '#fbbf24' : 'var(--text)'};">${hourData.excludedHeavyDevCount ?? 0}</strong>${hourData.devPumpedTrap ? ` <span style="font-size:9px; font-weight:800; color:#fbbf24; background:rgba(245,158,11,0.16); border:1px solid rgba(245,158,11,0.35); padding:1px 5px; border-radius:4px; margin-left:4px;">DEV-PUMPED (${hourData.heavyDevBreakoutSharePct}%)</span>` : ''}</div>
             </div>
             <div class="analytics-btn-pill-group">
               <button class="analytics-pill-btn ${feeCurrencyMode === 'usd' ? 'active' : ''}" onclick="setFeeCurrencyMode('usd')">USD</button>
@@ -12784,7 +12775,7 @@
       try {
         const tzOffsetMin = getSelectedTzOffsetHours('local') * 60;
         const dateQuery = analyticsDateFilter ? `&date=${encodeURIComponent(analyticsDateFilter)}` : '';
-        const res = await fetch(`/api/analytics?timeframe=${analyticsTimeframe}&tzOffsetMin=${tzOffsetMin}${dateQuery}`);
+        const res = await fetch(`/api/analytics?timeframe=${analyticsTimeframe}&tzOffsetMin=${tzOffsetMin}&devCohort=${encodeURIComponent(analyticsDevCohort)}${dateQuery}`);
         if (!res.ok) throw new Error('Analytics fetch error');
         lastAnalyticsData = await res.json();
         return lastAnalyticsData;
@@ -13097,6 +13088,12 @@
               <div class="analytics-tf-group">
                 ${tfButtonsHtml}
               </div>
+              <div class="analytics-tf-group" role="group" aria-label="Dev Buy Cohort" title="Filter launch timing scores by initial dev buy size">
+                <button class="analytics-tf-btn ${analyticsDevCohort === 'micro' ? 'active' : ''}" onclick="setAnalyticsDevCohort('micro')">Micro &le;0.5 SOL</button>
+                <button class="analytics-tf-btn ${analyticsDevCohort === 'small' ? 'active' : ''}" onclick="setAnalyticsDevCohort('small')">Small &le;1 SOL</button>
+                <button class="analytics-tf-btn ${analyticsDevCohort === 'all' ? 'active' : ''}" onclick="setAnalyticsDevCohort('all')">All Devs</button>
+              </div>
+              ${typeof data.devBuyCoveragePct === 'number' && data.devBuyCoveragePct < 99 ? `<span style="font-size:10px; font-weight:700; color:var(--accent-amber, #fbbf24); background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.28); padding:3px 7px; border-radius:9999px; white-space:nowrap;" title="${data.devCohortFallbackActive ? 'Showing all coins until >=10% of window is backfilled' : 'Percentage of coins in this window with checked dev initial buy'}">Dev-buy coverage: ${data.devBuyCoveragePct}%</span>` : ''}
               <button class="analytics-refresh-btn" onclick="refreshAnalyticsData()" title="Reload real-time analytics">
                 <span>↻</span> Refresh
               </button>
@@ -13936,18 +13933,22 @@
             }
           }
 
-          // 0c. Outlier Trap Annotation Badges (24H Clock mode, strictly >1.5x avg vol, max 2 badges)
+          // 0c. Outlier Trap & DEV-PUMPED Annotation Badges (24H Clock mode, max 2 badges)
           if (!isLiveTl) {
             const trapCandidates = displayHours
               .map((hm, idx) => ({ hm, idx, v: datasetValues[idx] || 0 }))
-              .filter(x => x.hm.is_outlier_trap && x.hm.score < 60 && x.hm.hour !== optHour && (x.hm.launches ?? x.hm.sample_size ?? 0) >= 5 && x.v > avg24hVal * 1.5 && x.idx >= xScale.min && x.idx <= xScale.max)
+              .filter(x => (
+                (x.hm.devPumpedTrap && x.hm.hour !== optHour) ||
+                (x.hm.is_outlier_trap && x.hm.score < 60 && x.hm.hour !== optHour && (x.hm.launches ?? x.hm.sample_size ?? 0) >= 5 && x.v > avg24hVal * 1.5)
+              ) && x.idx >= xScale.min && x.idx <= xScale.max)
               .sort((a, b) => b.v - a.v)
               .slice(0, 2);
             const drawnTrapBadges = [];
-            trapCandidates.forEach(({ idx }) => {
+            trapCandidates.forEach(({ idx, hm }) => {
               const xTrap = xScale.getPixelForValue(idx);
               const yTrap = yScale.getPixelForValue(datasetValues[idx]);
-              const trapTxt = 'OUTLIER TRAP';
+              const isDevPump = Boolean(hm.devPumpedTrap);
+              const trapTxt = isDevPump ? 'DEV-PUMPED' : 'OUTLIER TRAP';
               c.font = '800 8.5px ui-sans-serif, system-ui, sans-serif';
               const tw = c.measureText(trapTxt).width + 10;
               const tx = Math.min(chartArea.right - tw - 2, Math.max(chartArea.left + 2, xTrap - tw / 2));
@@ -14293,6 +14294,12 @@
                   } else if (hm.top_coin_share_pct > 50) {
                     lines.push(`Skewed hour: 1 coin = ${hm.top_coin_share_pct}% of volume`);
                   }
+                  if ((hm.totalBreakouts5k || 0) > 0 || (hm.excludedHeavyDevCount || 0) > 0) {
+                    lines.push(`Small-Dev Breakouts: ${hm.smallDevBreakouts ?? 0}/${hm.totalBreakouts5k ?? 0} • Excluded Heavy Devs (>1 SOL): ${hm.excludedHeavyDevCount ?? 0}`);
+                  }
+                  if (hm.devPumpedTrap) {
+                    lines.push(`DEV-PUMPED: ${hm.heavyDevBreakoutSharePct}% of breakouts had >1 SOL dev buys`);
+                  }
                   return lines;
                 }
               }
@@ -14637,6 +14644,8 @@
     updateSavedBadges();
     document.getElementById('hideLowBuyBtn')?.classList.toggle('active', hideLowBuyFlow);
     document.getElementById('hideRepeatDevsBtn')?.classList.toggle('active', hideRepeatDevs);
+    const _devSel = document.getElementById('tableDevCohortSelect');
+    if (_devSel) _devSel.value = tableDevCohort;
 
     // Close modals or expanded chart view on Escape key
     document.addEventListener('keydown', (e) => {

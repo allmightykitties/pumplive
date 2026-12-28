@@ -5876,6 +5876,12 @@
             <svg class="svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="17" y1="8" x2="22" y2="13"/><line x1="22" y1="8" x2="17" y2="13"/></svg><span>Hide Repeat Devs</span>
           </button>
 
+          <select id="tableDevCohortSelect" class="wrap-toggle-btn" onchange="setTableDevCohort(this.value)" title="Filter coins by creator initial buy size" style="padding:5px 8px; cursor:pointer; background:var(--card-bg, rgba(15,23,42,0.7)); color:var(--text);">
+            <option value="all">All Devs</option>
+            <option value="small">Small Dev (≤1 SOL)</option>
+            <option value="micro">Micro Dev (≤0.5 SOL)</option>
+          </select>
+
           <button class="wrap-toggle-btn" id="rewardsCalcBtn" onclick="openRewardsCalcDrawer()" title="Open Dynamic Pump.fun Creator Rewards Calculator" style="border-color:rgba(16,185,129,0.35); color:var(--accent-green);">
             <svg class="svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></svg><span>Rewards Calc</span>
           </button>
@@ -6445,6 +6451,6 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
-  <script src="/dist/app.311a7db6da.js?v=311a7db6da" defer></script>
+  <script src="/dist/app.9ce4502663.js?v=9ce4502663" defer></script>
 </body>
 </html>
