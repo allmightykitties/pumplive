@@ -11,7 +11,7 @@ import {
 } from './db.js';
 
 const PUMP_LIVE_URL = 'https://frontend-api-v3.pump.fun/coins/currently-live';
-const PUMP_TRADES_URL = 'https://frontend-api-v3.pump.fun/trades/all';
+const PUMP_TRADES_URL = 'https://frontend-api-v3.pump.fun/trades/solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
 const DEXSCREENER_URL = 'https://api.dexscreener.com/latest/dex/tokens';
 const GECKOTERMINAL_URL = 'https://api.geckoterminal.com/api/v2/networks/solana';
 
@@ -274,59 +274,120 @@ function runPollerWatchdog() {
   }
 }
 
-export function parseDevInitialBuyFromTrades(trades, creatorWallet, createdTimestamp = 0) {
-  if (!Array.isArray(trades) || !creatorWallet) return null;
+function normTradeTsMs(ts) {
+  const n = Number(ts || 0);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return n < 1e12 ? n * 1000 : n;
+}
+
+function extractTradeTimeMs(t) {
+  const raw = t?.blockTimeMs ?? t?.timestamp ?? 0;
+  return normTradeTsMs(raw);
+}
+
+function extractTradeSol(t) {
+  if (t?.valueNative != null && Number.isFinite(Number(t.valueNative))) {
+    return Number(t.valueNative);
+  }
+  if (t?.quoteAmount?.raw != null && Number.isFinite(Number(t.quoteAmount.raw))) {
+    return Number(t.quoteAmount.raw) / Math.pow(10, Number(t.quoteAmount.decimals ?? 9));
+  }
+  const lamports = Number(t?.sol_amount || 0);
+  return Number.isFinite(lamports) ? lamports / 1e9 : 0;
+}
+
+export function parseDevInitialBuyFromTrades(payload, creatorWallet, createdTimestamp = 0, { hasMore = false, pageLimit = 50 } = {}) {
+  const trades = Array.isArray(payload)
+    ? payload
+    : (Array.isArray(payload?.trades) ? payload.trades : null);
+  if (!trades || !creatorWallet) return null;
   const creator = String(creatorWallet).trim();
   if (!creator) return null;
-  if (trades.length === 0) return null;
+  if (trades.length === 0) return 0;
 
-  const normMs = (ts) => {
-    const n = Number(ts || 0);
-    if (!Number.isFinite(n) || n <= 0) return 0;
-    return n < 10000000000 ? n * 1000 : n;
-  };
-  const sorted = [...trades].sort((a, b) => normMs(a?.timestamp) - normMs(b?.timestamp));
-  const earliestMs = normMs(sorted[0]?.timestamp);
-  const createdMs = normMs(createdTimestamp);
-  // If Pump.fun gave a full 20-item page of newer trades, skip rather than falsely recording 0 SOL
-  const coversLaunchWindow = trades.length < 20 || (createdMs > 0 && earliestMs > 0 && Math.abs(earliestMs - createdMs) <= 120000);
+  const sorted = [...trades].sort((a, b) => extractTradeTimeMs(a) - extractTradeTimeMs(b));
+  const earliestMs = extractTradeTimeMs(sorted[0]);
+  const createdMs = normTradeTsMs(createdTimestamp);
+  const reachedLaunch = createdMs > 0 && earliestMs > 0 && earliestMs <= createdMs + 120000;
+  const coversLaunchWindow = !hasMore && (trades.length < pageLimit || reachedLaunch);
+  if (!coversLaunchWindow && !reachedLaunch) return null;
 
-  let devLamports = 0;
+  let devSol = 0;
   let foundDevBuy = false;
   for (const t of sorted) {
-    const tMs = normMs(t?.timestamp);
+    const tMs = extractTradeTimeMs(t);
     if (earliestMs > 0 && tMs > 0 && (tMs - earliestMs) > 60000) break;
-    if (t?.is_buy === true && String(t?.user || '').trim() === creator) {
-      const lamports = Number(t?.sol_amount ?? 0);
-      if (Number.isFinite(lamports) && lamports >= 0) {
-        devLamports += lamports;
+    const isBuy = t?.side === 'buy' || t?.is_buy === true;
+    const wallet = String(t?.trader?.address || t?.user || t?.maker || '').trim();
+    if (isBuy && wallet === creator) {
+      const sol = extractTradeSol(t);
+      if (Number.isFinite(sol) && sol >= 0) {
+        devSol += sol;
         foundDevBuy = true;
       }
     }
   }
-  if (foundDevBuy) return Math.round((devLamports / 1e9) * 10000) / 10000;
+  if (foundDevBuy) return Math.round(devSol * 10000) / 10000;
   return coversLaunchWindow ? 0 : null;
 }
 
 export async function fetchDevInitialBuySol(mint, creatorWallet, createdTimestamp = 0) {
   if (!mint || !creatorWallet) return null;
+  const pageLimit = 50;
+  const createdMs = normTradeTsMs(createdTimestamp);
+  const allTrades = [];
+  let cursor = null;
+  let hasMore = false;
+
   try {
-    const url = `${PUMP_TRADES_URL}/${encodeURIComponent(mint)}?limit=20&minimumSize=0`;
-    const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(8000) });
-    if (res.status === 429) {
-      devBuyBackoffUntil = Date.now() + 60000;
-      return null;
+    for (let page = 0; page < 4; page++) {
+      const qs = new URLSearchParams({ limit: String(pageLimit), minimumSize: '0' });
+      if (cursor) qs.set('cursor', String(cursor));
+      const url = `${PUMP_TRADES_URL}/${encodeURIComponent(mint)}?${qs.toString()}`;
+      const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(8000) });
+      if (res.status === 429) {
+        devBuyBackoffUntil = Date.now() + 60000;
+        return null;
+      }
+      if (!res.ok) {
+        if (page === 0) return null;
+        break;
+      }
+      const payload = await res.json();
+      const pageTrades = Array.isArray(payload)
+        ? payload
+        : (Array.isArray(payload?.trades) ? payload.trades : null);
+      if (!pageTrades) {
+        if (page === 0) return null;
+        break;
+      }
+      if (page === 0 && pageTrades.length === 0) return 0;
+
+      allTrades.push(...pageTrades);
+      const nextCursor = payload?.cursor || payload?.nextCursor || null;
+      const earliestSeen = allTrades.reduce((min, t) => {
+        const ms = extractTradeTimeMs(t);
+        return ms > 0 && ms < min ? ms : min;
+      }, Infinity);
+      const reachedCreation = createdMs > 0 && Number.isFinite(earliestSeen) && earliestSeen <= createdMs + 120000;
+      if (!nextCursor || pageTrades.length < pageLimit || reachedCreation) {
+        hasMore = false;
+        break;
+      }
+      hasMore = true;
+      cursor = nextCursor;
+      if (page < 3) {
+        await new Promise(resolve => setTimeout(resolve, 150));
+      }
     }
-    if (!res.ok) return null;
-    const trades = await res.json();
-    return parseDevInitialBuyFromTrades(trades, creatorWallet, createdTimestamp);
+    return parseDevInitialBuyFromTrades(allTrades, creatorWallet, createdTimestamp, { hasMore, pageLimit });
   } catch {
     // Leave NULL on network/API failure so it can retry later
     return null;
   }
 }
 
-export async function updateDevInitialBuys({ batchSize = 6 } = {}) {
+export async function updateDevInitialBuys({ batchSize = 8 } = {}) {
   const now = Date.now();
   if (isPollingDevBuy || now < devBuyBackoffUntil) return 0;
   isPollingDevBuy = true;
@@ -342,8 +403,11 @@ export async function updateDevInitialBuys({ batchSize = 6 } = {}) {
         saved++;
       }
       if (i + 1 < rows.length) {
-        await new Promise(resolve => setTimeout(resolve, 350));
+        await new Promise(resolve => setTimeout(resolve, 250));
       }
+    }
+    if (saved > 0) {
+      console.log(`[Tracker] DevBuy batch updated ${saved} coin${saved === 1 ? '' : 's'}`);
     }
   } finally {
     isPollingDevBuy = false;
@@ -351,7 +415,7 @@ export async function updateDevInitialBuys({ batchSize = 6 } = {}) {
   return saved;
 }
 
-export function startTracker({ liveIntervalMs = 12000, dexIntervalMs = 15000, historyIntervalMs = 2500, devBuyIntervalMs = 15000 } = {}) {
+export function startTracker({ liveIntervalMs = 12000, dexIntervalMs = 15000, historyIntervalMs = 2500, devBuyIntervalMs = 12000 } = {}) {
   baseLiveIntervalMs = liveIntervalMs;
   currentLiveIntervalMs = liveIntervalMs;
   console.log(`[Tracker] Starting 24/7 background tracking (live: ${liveIntervalMs}ms, dex: ${dexIntervalMs}ms, history: ${historyIntervalMs}ms, devBuy: ${devBuyIntervalMs}ms)...`);

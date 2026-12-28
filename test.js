@@ -1818,7 +1818,29 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   assert.strictEqual(classifyDevBuyTier(1.5), 'heavy');
   assert.strictEqual(classifyDevBuyTier(null), null);
 
-  // 2. Trade parser (never fabricate 0 on incomplete full-page history)
+  // 2. Trade parser: live v3 schema, empty trades -> 0 SOL, quoteAmount fallback, legacy format & full-page ambiguity
+  assert.strictEqual(parseDevInitialBuyFromTrades({
+    trades: [
+      { side: 'buy', blockTimeMs: 1700000000000, trader: { address: 'DevV3' }, valueNative: '0.15', quoteAmount: { raw: '150000000', decimals: 9 } },
+      { side: 'buy', blockTimeMs: 1700000004000, trader: { address: 'BuyerB' }, valueNative: '1.2', quoteAmount: { raw: '1200000000', decimals: 9 } }
+    ]
+  }, 'DevV3', 1700000000000), 0.15, 'v3 valueNative micro dev buy must parse to 0.15 SOL');
+  assert.strictEqual(classifyDevBuyTier(0.15), 'micro');
+
+  assert.strictEqual(parseDevInitialBuyFromTrades({
+    trades: [
+      { side: 'buy', blockTimeMs: 1700000000000, trader: { address: 'DevHeavy' }, valueNative: '2.5', quoteAmount: { raw: '2500000000', decimals: 9 } }
+    ]
+  }, 'DevHeavy', 1700000000000), 2.5, 'v3 valueNative heavy dev buy must parse to 2.5 SOL');
+  assert.strictEqual(classifyDevBuyTier(2.5), 'heavy');
+
+  assert.strictEqual(parseDevInitialBuyFromTrades({
+    trades: [
+      { side: 'buy', blockTimeMs: 1700000000000, trader: { address: 'DevQuote' }, quoteAmount: { raw: '850000000', decimals: 9 } }
+    ]
+  }, 'DevQuote', 1700000000000), 0.85, 'v3 quoteAmount fallback must convert using decimals');
+
+  assert.strictEqual(parseDevInitialBuyFromTrades({ trades: [] }, 'DevZero', 1700000000000), 0, 'Empty trades[] must record 0 SOL (micro)');
   assert.strictEqual(parseDevInitialBuyFromTrades([
     { user: 'DevA', is_buy: true, sol_amount: 150000000, timestamp: 1700000000 },
     { user: 'BuyerB', is_buy: true, sol_amount: 500000000, timestamp: 1700000005 }
@@ -1826,8 +1848,8 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   assert.strictEqual(parseDevInitialBuyFromTrades([
     { user: 'BuyerB', is_buy: true, sol_amount: 500000000, timestamp: 1700000005 }
   ], 'DevA', 1700000000), 0, 'Short trade history with no creator buy must record 0 SOL');
-  const fullPage = Array.from({ length: 20 }, (_, i) => ({ user: `Other${i}`, is_buy: true, sol_amount: 100000000, timestamp: 1700010000 + i }));
-  assert.strictEqual(parseDevInitialBuyFromTrades(fullPage, 'DevA', 1700000000), null, 'Full 20-trade page past launch window must return null');
+  const fullPage = Array.from({ length: 50 }, (_, i) => ({ side: 'buy', trader: { address: `Other${i}` }, valueNative: '0.1', blockTimeMs: 1700010000000 + i * 1000 }));
+  assert.strictEqual(parseDevInitialBuyFromTrades({ trades: fullPage }, 'DevA', 1700000000000), null, 'Full 50-trade page past launch window must return null');
 
   // 3. Analytics cohort filtering + devPumpedTrap (>50% of >=2 breakouts from >1.0 SOL dev buys)
   const now55 = Date.UTC(2026, 11, 28, 16, 0, 0); // Mon 16:00 UTC
