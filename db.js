@@ -186,7 +186,12 @@ const newCols = [
   ['ai_category', 'TEXT DEFAULT NULL'],
   ['dev_initial_buy_sol', 'REAL DEFAULT NULL'],
   ['dev_buy_tier', 'TEXT DEFAULT NULL'],
-  ['dev_buy_checked_at', 'INTEGER DEFAULT NULL']
+  ['dev_buy_checked_at', 'INTEGER DEFAULT NULL'],
+  ['dev_total_buy_sol', 'REAL DEFAULT NULL'],
+  ['dev_total_sell_sol', 'REAL DEFAULT NULL'],
+  ['dev_pnl_sol', 'REAL DEFAULT NULL'],
+  ['dev_trade_status', 'TEXT DEFAULT NULL'],
+  ['dev_pnl_updated_at', 'INTEGER DEFAULT NULL']
 ];
 for (const [col, type] of newCols) {
   if (!existingCols.has(col)) {
@@ -233,6 +238,81 @@ export function saveDevInitialBuy(mint, solAmount, now = Date.now()) {
   db.prepare('UPDATE coins SET dev_initial_buy_sol = ?, dev_buy_tier = ?, dev_buy_checked_at = ? WHERE mint = ?')
     .run(rounded, tier, now, mint);
   return true;
+}
+
+export function saveDevTradeSummary(mint, summary, now = Date.now()) {
+  if (!mint || !summary || typeof summary !== 'object') return false;
+  const r4 = (v) => {
+    if (v === null || v === undefined || v === '') return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.round(n * 10000) / 10000 : null;
+  };
+  const initRaw = r4(summary.initialBuySol);
+  const initSol = initRaw !== null && initRaw >= 0 ? initRaw : null;
+  const buyRaw = r4(summary.totalBuySol);
+  const totalBuySol = buyRaw !== null && buyRaw >= 0 ? buyRaw : null;
+  const sellRaw = r4(summary.totalSellSol);
+  const totalSellSol = sellRaw !== null && sellRaw >= 0 ? sellRaw : null;
+  const pnlSol = totalSellSol !== null && totalSellSol > 0 && totalBuySol !== null
+    ? Math.round((totalSellSol - totalBuySol) * 10000) / 10000
+    : null;
+  const validStatuses = new Set(['profited', 'loss', 'holding', 'no_buy']);
+  const tradeStatus = validStatuses.has(summary.tradeStatus) ? summary.tradeStatus : null;
+  if (initSol !== null) {
+    const tier = classifyDevBuyTier(initSol);
+    db.prepare(`
+      UPDATE coins
+      SET dev_initial_buy_sol = ?, dev_buy_tier = ?, dev_buy_checked_at = ?,
+          dev_total_buy_sol = ?, dev_total_sell_sol = ?, dev_pnl_sol = ?,
+          dev_trade_status = ?, dev_pnl_updated_at = ?
+      WHERE mint = ?
+    `).run(initSol, tier, now, totalBuySol, totalSellSol, pnlSol, tradeStatus, now, mint);
+  } else {
+    db.prepare(`
+      UPDATE coins
+      SET dev_total_buy_sol = ?, dev_total_sell_sol = ?, dev_pnl_sol = ?,
+          dev_trade_status = ?, dev_pnl_updated_at = ?
+      WHERE mint = ?
+    `).run(totalBuySol, totalSellSol, pnlSol, tradeStatus, now, mint);
+  }
+  return true;
+}
+
+export function touchDevPnlCheckedAt(mint, now = Date.now()) {
+  if (!mint) return;
+  db.prepare('UPDATE coins SET dev_pnl_updated_at = ? WHERE mint = ?').run(now, mint);
+}
+
+export function getMintsForDevSellRefresh(limit = 4, now = Date.now()) {
+  const cutoff15m = now - 15 * 60 * 1000;
+  const cutoff6h = now - 6 * 3600 * 1000;
+  const createdMsSql = '(CASE WHEN created_timestamp < 10000000000 THEN created_timestamp * 1000 ELSE created_timestamp END)';
+  const endedMsSql = '(CASE WHEN stream_ended_at < 10000000000 THEN stream_ended_at * 1000 ELSE stream_ended_at END)';
+  return db.prepare(`
+    SELECT mint, creator, created_timestamp
+    FROM coins
+    WHERE dev_buy_checked_at IS NOT NULL
+      AND dev_trade_status = 'holding'
+      AND COALESCE(dev_total_sell_sol, 0) = 0
+      AND creator IS NOT NULL AND TRIM(creator) != ''
+      AND (
+        ((is_currently_live = 0 OR is_currently_live IS NULL)
+          AND stream_ended_at IS NOT NULL
+          AND ${endedMsSql} >= ?
+          AND COALESCE(dev_pnl_updated_at, 0) < ${endedMsSql})
+        OR (${createdMsSql} BETWEEN ? AND ?
+          AND COALESCE(dev_pnl_updated_at, 0) <= ?)
+      )
+    ORDER BY
+      CASE
+        WHEN (is_currently_live = 0 OR is_currently_live IS NULL)
+          AND stream_ended_at IS NOT NULL
+          AND COALESCE(dev_pnl_updated_at, 0) < ${endedMsSql}
+        THEN 0 ELSE 1
+      END ASC,
+      COALESCE(dev_pnl_updated_at, 0) ASC
+    LIMIT ?
+  `).all(cutoff6h, cutoff6h, cutoff15m, cutoff15m, Math.max(1, limit));
 }
 
 export function getMintsForDevBuyCheck(limit = 6, now = Date.now()) {
@@ -1352,6 +1432,20 @@ export function queryCoins({
     case 'dev_launches_asc':
       orderStr = 'devLaunchCount ASC, c.created_timestamp DESC';
       break;
+    case 'dev_pnl':
+    case 'dev_pnl_desc':
+      orderStr = 'CASE WHEN c.dev_pnl_sol IS NULL THEN 1 ELSE 0 END ASC, c.dev_pnl_sol DESC, c.created_timestamp DESC';
+      break;
+    case 'dev_pnl_asc':
+      orderStr = 'CASE WHEN c.dev_pnl_sol IS NULL THEN 1 ELSE 0 END ASC, c.dev_pnl_sol ASC, c.created_timestamp DESC';
+      break;
+    case 'dev_init_buy':
+    case 'dev_init_buy_desc':
+      orderStr = 'CASE WHEN c.dev_initial_buy_sol IS NULL THEN 1 ELSE 0 END ASC, c.dev_initial_buy_sol DESC, c.created_timestamp DESC';
+      break;
+    case 'dev_init_buy_asc':
+      orderStr = 'CASE WHEN c.dev_initial_buy_sol IS NULL THEN 1 ELSE 0 END ASC, c.dev_initial_buy_sol ASC, c.created_timestamp DESC';
+      break;
     default:
       orderStr = 'c.created_timestamp DESC';
   }
@@ -1380,6 +1474,10 @@ export function queryCoins({
       c.creator as dev_wallet,
       c.dev_initial_buy_sol as devInitialBuySol,
       c.dev_buy_tier as devBuyTier,
+      c.dev_total_buy_sol as devTotalBuySol,
+      c.dev_total_sell_sol as devTotalSellSol,
+      c.dev_pnl_sol as devPnlSol,
+      c.dev_trade_status as devTradeStatus,
       COALESCE(ds.dev_launch_count, CASE WHEN c.creator IS NOT NULL AND TRIM(c.creator) != '' THEN 1 ELSE 0 END) as devLaunchCount,
       COALESCE(ds.dev_grad_count, 0) as devGradCount,
       COALESCE(ds.dev_best_ath_mcap, 0) as devBestAthMcap,
@@ -2584,6 +2682,10 @@ return {
       social_website: c.social_website || null,
       devInitialBuySol: c.dev_initial_buy_sol !== null && c.dev_initial_buy_sol !== undefined ? Number(c.dev_initial_buy_sol) : null,
       devBuyTier: c.dev_buy_tier || classifyDevBuyTier(c.dev_initial_buy_sol),
+      devTotalBuySol: c.dev_total_buy_sol !== null && c.dev_total_buy_sol !== undefined ? Number(c.dev_total_buy_sol) : null,
+      devTotalSellSol: c.dev_total_sell_sol !== null && c.dev_total_sell_sol !== undefined ? Number(c.dev_total_sell_sol) : null,
+      devPnlSol: c.dev_pnl_sol !== null && c.dev_pnl_sol !== undefined ? Number(c.dev_pnl_sol) : null,
+      devTradeStatus: c.dev_trade_status || null,
       survived: peakMc >= 5000 && vol >= 500
     };
   };
@@ -2592,7 +2694,8 @@ return {
   const cutoff2h = now - 2 * 3600 * 1000;
   const freshCoins = db.prepare(`
     SELECT mint, symbol, name, image_uri, creator, is_currently_live, is_migrated, market_cap_usd, ath_market_cap, volume_24h_usd, volume_1h_usd, created_timestamp,
-           num_participants, social_twitter, social_telegram, social_website, dev_initial_buy_sol, dev_buy_tier
+           num_participants, social_twitter, social_telegram, social_website, dev_initial_buy_sol, dev_buy_tier,
+           dev_total_buy_sol, dev_total_sell_sol, dev_pnl_sol, dev_trade_status
     FROM coins
     WHERE created_timestamp >= ? OR (created_timestamp < 10000000000 AND created_timestamp * 1000 >= ?)
     ORDER BY created_timestamp ASC
@@ -2605,7 +2708,8 @@ return {
 
   const pulse12hCoinsAll = db.prepare(`
     SELECT mint, symbol, name, image_uri, creator, is_currently_live, is_migrated, market_cap_usd, ath_market_cap, volume_24h_usd, volume_1h_usd, created_timestamp,
-           num_participants, social_twitter, social_telegram, social_website, dev_initial_buy_sol, dev_buy_tier
+           num_participants, social_twitter, social_telegram, social_website, dev_initial_buy_sol, dev_buy_tier,
+           dev_total_buy_sol, dev_total_sell_sol, dev_pnl_sol, dev_trade_status
     FROM coins
     WHERE created_timestamp >= ? OR (created_timestamp < 10000000000 AND created_timestamp * 1000 >= ?)
     ORDER BY (CASE WHEN created_timestamp < 10000000000 THEN created_timestamp * 1000 ELSE created_timestamp END) ASC
@@ -2613,7 +2717,8 @@ return {
 
   const pulseLast10Coins = db.prepare(`
     SELECT mint, symbol, name, image_uri, creator, is_currently_live, is_migrated, market_cap_usd, ath_market_cap, volume_24h_usd, volume_1h_usd, created_timestamp,
-           num_participants, social_twitter, social_telegram, social_website, dev_initial_buy_sol, dev_buy_tier
+           num_participants, social_twitter, social_telegram, social_website, dev_initial_buy_sol, dev_buy_tier,
+           dev_total_buy_sol, dev_total_sell_sol, dev_pnl_sol, dev_trade_status
     FROM coins
     ORDER BY (CASE WHEN created_timestamp < 10000000000 THEN created_timestamp * 1000 ELSE created_timestamp END) DESC
     LIMIT 10
@@ -2942,7 +3047,8 @@ return {
   };
   const liveCandidates = db.prepare(`
     SELECT mint, symbol, name, livestream_title, description, ai_category, created_timestamp, first_seen_live_at, last_seen_live_at,
-           is_currently_live, volume_1h_usd, volume_24h_usd, num_participants, market_cap_usd, dev_initial_buy_sol, dev_buy_tier
+           is_currently_live, volume_1h_usd, volume_24h_usd, num_participants, market_cap_usd, dev_initial_buy_sol, dev_buy_tier,
+           dev_total_buy_sol, dev_total_sell_sol, dev_pnl_sol, dev_trade_status
     FROM coins WHERE is_currently_live = 1
   `).all();
   const activeRivals = liveCandidates
@@ -2965,7 +3071,11 @@ return {
         vol_per_viewer: viewers > 0 ? Math.round((recentVol / viewers) * 100) / 100 : Math.round(recentVol),
         is_whale: recentVol >= 15000,
         devInitialBuySol: c.dev_initial_buy_sol !== null && c.dev_initial_buy_sol !== undefined ? Number(c.dev_initial_buy_sol) : null,
-        devBuyTier: c.dev_buy_tier || classifyDevBuyTier(c.dev_initial_buy_sol)
+        devBuyTier: c.dev_buy_tier || classifyDevBuyTier(c.dev_initial_buy_sol),
+        devTotalBuySol: c.dev_total_buy_sol !== null && c.dev_total_buy_sol !== undefined ? Number(c.dev_total_buy_sol) : null,
+        devTotalSellSol: c.dev_total_sell_sol !== null && c.dev_total_sell_sol !== undefined ? Number(c.dev_total_sell_sol) : null,
+        devPnlSol: c.dev_pnl_sol !== null && c.dev_pnl_sol !== undefined ? Number(c.dev_pnl_sol) : null,
+        devTradeStatus: c.dev_trade_status || null
       };
     })
     .sort((a, b) => Math.max(b.vol_1h_usd, b.vol_24h_usd) - Math.max(a.vol_1h_usd, a.vol_24h_usd))

@@ -1997,5 +1997,129 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   }
 }
 
+// 56. Test Dev Total Buy, Sell, Realized Trade Profit (SOL), Refresh Queue & API/UI
+{
+  const { saveDevTradeSummary, getMintsForDevSellRefresh, touchDevPnlCheckedAt } = await import('./db.js');
+  const { parseDevTradesSummary } = await import('./tracker.js');
+
+  // 1. Parser scenarios
+  const t0 = 1700000000000;
+  assert.deepStrictEqual(
+    parseDevTradesSummary({
+      trades: [
+        { side: 'buy', blockTimeMs: t0, trader: { address: 'Dev1' }, valueNative: '0.15' },
+        { side: 'buy', blockTimeMs: t0 + 10000, trader: { address: 'Other' }, valueNative: '2.0' },
+        { side: 'sell', blockTimeMs: t0 + 120000, trader: { address: 'Dev1' }, valueNative: '0.95' }
+      ]
+    }, 'Dev1', t0),
+    { initialBuySol: 0.15, totalBuySol: 0.15, totalSellSol: 0.95, pnlSol: 0.8, tradeStatus: 'profited' },
+    'Buy 0.15 + sell 0.95 must report pnlSol 0.8 profited'
+  );
+
+  assert.deepStrictEqual(
+    parseDevTradesSummary({
+      trades: [
+        { side: 'buy', blockTimeMs: t0, trader: { address: 'Dev2' }, valueNative: '0.15' },
+        { side: 'buy', blockTimeMs: t0 + 120000, trader: { address: 'Dev2' }, valueNative: '0.25' }
+      ]
+    }, 'Dev2', t0),
+    { initialBuySol: 0.15, totalBuySol: 0.4, totalSellSol: 0, pnlSol: null, tradeStatus: 'holding' },
+    'Buy 0.15 launch + 0.25 later + 0 sells must report holding with null P&L'
+  );
+
+  assert.deepStrictEqual(
+    parseDevTradesSummary({
+      trades: [
+        { side: 'buy', blockTimeMs: t0, trader: { address: 'Dev3' }, valueNative: '0.50' },
+        { side: 'sell', blockTimeMs: t0 + 90000, trader: { address: 'Dev3' }, valueNative: '0.32' }
+      ]
+    }, 'Dev3', t0),
+    { initialBuySol: 0.5, totalBuySol: 0.5, totalSellSol: 0.32, pnlSol: -0.18, tradeStatus: 'loss' },
+    'Buy 0.50 + sell 0.32 must report -0.18 loss'
+  );
+
+  assert.deepStrictEqual(
+    parseDevTradesSummary({ trades: [] }, 'Dev4', t0),
+    { initialBuySol: 0, totalBuySol: 0, totalSellSol: 0, pnlSol: null, tradeStatus: 'no_buy' }
+  );
+
+  // Legacy is_buy === false sell support
+  assert.deepStrictEqual(
+    parseDevTradesSummary([
+      { user: 'DevL', is_buy: true, sol_amount: 200000000, timestamp: 1700000000 },
+      { user: 'DevL', is_buy: false, sol_amount: 350000000, timestamp: 1700000100 }
+    ], 'DevL', 1700000000),
+    { initialBuySol: 0.2, totalBuySol: 0.2, totalSellSol: 0.35, pnlSol: 0.15, tradeStatus: 'profited' }
+  );
+
+  // Honesty guard: 4-page cap (hasMore: true) without reaching launch window returns null
+  const capped = Array.from({ length: 50 }, (_, i) => ({
+    side: 'sell', trader: { address: 'DevCap' }, valueNative: '1.0', blockTimeMs: t0 + 900000 + i * 1000
+  }));
+  assert.strictEqual(parseDevTradesSummary({ trades: capped }, 'DevCap', t0, { hasMore: true, pageLimit: 50 }), null);
+
+  // 2. DB persistence, sell-refresh queue & queryCoins / getLaunchReadiness API exposure
+  const now56 = Date.UTC(2026, 11, 28, 18, 0, 0);
+  const mints56 = ['PnlProf56', 'PnlLoss56', 'PnlHoldLive56', 'PnlHoldEnded56', 'PnlHoldOld56', 'PnlHoldRecent56'];
+  const ins56 = db.prepare(`
+    INSERT OR REPLACE INTO coins (mint, symbol, name, creator, created_timestamp, market_cap_usd, ath_market_cap, volume_24h_usd, volume_1h_usd, is_currently_live, stream_ended_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  try {
+    ins56.run('PnlProf56', 'PP56', 'Prof', 'DevP56', now56 - 20 * 60000, 12000, 15000, 2000, 2000, 1, null, now56);
+    ins56.run('PnlLoss56', 'PL56', 'Loss', 'DevL56', now56 - 25 * 60000, 5000, 8000, 900, 900, 1, null, now56);
+    ins56.run('PnlHoldLive56', 'HL56', 'HoldLive', 'DevHL56', now56 - 30 * 60000, 7000, 9000, 1000, 1000, 1, null, now56);
+    ins56.run('PnlHoldEnded56', 'HE56', 'HoldEnded', 'DevHE56', now56 - 40 * 60000, 4000, 6000, 600, 600, 0, now56 - 2 * 60000, now56);
+    ins56.run('PnlHoldOld56', 'HO56', 'HoldOld', 'DevHO56', now56 - 8 * 3600000, 4000, 6000, 600, 600, 0, now56 - 7 * 3600000, now56);
+    ins56.run('PnlHoldRecent56', 'HR56', 'HoldRecent', 'DevHR56', now56 - 30 * 60000, 4000, 6000, 600, 600, 1, null, now56);
+
+    saveDevTradeSummary('PnlProf56', { initialBuySol: 0.15, totalBuySol: 0.15, totalSellSol: 0.95, pnlSol: 0.8, tradeStatus: 'profited' }, now56);
+    saveDevTradeSummary('PnlLoss56', { initialBuySol: 0.5, totalBuySol: 0.5, totalSellSol: 0.32, pnlSol: -0.18, tradeStatus: 'loss' }, now56);
+    saveDevTradeSummary('PnlHoldLive56', { initialBuySol: 0.15, totalBuySol: 0.4, totalSellSol: 0, pnlSol: null, tradeStatus: 'holding' }, now56 - 20 * 60000);
+    saveDevTradeSummary('PnlHoldEnded56', { initialBuySol: 0.2, totalBuySol: 0.2, totalSellSol: 0, pnlSol: null, tradeStatus: 'holding' }, now56 - 10 * 60000);
+    saveDevTradeSummary('PnlHoldOld56', { initialBuySol: 0.2, totalBuySol: 0.2, totalSellSol: 0, pnlSol: null, tradeStatus: 'holding' }, now56 - 8 * 3600000);
+    saveDevTradeSummary('PnlHoldRecent56', { initialBuySol: 0.2, totalBuySol: 0.2, totalSellSol: 0, pnlSol: null, tradeStatus: 'holding' }, now56 - 5 * 60000);
+
+    const holdRow = db.prepare('SELECT dev_pnl_sol, dev_trade_status FROM coins WHERE mint = ?').get('PnlHoldLive56');
+    assert.strictEqual(holdRow.dev_pnl_sol, null, 'Holding coin must keep NULL dev_pnl_sol in SQLite');
+    assert.strictEqual(holdRow.dev_trade_status, 'holding');
+
+    const refreshMints = getMintsForDevSellRefresh(20, now56).map(r => r.mint);
+    assert(refreshMints.includes('PnlHoldEnded56'), 'Recently ended holding coin must queue for sell refresh');
+    assert(refreshMints.includes('PnlHoldLive56'), '30m-old holding coin stale >=15m must queue for sell refresh');
+    assert(!refreshMints.includes('PnlProf56'), 'Profited coin with sells must not re-queue');
+    assert(!refreshMints.includes('PnlHoldOld56'), '>6h ended holding coin must stop re-queueing');
+    assert(!refreshMints.includes('PnlHoldRecent56'), 'Recently refreshed (<15m) holding coin must wait');
+
+    // Touching dev_pnl_updated_at stops immediate repeat polling on capped coins
+    touchDevPnlCheckedAt('PnlHoldLive56', now56);
+    assert(!getMintsForDevSellRefresh(20, now56).some(r => r.mint === 'PnlHoldLive56'));
+
+    const descRes = queryCoins({ sort: 'dev_pnl', limit: 20 });
+    assert.strictEqual(descRes.rows[0].mint, 'PnlProf56');
+    assert.strictEqual(descRes.rows[0].devPnlSol, 0.8);
+    assert.strictEqual(descRes.rows[0].devTotalBuySol, 0.15);
+    assert.strictEqual(descRes.rows[0].devTotalSellSol, 0.95);
+    assert.strictEqual(descRes.rows[0].devTradeStatus, 'profited');
+
+    const ascRes = queryCoins({ sort: 'dev_pnl_asc', limit: 20 });
+    assert.strictEqual(ascRes.rows[0].mint, 'PnlLoss56', 'Lowest P&L sort must put negative P&L first and NULLs last');
+    assert.strictEqual(ascRes.rows[0].devPnlSol, -0.18);
+
+    const rd56 = getLaunchReadiness({ solPrice: 150, solChange24h: 0.2, now: now56 });
+    const rdProf = rd56.fresh_launches.find(i => i.mint === 'PnlProf56');
+    assert(rdProf && rdProf.devPnlSol === 0.8 && rdProf.devTotalSellSol === 0.95 && rdProf.devTradeStatus === 'profited');
+
+    const html56 = fs.readFileSync('public/index.html', 'utf8');
+    assert(html56.includes('renderDevCellHtml') && html56.includes('Combined Est. Net:'), 'UI must include 2-line DEV cell and combined net tooltip');
+    assert(html56.includes("setDevLaunchFilter('profited')") && html56.includes("setDevLaunchFilter('holding')"), 'DEV header popover must include Dev Profited and Dev Holding filters');
+    assert(html56.includes('dev_pnl') && html56.includes('dev_init_buy'), 'UI must support Dev P&L and Init Buy sorts');
+    console.log('✓ Test 56 Passed: Dev total buy/sell, realized SOL P&L, holding refresh queue, sorts & UI verified');
+  } finally {
+    const del = db.prepare('DELETE FROM coins WHERE mint = ?');
+    for (const m of mints56) del.run(m);
+  }
+}
+
 console.log('🎉 ALL EXTENDED TESTS PASSED!');
 process.exit(0);

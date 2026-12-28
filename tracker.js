@@ -7,7 +7,9 @@ import {
   markHistoryAttempted,
   updateCoinCandleHistory,
   getMintsForDevBuyCheck,
-  saveDevInitialBuy
+  getMintsForDevSellRefresh,
+  saveDevTradeSummary,
+  touchDevPnlCheckedAt
 } from './db.js';
 
 const PUMP_LIVE_URL = 'https://frontend-api-v3.pump.fun/coins/currently-live';
@@ -296,42 +298,64 @@ function extractTradeSol(t) {
   return Number.isFinite(lamports) ? lamports / 1e9 : 0;
 }
 
-export function parseDevInitialBuyFromTrades(payload, creatorWallet, createdTimestamp = 0, { hasMore = false, pageLimit = 50 } = {}) {
+export function parseDevTradesSummary(payload, creatorWallet, createdTimestamp = 0, { hasMore = false, pageLimit = 50 } = {}) {
   const trades = Array.isArray(payload)
     ? payload
     : (Array.isArray(payload?.trades) ? payload.trades : null);
   if (!trades || !creatorWallet) return null;
   const creator = String(creatorWallet).trim();
   if (!creator) return null;
-  if (trades.length === 0) return 0;
+  if (trades.length === 0) {
+    return { initialBuySol: 0, totalBuySol: 0, totalSellSol: 0, pnlSol: null, tradeStatus: 'no_buy' };
+  }
 
   const sorted = [...trades].sort((a, b) => extractTradeTimeMs(a) - extractTradeTimeMs(b));
   const earliestMs = extractTradeTimeMs(sorted[0]);
   const createdMs = normTradeTsMs(createdTimestamp);
   const reachedLaunch = createdMs > 0 && earliestMs > 0 && earliestMs <= createdMs + 120000;
   const coversLaunchWindow = !hasMore && (trades.length < pageLimit || reachedLaunch);
+  // Honesty guard: never emit partial buys/sells or fabricated 0s if capped before reaching launch window
   if (!coversLaunchWindow && !reachedLaunch) return null;
 
-  let devSol = 0;
-  let foundDevBuy = false;
+  let initialBuySol = 0;
+  let totalBuySol = 0;
+  let totalSellSol = 0;
   for (const t of sorted) {
-    const tMs = extractTradeTimeMs(t);
-    if (earliestMs > 0 && tMs > 0 && (tMs - earliestMs) > 60000) break;
-    const isBuy = t?.side === 'buy' || t?.is_buy === true;
     const wallet = String(t?.trader?.address || t?.user || t?.maker || '').trim();
-    if (isBuy && wallet === creator) {
-      const sol = extractTradeSol(t);
-      if (Number.isFinite(sol) && sol >= 0) {
-        devSol += sol;
-        foundDevBuy = true;
+    if (wallet !== creator) continue;
+    const sol = extractTradeSol(t);
+    if (!Number.isFinite(sol) || sol < 0) continue;
+    const isBuy = t?.side === 'buy' || t?.is_buy === true;
+    const isSell = t?.side === 'sell' || t?.is_buy === false;
+    if (isBuy) {
+      totalBuySol += sol;
+      const tMs = extractTradeTimeMs(t);
+      if (!(earliestMs > 0 && tMs > 0 && (tMs - earliestMs) > 60000)) {
+        initialBuySol += sol;
       }
+    } else if (isSell) {
+      totalSellSol += sol;
     }
   }
-  if (foundDevBuy) return Math.round(devSol * 10000) / 10000;
-  return coversLaunchWindow ? 0 : null;
+
+  const r4 = (v) => Math.round(v * 10000) / 10000;
+  const initSol = r4(initialBuySol);
+  const buySol = r4(totalBuySol);
+  const sellSol = r4(totalSellSol);
+  const pnlSol = sellSol > 0 ? r4(sellSol - buySol) : null;
+  let tradeStatus = 'no_buy';
+  if (sellSol > 0) tradeStatus = pnlSol >= 0 ? 'profited' : 'loss';
+  else if (buySol > 0) tradeStatus = 'holding';
+
+  return { initialBuySol: initSol, totalBuySol: buySol, totalSellSol: sellSol, pnlSol, tradeStatus };
 }
 
-export async function fetchDevInitialBuySol(mint, creatorWallet, createdTimestamp = 0) {
+export function parseDevInitialBuyFromTrades(payload, creatorWallet, createdTimestamp = 0, opts = {}) {
+  const summary = parseDevTradesSummary(payload, creatorWallet, createdTimestamp, opts);
+  return summary ? summary.initialBuySol : null;
+}
+
+export async function fetchDevTradesSummary(mint, creatorWallet, createdTimestamp = 0) {
   if (!mint || !creatorWallet) return null;
   const pageLimit = 50;
   const createdMs = normTradeTsMs(createdTimestamp);
@@ -361,7 +385,9 @@ export async function fetchDevInitialBuySol(mint, creatorWallet, createdTimestam
         if (page === 0) return null;
         break;
       }
-      if (page === 0 && pageTrades.length === 0) return 0;
+      if (page === 0 && pageTrades.length === 0) {
+        return { initialBuySol: 0, totalBuySol: 0, totalSellSol: 0, pnlSol: null, tradeStatus: 'no_buy' };
+      }
 
       allTrades.push(...pageTrades);
       const nextCursor = payload?.cursor || payload?.nextCursor || null;
@@ -380,34 +406,49 @@ export async function fetchDevInitialBuySol(mint, creatorWallet, createdTimestam
         await new Promise(resolve => setTimeout(resolve, 150));
       }
     }
-    return parseDevInitialBuyFromTrades(allTrades, creatorWallet, createdTimestamp, { hasMore, pageLimit });
+    return parseDevTradesSummary(allTrades, creatorWallet, createdTimestamp, { hasMore, pageLimit });
   } catch {
     // Leave NULL on network/API failure so it can retry later
     return null;
   }
 }
 
-export async function updateDevInitialBuys({ batchSize = 8 } = {}) {
+export async function fetchDevInitialBuySol(mint, creatorWallet, createdTimestamp = 0) {
+  const summary = await fetchDevTradesSummary(mint, creatorWallet, createdTimestamp);
+  return summary ? summary.initialBuySol : null;
+}
+
+export async function updateDevInitialBuys({ batchSize = 8, refreshBatchSize = 3 } = {}) {
   const now = Date.now();
   if (isPollingDevBuy || now < devBuyBackoffUntil) return 0;
   isPollingDevBuy = true;
   let saved = 0;
+  let refreshed = 0;
   try {
-    const rows = getMintsForDevBuyCheck(batchSize, now);
-    for (let i = 0; i < rows.length; i++) {
+    const freshRows = getMintsForDevBuyCheck(batchSize, now).map(r => ({ ...r, isRefresh: false }));
+    const seen = new Set(freshRows.map(r => r.mint));
+    const refreshRows = getMintsForDevSellRefresh(refreshBatchSize, now)
+      .filter(r => !seen.has(r.mint))
+      .map(r => ({ ...r, isRefresh: true }));
+    const queue = [...freshRows, ...refreshRows];
+    for (let i = 0; i < queue.length; i++) {
       if (Date.now() < devBuyBackoffUntil) break;
-      const r = rows[i];
-      const sol = await fetchDevInitialBuySol(r.mint, r.creator, r.created_timestamp);
-      if (sol !== null && Number.isFinite(sol)) {
-        saveDevInitialBuy(r.mint, sol, Date.now());
+      const r = queue[i];
+      const summary = await fetchDevTradesSummary(r.mint, r.creator, r.created_timestamp);
+      if (summary) {
+        saveDevTradeSummary(r.mint, summary, Date.now());
         saved++;
+        if (r.isRefresh) refreshed++;
+      } else if (r.isRefresh && Date.now() >= devBuyBackoffUntil) {
+        // Avoid spinning the same >200-trade holding coin every cycle without fabricating P&L
+        touchDevPnlCheckedAt(r.mint, Date.now());
       }
-      if (i + 1 < rows.length) {
+      if (i + 1 < queue.length) {
         await new Promise(resolve => setTimeout(resolve, 250));
       }
     }
     if (saved > 0) {
-      console.log(`[Tracker] DevBuy batch updated ${saved} coin${saved === 1 ? '' : 's'}`);
+      console.log(`[Tracker] DevBuy batch updated ${saved} coin${saved === 1 ? '' : 's'}${refreshed > 0 ? ` (${refreshed} sell-refresh)` : ''}`);
     }
   } finally {
     isPollingDevBuy = false;
