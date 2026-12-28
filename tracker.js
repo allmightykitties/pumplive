@@ -36,6 +36,7 @@ let isPollingHistory = false;
 let isPollingDevBuy = false;
 let gtBackoffUntil = 0;
 let devBuyBackoffUntil = 0;
+let solanaRpcBackoffUntil = 0;
 let baseLiveIntervalMs = 12000;
 let currentLiveIntervalMs = 12000;
 
@@ -342,12 +343,67 @@ export function parseDevTradesSummary(payload, creatorWallet, createdTimestamp =
   const initSol = r4(initialBuySol);
   const buySol = r4(totalBuySol);
   const sellSol = r4(totalSellSol);
+  // Honesty guard: bundled create-tx buys are often omitted by v3 /trades — never report +sellSol as pure profit
+  if (sellSol > 0 && buySol === 0) {
+    return { initialBuySol: null, totalBuySol: 0, totalSellSol: sellSol, pnlSol: null, tradeStatus: 'sold_no_buy' };
+  }
   const pnlSol = sellSol > 0 ? r4(sellSol - buySol) : null;
   let tradeStatus = 'no_buy';
   if (sellSol > 0) tradeStatus = pnlSol >= 0 ? 'profited' : 'loss';
   else if (buySol > 0) tradeStatus = 'holding';
 
   return { initialBuySol: initSol, totalBuySol: buySol, totalSellSol: sellSol, pnlSol, tradeStatus };
+}
+
+export async function fetchCreateTxDevBuySol(mint, creatorWallet, createdTimestamp = 0) {
+  if (!mint || !creatorWallet || Date.now() < solanaRpcBackoffUntil) return null;
+  const rpcUrl = process.env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
+  const postRpc = async (method, params) => {
+    const res = await fetch(rpcUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      signal: AbortSignal.timeout(8000)
+    });
+    if (res.status === 429) {
+      solanaRpcBackoffUntil = Date.now() + 500;
+      return null;
+    }
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.result ?? null;
+  };
+  try {
+    const sigs = await postRpc('getSignaturesForAddress', [mint, { limit: 20 }]);
+    if (!Array.isArray(sigs) || sigs.length === 0) return null;
+    const earliest = sigs.reduce((best, s) => {
+      if (!s?.signature) return best;
+      if (!best) return s;
+      const bt = Number(s.blockTime || 0);
+      const bestBt = Number(best.blockTime || 0);
+      return (bt > 0 && (bestBt <= 0 || bt < bestBt)) ? s : best;
+    }, null);
+    if (!earliest?.signature) return null;
+    const createdMs = normTradeTsMs(createdTimestamp);
+    const earliestMs = Number(earliest.blockTime || 0) * 1000;
+    // Skip if 20 newest sigs don't reach back to the creation window
+    if (sigs.length >= 20 && createdMs > 0 && earliestMs > 0 && earliestMs > createdMs + 120000) return null;
+
+    const tx = await postRpc('getTransaction', [earliest.signature, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0 }]);
+    const keys = tx?.transaction?.message?.accountKeys;
+    const pre = tx?.meta?.preBalances;
+    const post = tx?.meta?.postBalances;
+    if (!Array.isArray(keys) || !Array.isArray(pre) || !Array.isArray(post)) return null;
+    const target = String(creatorWallet).trim();
+    const idx = keys.findIndex(k => (typeof k === 'string' ? k : k?.pubkey) === target);
+    if (idx < 0 || pre[idx] === undefined || post[idx] === undefined) return null;
+    const fee = idx === 0 ? Number(tx?.meta?.fee || 0) : 0;
+    const spentSol = (Number(pre[idx]) - Number(post[idx]) - fee) / 1e9;
+    if (!Number.isFinite(spentSol) || spentSol <= 0.005) return null;
+    return Math.round(spentSol * 10000) / 10000;
+  } catch {
+    return null;
+  }
 }
 
 export function parseDevInitialBuyFromTrades(payload, creatorWallet, createdTimestamp = 0, opts = {}) {
@@ -402,6 +458,21 @@ export async function fetchDevTradesSummary(mint, creatorWallet, createdTimestam
     }
     const parsed = parseDevTradesSummary(allTrades, creatorWallet, createdTimestamp, { hasMore, pageLimit });
     if (!parsed && hasMore) return { capped: true };
+    if (parsed && parsed.tradeStatus === 'sold_no_buy') {
+      const recoveredSol = await fetchCreateTxDevBuySol(mint, creatorWallet, createdTimestamp);
+      if (recoveredSol !== null && recoveredSol > 0.005) {
+        const r4 = (v) => Math.round(v * 10000) / 10000;
+        const buySol = r4(recoveredSol);
+        const pnlSol = r4(parsed.totalSellSol - buySol);
+        return {
+          initialBuySol: buySol,
+          totalBuySol: buySol,
+          totalSellSol: parsed.totalSellSol,
+          pnlSol,
+          tradeStatus: pnlSol >= 0 ? 'profited' : 'loss'
+        };
+      }
+    }
     return parsed;
   } catch {
     // Leave NULL on network/API failure so it can retry later

@@ -10313,34 +10313,45 @@
       const totalSellSol = numOrNull(c?.devTotalSellSol ?? c?.dev_total_sell_sol);
       const pnlSol = numOrNull(c?.devPnlSol ?? c?.dev_pnl_sol);
       const tradeStatus = c?.devTradeStatus ?? c?.dev_trade_status ?? null;
-      const hasSell = totalSellSol !== null && totalSellSol > 0 && pnlSol !== null;
+      const soldNoBuy = (tradeStatus === 'sold_no_buy') || (totalSellSol !== null && totalSellSol > 0 && (totalBuySol === null || totalBuySol === 0) && pnlSol === null);
+      const hasSell = !soldNoBuy && totalSellSol !== null && totalSellSol > 0 && pnlSol !== null;
       const solPrice = getRawLiveSolPrice();
       const rw = calcCoinCreatorRewards(c, currentTf);
       const estFeesSol = rw?.tier?.eligible ? Number(rw.sol || 0) : 0;
       const estFeesUsd = rw?.tier?.eligible ? Number(rw.usd || 0) : 0;
       const lines = [getDevTrackRecord(c).summary];
-      if (initSol !== null && initSol >= 0) lines.push(`Init Buy: ${formatDevDual(initSol, { solPrice })}`);
-      if (totalBuySol !== null || totalSellSol !== null) {
-        lines.push(`Total Buy: ${formatDevDual(totalBuySol ?? 0, { solPrice })} · Sold: ${formatDevDual(totalSellSol ?? 0, { solPrice })}`);
-      }
-      if (hasSell) {
-        lines.push(`Trade P&L: ${formatDevDual(pnlSol, { signed: true, solPrice })}`);
-      } else if (tradeStatus === 'holding') {
-        lines.push('Trade P&L: Holding (0 sold)');
-      } else if (tradeStatus === 'no_buy') {
-        lines.push('Trade P&L: No dev buy');
+      if (soldNoBuy) {
+        lines.push('Init Buy: Unknown (not in trades feed)');
+        lines.push(`Sold: ${formatDevDual(totalSellSol ?? 0, { solPrice })}`);
+        lines.push('Trade P&L: Unknown (buy missing)');
+      } else {
+        if (initSol !== null && initSol >= 0) lines.push(`Init Buy: ${formatDevDual(initSol, { solPrice })}`);
+        if (totalBuySol !== null || totalSellSol !== null) {
+          lines.push(`Total Buy: ${formatDevDual(totalBuySol ?? 0, { solPrice })} · Sold: ${formatDevDual(totalSellSol ?? 0, { solPrice })}`);
+        }
+        if (hasSell) {
+          lines.push(`Trade P&L: ${formatDevDual(pnlSol, { signed: true, solPrice })}`);
+        } else if (tradeStatus === 'holding') {
+          lines.push('Trade P&L: Holding (0 sold)');
+        } else if (tradeStatus === 'no_buy') {
+          lines.push('Trade P&L: No dev buy');
+        }
       }
       if (estFeesSol > 0) {
         lines.push(`Est. Creator Fees: ${formatDevDual(estFeesSol, { signed: true, solPrice })}`);
       }
-      if (hasSell || estFeesSol > 0) {
+      if (hasSell || (!soldNoBuy && estFeesSol > 0)) {
         const combinedSol = (hasSell ? pnlSol : 0) + estFeesSol;
         lines.push(`Combined Est. Net: ${formatDevDual(combinedSol, { signed: true, solPrice })}`);
       }
-      return { initSol, totalBuySol, totalSellSol, pnlSol, tradeStatus, hasSell, estFeesSol, estFeesUsd, solPrice, tooltip: lines.join('\n') };
+      return { initSol, totalBuySol, totalSellSol, pnlSol, tradeStatus, soldNoBuy, hasSell, estFeesSol, estFeesUsd, solPrice, tooltip: lines.join('\n') };
     }
 
     function renderDevBuyPillHtml(c, prefix = 'Dev') {
+      const m = getDevTradeMeta(c);
+      if (m.soldNoBuy) {
+        return `<span title="Initial buy missing from trades feed" style="display:inline-flex; align-items:center; font-family:ui-monospace,monospace; font-size:9.5px; font-weight:700; padding:1px 5px; border-radius:4px; background:rgba(148,163,184,0.12); color:#94a3b8; border:1px solid rgba(148,163,184,0.22); white-space:nowrap;">${prefix} —</span>`;
+      }
       const raw = c?.devInitialBuySol ?? c?.dev_initial_buy_sol;
       if (raw === null || raw === undefined || raw === '') return '';
       const sol = Number(raw);
@@ -10356,6 +10367,9 @@
 
     function renderDevTradeOutcomeHtml(c, compact = false) {
       const m = getDevTradeMeta(c);
+      if (m.soldNoBuy) {
+        return `<span title="${escapeHtml(m.tooltip)}" style="display:inline-flex; align-items:center; font-family:ui-monospace,monospace; font-size:10px; font-weight:600; color:#94a3b8; white-space:nowrap; font-variant-numeric:tabular-nums;">Sold ${formatDevAmount(m.totalSellSol)}</span>`;
+      }
       if (m.hasSell) {
         const color = m.pnlSol >= 0 ? '#34d399' : '#f87171';
         const soldSub = !compact ? `<span style="color:#64748b; font-size:9px; font-weight:600;">Sold ${formatDevAmount(m.totalSellSol)}</span>` : '';
@@ -11745,6 +11759,9 @@
           ${(() => {
             const dm = getDevTradeMeta(c);
             if (dm.initSol === null && dm.totalBuySol === null && dm.totalSellSol === null && !dm.tradeStatus) return '';
+            if (dm.soldNoBuy) {
+              return `<div style="font-size:11px; color:var(--text-muted); margin-top:4px; font-variant-numeric:tabular-nums; font-family:ui-monospace,monospace;">Dev Trades: Init <strong>—</strong> &middot; Buy <strong>—</strong> &middot; Sold <strong>${escapeHtml(formatDevAmount(dm.totalSellSol ?? 0))}</strong> &middot; P&amp;L <span>Unknown</span></div>`;
+            }
             const netSol = (dm.hasSell ? dm.pnlSol : 0) + dm.estFeesSol;
             const pnlPart = dm.hasSell
               ? `<span style="color:${dm.pnlSol >= 0 ? '#34d399' : '#f87171'}; font-weight:700;">${escapeHtml(formatDevDual(dm.pnlSol, { signed: true, solPrice: dm.solPrice }))}</span>`

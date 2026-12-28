@@ -253,10 +253,10 @@ export function saveDevTradeSummary(mint, summary, now = Date.now()) {
   const totalBuySol = buyRaw !== null && buyRaw >= 0 ? buyRaw : null;
   const sellRaw = r4(summary.totalSellSol);
   const totalSellSol = sellRaw !== null && sellRaw >= 0 ? sellRaw : null;
-  const pnlSol = totalSellSol !== null && totalSellSol > 0 && totalBuySol !== null
+  const pnlSol = totalSellSol !== null && totalSellSol > 0 && totalBuySol !== null && totalBuySol > 0
     ? Math.round((totalSellSol - totalBuySol) * 10000) / 10000
     : null;
-  const validStatuses = new Set(['profited', 'loss', 'holding', 'no_buy']);
+  const validStatuses = new Set(['profited', 'loss', 'holding', 'no_buy', 'sold_no_buy']);
   const tradeStatus = validStatuses.has(summary.tradeStatus) ? summary.tradeStatus : null;
   if (initSol !== null) {
     const tier = classifyDevBuyTier(initSol);
@@ -270,10 +270,11 @@ export function saveDevTradeSummary(mint, summary, now = Date.now()) {
   } else {
     db.prepare(`
       UPDATE coins
-      SET dev_total_buy_sol = ?, dev_total_sell_sol = ?, dev_pnl_sol = ?,
+      SET dev_buy_checked_at = COALESCE(dev_buy_checked_at, ?),
+          dev_total_buy_sol = ?, dev_total_sell_sol = ?, dev_pnl_sol = ?,
           dev_trade_status = ?, dev_pnl_updated_at = ?
       WHERE mint = ?
-    `).run(totalBuySol, totalSellSol, pnlSol, tradeStatus, now, mint);
+    `).run(now, totalBuySol, totalSellSol, pnlSol, tradeStatus, now, mint);
   }
   return true;
 }

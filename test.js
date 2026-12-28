@@ -2275,5 +2275,112 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   console.log('✓ Test 58 Passed: devCurrency USD/SOL toggle, formatting thresholds, dual tooltip & missing-SOL fallback verified');
 }
 
+// 59. Test bundled create-tx guard (sell > 0, buy == 0 -> pnlSol: null / sold_no_buy), RPC recovery & UI
+{
+  const vm = await import('node:vm');
+  const { saveDevTradeSummary } = await import('./db.js');
+  const { parseDevTradesSummary, fetchDevTradesSummary } = await import('./tracker.js');
+
+  const t0 = 1700000000000;
+  // 1. Parser must NEVER report pnlSol: +1.08 when buy is 0 and sell is 1.08
+  assert.deepStrictEqual(
+    parseDevTradesSummary({
+      trades: [
+        { side: 'buy', blockTimeMs: t0, trader: { address: 'Other59' }, valueNative: '0.5' },
+        { side: 'sell', blockTimeMs: t0 + 90000, trader: { address: 'Dev59' }, valueNative: '1.08' }
+      ]
+    }, 'Dev59', t0),
+    { initialBuySol: null, totalBuySol: 0, totalSellSol: 1.08, pnlSol: null, tradeStatus: 'sold_no_buy' },
+    'Sell without buy must return pnlSol: null and sold_no_buy'
+  );
+
+  // 2. DB saveDevTradeSummary must keep dev_pnl_sol NULL (never +1.08) and mark dev_buy_checked_at
+  const mint59 = 'SoldNoBuy59';
+  db.prepare(`
+    INSERT OR REPLACE INTO coins (mint, symbol, name, creator, created_timestamp, market_cap_usd, ath_market_cap, volume_24h_usd, is_currently_live, updated_at)
+    VALUES (?, 'SNB59', 'Test', 'Dev59', ?, 8000, 10000, 1200, 1, ?)
+  `).run(mint59, t0, t0);
+  try {
+    saveDevTradeSummary(mint59, { initialBuySol: null, totalBuySol: 0, totalSellSol: 1.08, pnlSol: null, tradeStatus: 'sold_no_buy' }, t0 + 5000);
+    const row59 = db.prepare('SELECT dev_buy_checked_at, dev_initial_buy_sol, dev_total_buy_sol, dev_total_sell_sol, dev_pnl_sol, dev_trade_status FROM coins WHERE mint = ?').get(mint59);
+    assert.strictEqual(row59.dev_pnl_sol, null, 'DB must keep dev_pnl_sol NULL when buy is 0 and sell > 0');
+    assert.strictEqual(row59.dev_initial_buy_sol, null);
+    assert.strictEqual(row59.dev_total_buy_sol, 0);
+    assert.strictEqual(row59.dev_total_sell_sol, 1.08);
+    assert.strictEqual(row59.dev_trade_status, 'sold_no_buy');
+    assert(row59.dev_buy_checked_at > 0, 'sold_no_buy row must stamp dev_buy_checked_at to avoid infinite requeue');
+  } finally {
+    db.prepare('DELETE FROM coins WHERE mint = ?').run(mint59);
+  }
+
+  // 3. Optional RPC recovery computes (pre - post - fee) / 1e9 and recomputes real P&L; falls back cleanly on failure
+  const origFetch59 = globalThis.fetch;
+  try {
+    globalThis.fetch = async (url, init) => {
+      if (String(url).includes('frontend-api-v3.pump.fun')) {
+        return { ok: true, status: 200, json: async () => ({ trades: [{ side: 'sell', blockTimeMs: t0 + 90000, trader: { address: 'Dev59' }, valueNative: '1.08' }] }) };
+      }
+      const body = JSON.parse(init?.body || '{}');
+      if (body.method === 'getSignaturesForAddress') {
+        return { ok: true, status: 200, json: async () => ({ result: [{ signature: 'sigCreate59', blockTime: Math.floor(t0 / 1000) }] }) };
+      }
+      if (body.method === 'getTransaction') {
+        // pre 2.0 SOL, post 1.095 SOL, fee 0.005 SOL -> spent 0.90 SOL -> pnl = 1.08 - 0.90 = +0.18
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            result: {
+              transaction: { message: { accountKeys: [{ pubkey: 'Dev59' }, { pubkey: 'Mint59' }] } },
+              meta: { preBalances: [2000000000, 0], postBalances: [1095000000, 2000000], fee: 5000000 }
+            }
+          })
+        };
+      }
+      return { ok: false, status: 500, json: async () => ({}) };
+    };
+    const recovered59 = await fetchDevTradesSummary('Mint59', 'Dev59', t0);
+    assert.deepStrictEqual(recovered59, { initialBuySol: 0.9, totalBuySol: 0.9, totalSellSol: 1.08, pnlSol: 0.18, tradeStatus: 'profited' });
+
+    // RPC error falls back cleanly to sold_no_buy with pnlSol: null
+    globalThis.fetch = async (url) => {
+      if (String(url).includes('frontend-api-v3.pump.fun')) {
+        return { ok: true, status: 200, json: async () => ({ trades: [{ side: 'sell', blockTimeMs: t0 + 90000, trader: { address: 'Dev59' }, valueNative: '1.08' }] }) };
+      }
+      return { ok: false, status: 503, json: async () => ({}) };
+    };
+    const fallback59 = await fetchDevTradesSummary('Mint59', 'Dev59', t0);
+    assert.deepStrictEqual(fallback59, { initialBuySol: null, totalBuySol: 0, totalSellSol: 1.08, pnlSol: null, tradeStatus: 'sold_no_buy' });
+  } finally {
+    globalThis.fetch = origFetch59;
+  }
+
+  // 4. UI must render Init — and neutral Sold $63.87 (never green +$63.87)
+  const html59 = fs.readFileSync('public/index.html', 'utf8');
+  const fnStart = html59.indexOf('    function getRawLiveSolPrice() {');
+  const fnEnd = html59.indexOf('    function toggleHideRepeatDevs() {');
+  const ctx59 = vm.createContext({
+    devCurrency: 'usd',
+    currentTf: '24h',
+    window: { liveSolPriceUsd: 59.14 },
+    lastReadinessData: null,
+    calcCoinCreatorRewards: () => ({ tier: { eligible: false }, sol: 0, usd: 0 }),
+    getDevTrackRecord: () => ({ devWallet: 'Dev59', launches: 1, grads: 0, bestAth: 10000, summary: '1 launch · 0 grad · Best ATH: $10K' }),
+    renderDevLaunchesBadgeHtml: () => '<button>1</button>',
+    escapeHtml: (s) => String(s || '')
+  });
+  vm.runInContext(html59.slice(fnStart, fnEnd), ctx59);
+  const cell59 = ctx59.renderDevCellHtml({
+    devInitialBuySol: 0,
+    devTotalBuySol: 0,
+    devTotalSellSol: 1.08,
+    devPnlSol: null,
+    devTradeStatus: 'sold_no_buy'
+  });
+  assert(cell59.includes('Init —'), 'Must render Init — instead of green Init $0');
+  assert(cell59.includes('Sold $63.87') && !cell59.includes('+$63.87') && !cell59.includes('#34d399'), 'Must render neutral Sold $63.87 with zero fake green profit');
+  console.log('✓ Test 59 Passed: sold_no_buy honesty guard, create-tx RPC recovery & neutral UI verified');
+}
+
 console.log('🎉 ALL EXTENDED TESTS PASSED!');
 process.exit(0);
