@@ -2662,8 +2662,9 @@ return {
  * Computes real-time "Is It Safe Now?" Launch Readiness (0-100) strictly from tracked DB + live macro.
  * Weights: Fresh Launch Survival (30) + Live Vol vs Hourly Baseline (25) + Macro/SOL (25) + Crowding (20).
  */
-export function getLaunchReadiness({ solPrice = 0, solChange24h = 0, fearAndGreed = null, now = Date.now(), lookback = undefined, horizonHours = undefined, tz = undefined, devCohort = 'small' } = {}) {
+export function getLaunchReadiness({ solPrice = 0, solChange24h = 0, fearAndGreed = null, now = Date.now(), lookback = undefined, horizonHours = undefined, tz = undefined, devCohort = 'small', compact = undefined } = {}) {
   const normDevCohort = normalizeDevCohort(devCohort);
+  const isCompact = compact === true || compact === '1' || compact === 'true' || (compact !== false && compact !== '0' && compact !== 'false' && lookback !== undefined && horizonHours !== undefined);
   const cutoff4h = now - 4 * 3600 * 1000;
   const cutoff12h = now - 12 * 3600 * 1000;
   const cutoff24h = now - 24 * 3600 * 1000;
@@ -3138,9 +3139,11 @@ return {
     devCohort: normDevCohort,
     devBuyCoveragePct: freshCoveragePct,
     devCohortFallbackActive: freshFallbackActive,
-    fresh_launches: selectPulseItems(freshLaunchesDetail, 36),
-    pulse_12h: selectPulseItems(pulse12hDetailAll, 36),
-    pulse_last10: pulseLast10Detail,
+    ...(isCompact ? {} : {
+      fresh_launches: selectPulseItems(freshLaunchesDetail, 36),
+      pulse_12h: selectPulseItems(pulse12hDetailAll, 36),
+      pulse_last10: pulseLast10Detail
+    }),
     momentum_30m: {
       launches_last_30m: Number(m30Row?.c || 0),
       launches_prior_30m: Number(p30Row?.c || 0),

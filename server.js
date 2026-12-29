@@ -1309,6 +1309,7 @@ const server = createServer(async (req, res) => {
     const lookbackParam = parsedUrl.searchParams.get('lookback');
     const horizonParam = parsedUrl.searchParams.get('horizon_hours');
     const tzParam = parsedUrl.searchParams.get('tz');
+    const compactParam = parsedUrl.searchParams.get('compact');
     const devCohort = parsedUrl.searchParams.get('devCohort') || 'small';
     const readiness = getLaunchReadiness({
       solPrice: qPrice,
@@ -1317,7 +1318,8 @@ const server = createServer(async (req, res) => {
       devCohort,
       ...(lookbackParam !== null ? { lookback: lookbackParam } : {}),
       ...(horizonParam !== null ? { horizonHours: horizonParam } : {}),
-      ...(tzParam !== null ? { tz: tzParam } : {})
+      ...(tzParam !== null ? { tz: tzParam } : {}),
+      ...(compactParam !== null ? { compact: compactParam } : {})
     });
     return sendJson(res, 200, readiness);
   }

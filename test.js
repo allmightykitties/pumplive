@@ -1677,6 +1677,14 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
       const rPlain = await getJson53('/api/launch-readiness');
       assert.strictEqual(rPlain.status, 200);
       assert.strictEqual(rPlain.json.data_window, undefined, 'Plain HTTP request must stay backward compatible');
+      assert(Array.isArray(rPlain.json.fresh_launches) && Array.isArray(rPlain.json.pulse_12h) && Array.isArray(rPlain.json.pulse_last10), 'Plain HTTP request must keep pulse arrays');
+
+      const rCompact = await getJson53('/api/launch-readiness?compact=1&devCohort=micro');
+      assert.strictEqual(rCompact.status, 200);
+      assert.strictEqual(rCompact.json.fresh_launches, undefined, 'compact=1 must omit fresh_launches');
+      assert.strictEqual(rCompact.json.pulse_12h, undefined, 'compact=1 must omit pulse_12h');
+      assert.strictEqual(rCompact.json.pulse_last10, undefined, 'compact=1 must omit pulse_last10');
+      assert(typeof rCompact.json.score === 'number' && typeof rCompact.json.verdict === 'string' && typeof rCompact.json.takeaway === 'string' && typeof rCompact.json.devBuyCoveragePct === 'number');
 
       const rFc = await getJson53('/api/launch-readiness?lookback=weighted&horizon_hours=48&tz=Asia/Dubai');
       assert.strictEqual(rFc.status, 200);
@@ -1684,7 +1692,14 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
       assert.strictEqual(rFc.json.horizon_hours, 48);
       assert.strictEqual(rFc.json.forecast_slots.length, 48);
       assert.strictEqual(rFc.json.tz, 'Asia/Dubai');
+      assert.strictEqual(rFc.json.fresh_launches, undefined, 'lookback+horizon_hours must omit fresh_launches');
+      assert.strictEqual(rFc.json.pulse_12h, undefined, 'lookback+horizon_hours must omit pulse_12h');
+      assert.strictEqual(rFc.json.pulse_last10, undefined, 'lookback+horizon_hours must omit pulse_last10');
       assert(typeof rFc.json.data_window.sample_tokens === 'number' && rFc.json.data_window.sample_tokens >= 6);
+
+      const rOptOut = await getJson53('/api/launch-readiness?lookback=30d&horizon_hours=4&compact=0');
+      assert.strictEqual(rOptOut.status, 200);
+      assert(Array.isArray(rOptOut.json.fresh_launches), 'compact=0 must allow opting back into full arrays');
     } finally {
       if (prevKey === undefined) delete process.env.LAUNCHBAR_API_KEY;
       else process.env.LAUNCHBAR_API_KEY = prevKey;
