@@ -2397,5 +2397,70 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   console.log('✓ Test 59 Passed: sold_no_buy honesty guard, create-tx RPC recovery & neutral UI verified');
 }
 
+// 60. Test 60s route-level cache & in-flight deduplication for /api/launch-readiness and /api/analytics
+{
+  const http = await import('node:http');
+  const { gunzipSync } = await import('node:zlib');
+  const { server: appServer, getCachedRouteJson } = await import('./server.js');
+
+  // 1. Direct helper: in-flight deduplication + cached repeat hit + distinct keys
+  let computeCalls = 0;
+  const [r1, r2, r3] = await Promise.all([
+    getCachedRouteJson('test60|k=1', () => { computeCalls++; return { n: computeCalls, ts: Date.now() }; }),
+    getCachedRouteJson('test60|k=1', () => { computeCalls++; return { n: computeCalls, ts: Date.now() }; }),
+    getCachedRouteJson('test60|k=2', () => { computeCalls++; return { n: computeCalls, ts: Date.now() }; })
+  ]);
+  assert.strictEqual(computeCalls, 2, 'Concurrent identical keys must share one in-flight computation');
+  assert.deepStrictEqual(r1, r2, 'Deduped callers must receive identical payload');
+  assert.notStrictEqual(r1.n, r3.n, 'Distinct keys must compute separately');
+  const r1Again = await getCachedRouteJson('test60|k=1', () => { computeCalls++; return { n: 999 }; });
+  assert.strictEqual(computeCalls, 2, 'Repeat call within 60s TTL must hit cache');
+  assert.deepStrictEqual(r1Again, r1);
+
+  // 2. HTTP route check: concurrent & repeat requests return exact JSON payload fast (<50ms on hit)
+  const handler = appServer.listeners('request')[0];
+  const testSrv = http.createServer(handler);
+  await new Promise(resolve => testSrv.listen(0, '127.0.0.1', resolve));
+  const { port } = testSrv.address();
+  const prevKey = process.env.LAUNCHBAR_API_KEY;
+  process.env.LAUNCHBAR_API_KEY = 'lb-cache-test-60';
+  const getJson60 = (path) => new Promise((resolve, reject) => {
+    const start = Date.now();
+    http.get({ hostname: '127.0.0.1', port, path, headers: { 'X-LaunchBar-Key': 'lb-cache-test-60', 'Accept-Encoding': 'gzip' } }, res => {
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
+      res.on('end', () => {
+        const buf = Buffer.concat(chunks);
+        const text = res.headers['content-encoding'] === 'gzip' ? gunzipSync(buf).toString('utf8') : buf.toString('utf8');
+        resolve({ status: res.statusCode, ms: Date.now() - start, text, json: JSON.parse(text) });
+      });
+    }).on('error', reject);
+  });
+  try {
+    const [rdA, rdB] = await Promise.all([
+      getJson60('/api/launch-readiness?lookback=30d&devCohort=micro&horizon_hours=4&tz=Asia/Dubai'),
+      getJson60('/api/launch-readiness?lookback=30d&devCohort=micro&horizon_hours=4&tz=Asia/Dubai')
+    ]);
+    assert.strictEqual(rdA.status, 200);
+    assert.strictEqual(rdB.status, 200);
+    assert.strictEqual(rdA.text, rdB.text, 'Concurrent /api/launch-readiness responses must match identically');
+    const rdHit = await getJson60('/api/launch-readiness?lookback=30d&devCohort=micro&horizon_hours=4&tz=Asia/Dubai');
+    assert.strictEqual(rdHit.text, rdA.text, 'Cached /api/launch-readiness response must return exact JSON');
+    assert(rdHit.ms < 50, `Cached /api/launch-readiness took ${rdHit.ms}ms (expected <50ms)`);
+
+    // range vs timeframe normalization shares cache key
+    const anA = await getJson60('/api/analytics?range=14d&tz=Asia/Dubai&devCohort=micro');
+    const anB = await getJson60('/api/analytics?timeframe=14d&tz=Asia/Dubai&devCohort=micro');
+    assert.strictEqual(anA.status, 200);
+    assert.strictEqual(anB.text, anA.text, 'Normalized range/timeframe /api/analytics calls must return exact cached JSON');
+    assert(anB.ms < 50, `Cached /api/analytics took ${anB.ms}ms (expected <50ms)`);
+    console.log(`✓ Test 60 Passed: 60s route cache & in-flight dedup verified (readiness hit ${rdHit.ms}ms, analytics hit ${anB.ms}ms)`);
+  } finally {
+    if (prevKey === undefined) delete process.env.LAUNCHBAR_API_KEY;
+    else process.env.LAUNCHBAR_API_KEY = prevKey;
+    testSrv.close();
+  }
+}
+
 console.log('🎉 ALL EXTENDED TESTS PASSED!');
 process.exit(0);

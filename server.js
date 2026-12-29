@@ -158,6 +158,40 @@ if (!WIDGET_API_KEY) {
 
 const WIDGET_CACHE_TTL_MS = 20000;
 const WIDGET_CACHE = new Map();
+const ROUTE_CACHE_TTL_MS = 60 * 1000;
+const ROUTE_CACHE_MAX_ENTRIES = 128;
+const ROUTE_CACHE = new Map();
+const ROUTE_INFLIGHT = new Map();
+
+function getCachedRouteJson(cacheKey, computeFn) {
+  const now = Date.now();
+  const cached = ROUTE_CACHE.get(cacheKey);
+  if (cached && cached.expiresAt > now) {
+    return Promise.resolve(cached.data);
+  }
+  if (cached) ROUTE_CACHE.delete(cacheKey);
+
+  const inflight = ROUTE_INFLIGHT.get(cacheKey);
+  if (inflight) return inflight;
+
+  const p = Promise.resolve().then(computeFn).then((data) => {
+    const exp = Date.now() + ROUTE_CACHE_TTL_MS;
+    if (ROUTE_CACHE.size >= ROUTE_CACHE_MAX_ENTRIES) {
+      for (const [k, v] of ROUTE_CACHE) {
+        if (v.expiresAt <= Date.now()) ROUTE_CACHE.delete(k);
+      }
+      if (ROUTE_CACHE.size >= ROUTE_CACHE_MAX_ENTRIES) {
+        ROUTE_CACHE.delete(ROUTE_CACHE.keys().next().value);
+      }
+    }
+    ROUTE_CACHE.set(cacheKey, { data, expiresAt: exp });
+    return data;
+  }).finally(() => {
+    ROUTE_INFLIGHT.delete(cacheKey);
+  });
+  ROUTE_INFLIGHT.set(cacheKey, p);
+  return p;
+}
 
 function safeEqualStrings(a, b) {
   const bufA = Buffer.from(String(a || ''), 'utf8');
@@ -1271,12 +1305,13 @@ const server = createServer(async (req, res) => {
 
   // API: Get Launch & Volume Analytics
   if (pathname === '/api/analytics') {
-    const timeframe = parsedUrl.searchParams.get('timeframe') || parsedUrl.searchParams.get('range') || 'all';
-    const dateStr = parsedUrl.searchParams.get('date') || '';
-    const tzParam = parsedUrl.searchParams.get('tz') || '';
+    const timeframe = (parsedUrl.searchParams.get('timeframe') || parsedUrl.searchParams.get('range') || 'all').trim().toLowerCase();
+    const dateStr = (parsedUrl.searchParams.get('date') || '').trim();
+    const tzParam = (parsedUrl.searchParams.get('tz') || '').trim();
     const tzOffsetMin = tzParam.toLowerCase() === 'utc' ? 0 : (parseInt(parsedUrl.searchParams.get('tzOffsetMin') || '0', 10) || 0);
-    const devCohort = parsedUrl.searchParams.get('devCohort') || 'small';
-    const analytics = getAnalytics(timeframe, undefined, { tzOffsetMin, dateStr, devCohort });
+    const devCohort = (parsedUrl.searchParams.get('devCohort') || 'small').trim().toLowerCase();
+    const cacheKey = `analytics|tf=${timeframe}|date=${dateStr}|tz=${tzParam.toLowerCase()}|off=${tzOffsetMin}|cohort=${devCohort}`;
+    const analytics = await getCachedRouteJson(cacheKey, () => getAnalytics(timeframe, undefined, { tzOffsetMin, dateStr, devCohort }));
     return sendJson(res, 200, analytics);
   }
 
@@ -1301,17 +1336,24 @@ const server = createServer(async (req, res) => {
 
   // API: Get "Is It Safe Now?" Launch Readiness Score
   if (pathname === '/api/launch-readiness') {
-    const qPrice = parseFloat(parsedUrl.searchParams.get('solPrice')) || solPriceCache.price;
+    const qPriceRaw = (parsedUrl.searchParams.get('solPrice') || '').trim();
+    const qPrice = parseFloat(qPriceRaw) || solPriceCache.price;
     const qChgParam = parsedUrl.searchParams.get('solChange24h');
-    const qChg = (qChgParam !== null && qChgParam !== '' && !isNaN(parseFloat(qChgParam)))
-      ? parseFloat(qChgParam)
+    const qChgRaw = qChgParam !== null ? qChgParam.trim() : '';
+    const qChg = (qChgRaw !== '' && !isNaN(parseFloat(qChgRaw)))
+      ? parseFloat(qChgRaw)
       : solPriceCache.change24h;
     const lookbackParam = parsedUrl.searchParams.get('lookback');
     const horizonParam = parsedUrl.searchParams.get('horizon_hours');
     const tzParam = parsedUrl.searchParams.get('tz');
     const compactParam = parsedUrl.searchParams.get('compact');
-    const devCohort = parsedUrl.searchParams.get('devCohort') || 'small';
-    const readiness = getLaunchReadiness({
+    const devCohort = (parsedUrl.searchParams.get('devCohort') || 'small').trim().toLowerCase();
+    const lbKey = lookbackParam !== null ? lookbackParam.trim().toLowerCase() : '';
+    const hKey = horizonParam !== null ? horizonParam.trim() : '';
+    const tzKey = tzParam !== null ? tzParam.trim().toLowerCase() : '';
+    const cmpKey = compactParam !== null ? compactParam.trim().toLowerCase() : '';
+    const cacheKey = `readiness|tz=${tzKey}|lb=${lbKey}|cohort=${devCohort}|h=${hKey}|cmp=${cmpKey}|sp=${qPriceRaw}|sc=${qChgRaw}`;
+    const readiness = await getCachedRouteJson(cacheKey, () => getLaunchReadiness({
       solPrice: qPrice,
       solChange24h: qChg,
       fearAndGreed: marketStatusCache.fear_and_greed,
@@ -1320,7 +1362,7 @@ const server = createServer(async (req, res) => {
       ...(horizonParam !== null ? { horizonHours: horizonParam } : {}),
       ...(tzParam !== null ? { tz: tzParam } : {}),
       ...(compactParam !== null ? { compact: compactParam } : {})
-    });
+    }));
     return sendJson(res, 200, readiness);
   }
 
@@ -1562,4 +1604,4 @@ function gracefulShutdown(signal) {
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 
-export { server };
+export { server, getCachedRouteJson };
