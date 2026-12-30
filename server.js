@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, renameSync, mkdirSync, readdirSync, unlinkSync, existsSync, statSync } from 'node:fs';
-import { createHash, createHmac, createPublicKey, randomBytes, timingSafeEqual, verify as cryptoVerify } from 'node:crypto';
+import { createHash, createHmac, createPublicKey, randomBytes, randomUUID, timingSafeEqual, verify as cryptoVerify } from 'node:crypto';
 import { gzipSync, brotliCompressSync, constants as zlibConstants } from 'node:zlib';
 import { join, extname, dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -471,6 +471,278 @@ function writeFileAtomic(targetPath, data) {
   renameSync(tmpPath, targetPath);
 }
 
+function writeLaunchBarState(state, stateFile, backupsDir) {
+  if (typeof state.updated_at !== 'string' || !state.updated_at.trim()) {
+    state.updated_at = new Date().toISOString();
+  }
+  const outBuf = Buffer.from(JSON.stringify(state), 'utf8');
+  writeFileAtomic(stateFile, outBuf);
+  const dayKey = new Date().toISOString().slice(0, 10);
+  writeFileAtomic(join(backupsDir, `state-${dayKey}.json`), outBuf);
+  const backupFiles = readdirSync(backupsDir)
+    .filter(f => /^state-\d{4}-\d{2}-\d{2}\.json$/.test(f))
+    .sort();
+  while (backupFiles.length > LAUNCHBAR_BACKUP_KEEP) {
+    const oldest = backupFiles.shift();
+    if (oldest) unlinkSync(join(backupsDir, oldest));
+  }
+}
+
+const DEFAULT_AUTOPILOT = {
+  enabled: false,
+  autoAddSlots: true,
+  refreshIntervalMin: 30,
+  horizonHours: 12,
+  maxAutoSlots: 8,
+  lookback: '30d',
+  devCohort: 'micro',
+  minAlertScore: 72,
+  minSlotScore: 78,
+  preWindowLeadMin: 15,
+  cooldownMin: 60,
+  lastAutoSlotSyncAt: null,
+  lastAlert: null
+};
+
+function clampInt(val, fallback, min, max) {
+  const n = Number(val);
+  return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : fallback;
+}
+
+export function normalizeAutoPilotConfig(raw) {
+  const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const lookbackRaw = String(src.lookback || DEFAULT_AUTOPILOT.lookback).trim().toLowerCase();
+  const cohortRaw = String(src.devCohort || DEFAULT_AUTOPILOT.devCohort).trim().toLowerCase();
+  return {
+    enabled: Boolean(src.enabled),
+    autoAddSlots: src.autoAddSlots === undefined ? DEFAULT_AUTOPILOT.autoAddSlots : Boolean(src.autoAddSlots),
+    refreshIntervalMin: clampInt(src.refreshIntervalMin, DEFAULT_AUTOPILOT.refreshIntervalMin, 5, 240),
+    horizonHours: clampInt(src.horizonHours, DEFAULT_AUTOPILOT.horizonHours, 4, 72),
+    maxAutoSlots: clampInt(src.maxAutoSlots, DEFAULT_AUTOPILOT.maxAutoSlots, 1, 24),
+    lookback: ['7d', '14d', '30d', '1m', 'all', 'weighted'].includes(lookbackRaw) ? (lookbackRaw === '1m' ? '30d' : lookbackRaw) : DEFAULT_AUTOPILOT.lookback,
+    devCohort: ['micro', 'small', 'all'].includes(cohortRaw) ? cohortRaw : DEFAULT_AUTOPILOT.devCohort,
+    minAlertScore: clampInt(src.minAlertScore, DEFAULT_AUTOPILOT.minAlertScore, 0, 100),
+    minSlotScore: clampInt(src.minSlotScore, DEFAULT_AUTOPILOT.minSlotScore, 0, 100),
+    preWindowLeadMin: clampInt(src.preWindowLeadMin, DEFAULT_AUTOPILOT.preWindowLeadMin, 1, 120),
+    cooldownMin: clampInt(src.cooldownMin, DEFAULT_AUTOPILOT.cooldownMin, 5, 1440),
+    lastAutoSlotSyncAt: typeof src.lastAutoSlotSyncAt === 'string' ? src.lastAutoSlotSyncAt : null,
+    lastAlert: src.lastAlert && typeof src.lastAlert === 'object' ? src.lastAlert : null,
+    ...(typeof src.lastGoNowAlertAt === 'string' ? { lastGoNowAlertAt: src.lastGoNowAlertAt } : {}),
+    ...(Array.isArray(src.alertedSlotIsos) ? { alertedSlotIsos: src.alertedSlotIsos.filter(x => typeof x === 'string').slice(-24) } : {})
+  };
+}
+
+function formatDubaiDateKey(ms) {
+  return new Date(ms + 4 * 3600000).toISOString().slice(0, 10);
+}
+
+function formatDubaiWindowLabel(isoOrMs) {
+  const ms = typeof isoOrMs === 'number' ? isoOrMs : Date.parse(isoOrMs);
+  if (!Number.isFinite(ms)) return 'TBD GST';
+  const start = new Date(ms + 4 * 3600000);
+  const sh = start.getUTCHours();
+  const eh = (sh + 1) % 24;
+  const sp = sh >= 12 ? 'PM' : 'AM';
+  const ep = eh >= 12 ? 'PM' : 'AM';
+  const s12 = sh % 12 || 12;
+  const e12 = eh % 12 || 12;
+  return sp === ep ? `${s12}:00–${e12}:00 ${ep} GST` : `${s12}:00 ${sp}–${e12}:00 ${ep} GST`;
+}
+
+function resolveSlotMs(slot) {
+  const raw = slot?.slot_iso || slot?.slotIso || slot?.scheduled_at || slot?.scheduledAt || null;
+  if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+  if (typeof raw === 'string' && raw.trim()) {
+    const parsed = Date.parse(raw);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
+}
+
+function isProtectedLaunchSlot(slot) {
+  if (!slot || typeof slot !== 'object') return false;
+  const st = String(slot.status || '').toLowerCase();
+  if (st === 'live' || st === 'done') return true;
+  if (slot.ideaId != null || slot.idea_id != null) return true;
+  if (typeof slot.project_id === 'string' && slot.project_id.trim()) return true;
+  if (typeof slot.projectID === 'string' && slot.projectID.trim()) return true;
+  if (typeof slot.coin_name === 'string' && slot.coin_name.trim()) return true;
+  if (typeof slot.ticker === 'string' && slot.ticker.trim()) return true;
+  return false;
+}
+
+export function mergeAutoPilotSlots({ state, forecastSlots = [], now = Date.now(), cfg = DEFAULT_AUTOPILOT, geminiReasons = null }) {
+  const activeRunKey = (typeof state?.active_run_key === 'string' && state.active_run_key.trim())
+    ? state.active_run_key.trim()
+    : formatDubaiDateKey(now);
+  const existing = Array.isArray(state?.launches) ? state.launches : [];
+  const otherRunSlots = [];
+  const activeSlots = [];
+  for (const s of existing) {
+    const d = typeof s?.launch_date === 'string' ? s.launch_date.trim() : '';
+    if (d && d !== activeRunKey) otherRunSlots.push(s);
+    else activeSlots.push(s);
+  }
+
+  // Never modify or delete assigned, live, or done slots
+  const protectedSlots = activeSlots.filter(isProtectedLaunchSlot);
+  const usedHours = new Set();
+  const usedNumbers = new Set();
+  for (const s of protectedSlots) {
+    const ms = resolveSlotMs(s);
+    if (ms !== null) usedHours.add(Math.floor(ms / 3600000) * 3600000);
+    const num = Number(s.slot_number);
+    if (Number.isFinite(num) && num > 0) usedNumbers.add(num);
+  }
+
+  const eligible = (Array.isArray(forecastSlots) ? forecastSlots : [])
+    .map(s => {
+      const slotIso = s?.slot_iso || s?.slotIso || null;
+      const ms = slotIso ? Date.parse(slotIso) : NaN;
+      return { raw: s, slotIso, ms, score: Number(s?.score ?? 0) };
+    })
+    .filter(item =>
+      Number.isFinite(item.ms) &&
+      item.ms > now &&
+      item.score >= 60 &&
+      item.raw?.outlier_trap !== true &&
+      item.raw?.outlierTrap !== true &&
+      item.raw?.dev_pumped_trap !== true &&
+      item.raw?.devPumpedTrap !== true &&
+      !usedHours.has(Math.floor(item.ms / 3600000) * 3600000)
+    )
+    .sort((a, b) => (b.score - a.score) || (a.ms - b.ms))
+    .slice(0, cfg.maxAutoSlots);
+
+  let nextNum = 1;
+  const takeNextSlotNumber = () => {
+    while (usedNumbers.has(nextNum)) nextNum++;
+    usedNumbers.add(nextNum);
+    return nextNum++;
+  };
+
+  const autoSlots = eligible.map(({ raw, slotIso, score }) => {
+    const aiReason = geminiReasons?.get(slotIso)
+      || `Auto-Pilot ${raw.grade || 'B'} (${Math.round(score)}/100) · Brk ${raw.breakout_rate_pct ?? 0}% · Grad ${raw.graduation_rate_pct ?? 0}% · Med $${Math.round(Number(raw.median_vol_usd || 0))}`;
+    return {
+      id: randomUUID().toUpperCase(),
+      launch_date: activeRunKey,
+      slot_number: takeNextSlotNumber(),
+      time_window: formatDubaiWindowLabel(slotIso),
+      status: 'pending',
+      ticker: '',
+      coin_name: '',
+      website_url: '',
+      x_url: '',
+      telegram_url: '',
+      description_text: '',
+      image_filename: '',
+      cover_image_filename: '',
+      persona: 1,
+      account: '',
+      wallet_label: '',
+      mint_address: '',
+      market_cap_usd: 0,
+      is_graduated: false,
+      creator_rewards_usd: 0,
+      dev_profit_usd: 0,
+      is_current: false,
+      alarm_enabled: true,
+      project_id: '',
+      ai_score: Math.round(score),
+      ai_reason: aiReason,
+      volume_usd: 0,
+      net_pnl_usd: 0,
+      notes: '',
+      started_at: null,
+      scheduled_at: slotIso,
+      slot_iso: slotIso
+    };
+  });
+
+  const mergedActive = [...protectedSlots, ...autoSlots].sort((a, b) => {
+    const am = resolveSlotMs(a);
+    const bm = resolveSlotMs(b);
+    if (am !== null && bm !== null && am !== bm) return am - bm;
+    if (am !== null && bm === null) return -1;
+    if (am === null && bm !== null) return 1;
+    return Number(a.slot_number || 0) - Number(b.slot_number || 0);
+  });
+
+  return {
+    activeRunKey,
+    launches: [...otherRunSlots, ...mergedActive],
+    addedCount: autoSlots.length,
+    preservedCount: protectedSlots.length
+  };
+}
+
+export function evaluateAutoPilotAlerts({ state, readiness, cfg, now = Date.now() }) {
+  const alerts = [];
+  const cooldownMs = cfg.cooldownMin * 60 * 1000;
+  const lastGoMs = cfg.lastGoNowAlertAt
+    ? Date.parse(cfg.lastGoNowAlertAt)
+    : (cfg.lastAlert?.type === 'GO_NOW' && cfg.lastAlert?.createdAt ? Date.parse(cfg.lastAlert.createdAt) : 0);
+  const verdictUpper = String(readiness?.verdict || '').toUpperCase();
+  const isGo = verdictUpper === 'GO' || verdictUpper === 'SAFE';
+
+  if (Number(readiness?.score || 0) >= cfg.minAlertScore && isGo && (!Number.isFinite(lastGoMs) || (now - lastGoMs) >= cooldownMs)) {
+    const nw = readiness.next_window;
+    const nwText = nw ? ` Next ${nw.grade} (${nw.score}) in ${nw.minutes_until}m.` : '';
+    const alert = {
+      id: `ap_${randomUUID().slice(0, 12)}`,
+      type: 'GO_NOW',
+      score: Math.round(Number(readiness.score || 0)),
+      verdict: verdictUpper,
+      title: `GO NOW · ${Math.round(Number(readiness.score || 0))}/100 (${verdictUpper})`,
+      body: `${readiness.takeaway || 'Conditions look strong to launch.'}${nwText}`,
+      slotIso: null,
+      createdAt: new Date(now).toISOString()
+    };
+    alerts.push(alert);
+    cfg.lastGoNowAlertAt = alert.createdAt;
+    cfg.lastAlert = alert;
+  }
+
+  const alertedSet = new Set(Array.isArray(cfg.alertedSlotIsos) ? cfg.alertedSlotIsos : []);
+  if (cfg.lastAlert?.type === 'WINDOW_SOON' && typeof cfg.lastAlert.slotIso === 'string') {
+    alertedSet.add(cfg.lastAlert.slotIso);
+  }
+  const activeRunKey = (typeof state?.active_run_key === 'string' && state.active_run_key.trim()) ? state.active_run_key.trim() : null;
+  const leadMs = cfg.preWindowLeadMin * 60 * 1000;
+  const launches = Array.isArray(state?.launches) ? state.launches : [];
+  for (const slot of launches) {
+    const st = String(slot?.status || '').toLowerCase();
+    if (st === 'done' || st === 'skipped' || st === 'live') continue;
+    const d = typeof slot?.launch_date === 'string' ? slot.launch_date.trim() : '';
+    if (activeRunKey && d && d !== activeRunKey) continue;
+    const aiScore = Number(slot?.ai_score ?? slot?.aiScore ?? 0);
+    if (!Number.isFinite(aiScore) || aiScore < cfg.minSlotScore) continue;
+    const ms = resolveSlotMs(slot);
+    if (ms === null || ms <= now || (ms - now) > leadMs) continue;
+    const slotIso = slot.slot_iso || slot.slotIso || slot.scheduled_at || new Date(ms).toISOString();
+    if (alertedSet.has(slotIso)) continue;
+
+    const minsUntil = Math.max(1, Math.round((ms - now) / 60000));
+    const alert = {
+      id: `ap_${randomUUID().slice(0, 12)}`,
+      type: 'WINDOW_SOON',
+      score: Math.round(aiScore),
+      verdict: 'WINDOW',
+      title: `WINDOW SOON · ${Math.round(aiScore)}/100 in ${minsUntil}m`,
+      body: `${slot.time_window || formatDubaiWindowLabel(ms)} — ${slot.ai_reason || 'High-score launch window opening soon.'}`,
+      slotIso,
+      createdAt: new Date(now).toISOString()
+    };
+    alerts.push(alert);
+    alertedSet.add(slotIso);
+    cfg.lastAlert = alert;
+    break;
+  }
+  cfg.alertedSlotIsos = [...alertedSet].slice(-24);
+  return alerts;
+}
+
 function validateLaunchBarAsset(rawSegment, imagesDir) {
   let filename;
   try {
@@ -529,7 +801,7 @@ function readJsonBody(req, maxBytes = 64 * 1024) {
   });
 }
 
-export async function dispatchAlertNotifications({ discord_webhook, telegram_bot_token, telegram_chat_id, title, body }) {
+export async function dispatchAlertNotifications({ discord_webhook, telegram_bot_token, telegram_chat_id, ntfy_topic, title, body }) {
   const results = [];
   const text = `${title}\n${body}`;
 
@@ -561,6 +833,26 @@ export async function dispatchAlertNotifications({ discord_webhook, telegram_bot
       results.push({ channel: 'telegram', ok: r.ok, status: r.status });
     } catch (e) {
       results.push({ channel: 'telegram', ok: false, error: e.message });
+    }
+  }
+
+  if (ntfy_topic && ntfy_topic.trim()) {
+    const rawTopic = ntfy_topic.trim();
+    const ntfyUrl = /^https:\/\//i.test(rawTopic) ? rawTopic : `https://ntfy.sh/${encodeURIComponent(rawTopic)}`;
+    try {
+      const r = await fetch(ntfyUrl, {
+        method: 'POST',
+        headers: {
+          'Title': title,
+          'Priority': 'urgent',
+          'Tags': 'rocket'
+        },
+        body,
+        signal: AbortSignal.timeout(5000)
+      });
+      results.push({ channel: 'ntfy', ok: r.ok, status: r.status });
+    } catch (e) {
+      results.push({ channel: 'ntfy', ok: false, error: e.message });
     }
   }
 
@@ -1062,27 +1354,33 @@ const server = createServer(async (req, res) => {
           if (!body || typeof body !== 'object' || Array.isArray(body)) {
             return sendJson(res, 400, { error: 'State payload must be a JSON object' });
           }
-          if (typeof body.updated_at !== 'string' || !body.updated_at.trim()) {
-            body.updated_at = new Date().toISOString();
+          if (body.autoPilot === undefined && existsSync(stateFile)) {
+            try {
+              const prev = JSON.parse(readFileSync(stateFile, 'utf8'));
+              if (prev && typeof prev.autoPilot === 'object' && prev.autoPilot !== null) {
+                body.autoPilot = prev.autoPilot;
+              }
+            } catch {}
           }
-          const outBuf = Buffer.from(JSON.stringify(body), 'utf8');
-          writeFileAtomic(stateFile, outBuf);
-
-          const dayKey = new Date().toISOString().slice(0, 10);
-          writeFileAtomic(join(backupsDir, `state-${dayKey}.json`), outBuf);
-          const backupFiles = readdirSync(backupsDir)
-            .filter(f => /^state-\d{4}-\d{2}-\d{2}\.json$/.test(f))
-            .sort();
-          while (backupFiles.length > LAUNCHBAR_BACKUP_KEEP) {
-            const oldest = backupFiles.shift();
-            if (oldest) unlinkSync(join(backupsDir, oldest));
-          }
+          writeLaunchBarState(body, stateFile, backupsDir);
           return sendJson(res, 200, { ok: true, updated_at: body.updated_at });
         } catch (err) {
           return sendJson(res, err.statusCode === 413 ? 413 : 400, { error: err.message });
         }
       }
       return sendJson(res, 405, { error: 'Method Not Allowed' });
+    }
+
+    if (rawReqPath === '/api/launchbar/autopilot/run-now') {
+      if (req.method !== 'POST') {
+        return sendJson(res, 405, { error: 'Method Not Allowed' });
+      }
+      try {
+        const result = await runLaunchBarAutoPilotTick({ force: true, forceSlotSync: true });
+        return sendJson(res, 200, { ok: true, ...result });
+      } catch (err) {
+        return sendJson(res, 500, { error: err.message });
+      }
     }
 
     if (rawReqPath.startsWith('/api/launchbar/assets/')) {
@@ -1558,11 +1856,98 @@ async function runAlertSchedulerTick() {
   }
 }
 
+async function runLaunchBarAutoPilotTick({ force = false, forceSlotSync = false, now = Date.now() } = {}) {
+  const { stateFile, backupsDir } = getLaunchBarDirs();
+  const state = existsSync(stateFile)
+    ? JSON.parse(readFileSync(stateFile, 'utf8'))
+    : { version: 1, updated_at: null, active_run_key: null, launches: [], ideas: [] };
+  const cfg = normalizeAutoPilotConfig(state.autoPilot);
+  if (!cfg.enabled && !force) return { skipped: 'disabled', slotsUpdated: false, alertsSent: [] };
+
+  const readiness = getLaunchReadiness({
+    solPrice: solPriceCache.price,
+    solChange24h: solPriceCache.change24h,
+    fearAndGreed: marketStatusCache.fear_and_greed,
+    lookback: cfg.lookback,
+    horizonHours: cfg.horizonHours,
+    tz: 'Asia/Dubai',
+    devCohort: cfg.devCohort,
+    compact: true,
+    now
+  });
+
+  let dirty = false;
+  let slotsUpdated = false;
+  let slotSummary = null;
+  const lastSyncMs = cfg.lastAutoSlotSyncAt ? Date.parse(cfg.lastAutoSlotSyncAt) : 0;
+  const refreshDue = forceSlotSync || !Number.isFinite(lastSyncMs) || (now - lastSyncMs) >= cfg.refreshIntervalMin * 60 * 1000;
+  if (cfg.autoAddSlots && refreshDue) {
+    let geminiReasons = null;
+    if (process.env.GEMINI_API_KEY) {
+      try {
+        const brief = await getCachedOrGenerateLaunchBrief({
+          solPrice: solPriceCache.price,
+          solChange24h: solPriceCache.change24h,
+          fearAndGreed: marketStatusCache.fear_and_greed,
+          devCohort: cfg.devCohort,
+          now
+        });
+        if (Array.isArray(brief?.bestSlots) && brief.bestSlots.length > 0) {
+          geminiReasons = new Map();
+          for (const bs of brief.bestSlots) {
+            if (bs?.slotIso && bs?.why) geminiReasons.set(bs.slotIso, String(bs.why).slice(0, 180));
+          }
+        }
+      } catch {
+        // Fall back cleanly to deterministic forecast_slots on Gemini failure or 429
+      }
+    }
+    const merged = mergeAutoPilotSlots({
+      state,
+      forecastSlots: readiness.forecast_slots || readiness.horizon_slots || [],
+      now,
+      cfg,
+      geminiReasons
+    });
+    state.active_run_key = merged.activeRunKey;
+    state.launches = merged.launches;
+    cfg.lastAutoSlotSyncAt = new Date(now).toISOString();
+    slotsUpdated = true;
+    slotSummary = { addedCount: merged.addedCount, preservedCount: merged.preservedCount };
+    dirty = true;
+  }
+
+  const alerts = evaluateAutoPilotAlerts({ state, readiness, cfg, now });
+  if (alerts.length > 0) {
+    dirty = true;
+    for (const a of alerts) {
+      await dispatchAlertNotifications({
+        telegram_bot_token: process.env.TELEGRAM_BOT_TOKEN || '',
+        telegram_chat_id: process.env.TELEGRAM_CHAT_ID || '',
+        ntfy_topic: process.env.NTFY_TOPIC || '',
+        title: a.title,
+        body: a.body
+      });
+    }
+  }
+
+  if (dirty) {
+    state.autoPilot = cfg;
+    state.updated_at = new Date(now).toISOString();
+    writeLaunchBarState(state, stateFile, backupsDir);
+  }
+  return { slotsUpdated, slotSummary, alertsSent: alerts, autoPilot: cfg };
+}
+
 let alertTimer = null;
+let autoPilotTimer = null;
 // Start tracking if not in test mode
 if (process.env.NODE_ENV !== 'test') {
   startTracker();
   alertTimer = setInterval(runAlertSchedulerTick, 5 * 60 * 1000);
+  autoPilotTimer = setInterval(() => {
+    runLaunchBarAutoPilotTick().catch(err => console.error('[AutoPilot] Error:', err.message));
+  }, 5 * 60 * 1000);
   if (process.env.GEMINI_API_KEY && process.env.GEMINI_META_TAGGING === '1') {
     setInterval(() => { runSmartMetaTaggingTick().catch(() => {}); }, 60 * 1000);
   }
@@ -1595,6 +1980,8 @@ try {
 function gracefulShutdown(signal) {
   console.log(`[Server] Received ${signal}. Shutting down gracefully...`);
   stopTracker();
+  if (alertTimer) clearInterval(alertTimer);
+  if (autoPilotTimer) clearInterval(autoPilotTimer);
   server.close(() => {
     console.log('[Server] Closed all connections. Exiting.');
     process.exit(0);

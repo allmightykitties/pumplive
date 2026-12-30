@@ -2462,5 +2462,126 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   }
 }
 
+// 61. Test LaunchBar Auto-Pilot slot merge safety, GO_NOW cooldown, WINDOW_SOON dedup & run-now endpoint
+{
+  const http = await import('node:http');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { server: appServer, mergeAutoPilotSlots, evaluateAutoPilotAlerts, normalizeAutoPilotConfig } = await import('./server.js');
+
+  const now61 = Date.UTC(2026, 11, 31, 10, 0, 0); // 14:00 GST
+  const isoPlus = (min) => new Date(now61 + min * 60000).toISOString();
+
+  // (a) Auto-slot merge NEVER overwrites/deletes assigned (ideaId / project_id), live, or done slots, and skips traps / <60 / past
+  const assignedSlot = { id: 'U-ASSIGN', launch_date: '2026-12-31', slot_number: 1, status: 'pending', ideaId: 'idea-42', project_id: 'idea-42', coin_name: 'MyCoin', scheduled_at: isoPlus(120), ai_score: 70 };
+  const liveSlot = { id: 'U-LIVE', launch_date: '2026-12-31', slot_number: 2, status: 'live', scheduled_at: isoPlus(-10), ai_score: 80 };
+  const doneSlot = { id: 'U-DONE', launch_date: '2026-12-31', slot_number: 3, status: 'done', scheduled_at: isoPlus(-120), ai_score: 85 };
+  const openExpired = { id: 'U-EXP', launch_date: '2026-12-31', slot_number: 4, status: 'pending', project_id: '', scheduled_at: isoPlus(-30), ai_score: 90 };
+  const openReplace = { id: 'U-OPEN', launch_date: '2026-12-31', slot_number: 5, status: 'pending', project_id: '', scheduled_at: isoPlus(180), ai_score: 55 };
+  const otherDaySlot = { id: 'U-OLD-DAY', launch_date: '2026-12-30', slot_number: 1, status: 'pending', scheduled_at: isoPlus(-1440), ai_score: 50 };
+
+  const merged = mergeAutoPilotSlots({
+    state: {
+      active_run_key: '2026-12-31',
+      launches: [assignedSlot, liveSlot, doneSlot, openExpired, openReplace, otherDaySlot]
+    },
+    forecastSlots: [
+      { slot_iso: isoPlus(-60), score: 95, grade: 'A+', outlier_trap: false, dev_pumped_trap: false },
+      { slot_iso: isoPlus(60), score: 88, grade: 'A+', outlier_trap: true, dev_pumped_trap: false },
+      { slot_iso: isoPlus(120), score: 92, grade: 'A+', outlier_trap: false, dev_pumped_trap: false }, // collides with assignedSlot
+      { slot_iso: isoPlus(180), score: 82, grade: 'A', outlier_trap: false, dev_pumped_trap: false },
+      { slot_iso: isoPlus(240), score: 86, grade: 'A+', outlier_trap: false, dev_pumped_trap: true },
+      { slot_iso: isoPlus(300), score: 59, grade: 'C', outlier_trap: false, dev_pumped_trap: false },
+      { slot_iso: isoPlus(360), score: 79, grade: 'A', outlier_trap: false, dev_pumped_trap: false }
+    ],
+    now: now61,
+    cfg: normalizeAutoPilotConfig({ enabled: true, maxAutoSlots: 8 })
+  });
+
+  assert.strictEqual(merged.preservedCount, 3);
+  assert.strictEqual(merged.addedCount, 2, 'Only clean future non-colliding >=60 slots (+180m, +360m) should be added');
+  assert(merged.launches.some(s => s === assignedSlot), 'Assigned slot must stay untouched');
+  assert(merged.launches.some(s => s === liveSlot), 'Live slot must stay untouched');
+  assert(merged.launches.some(s => s === doneSlot), 'Done slot must stay untouched');
+  assert(merged.launches.some(s => s === otherDaySlot), 'Other-day run slot must stay untouched');
+  assert(!merged.launches.some(s => s.id === 'U-EXP' || s.id === 'U-OPEN'), 'Expired/unassigned open slots must be replaced');
+  assert(!merged.launches.some(s => s.slot_iso === isoPlus(60) || s.slot_iso === isoPlus(240)), 'Trap slots must be excluded');
+  const autoAdded = merged.launches.filter(s => s.slot_iso === isoPlus(180) || s.slot_iso === isoPlus(360));
+  assert.strictEqual(autoAdded.length, 2);
+  assert(autoAdded[0].ai_score === 82 && autoAdded[1].ai_score === 79 && autoAdded[0].time_window.includes('GST'));
+
+  // (b) GO_NOW respects 60m cooldown
+  const cfgAlert = normalizeAutoPilotConfig({ enabled: true, minAlertScore: 72, minSlotScore: 78, preWindowLeadMin: 15, cooldownMin: 60 });
+  const goState = { active_run_key: '2026-12-31', launches: [] };
+  const goReady = { score: 76, verdict: 'SAFE', takeaway: 'Strong flow', next_window: null };
+  const firstGo = evaluateAutoPilotAlerts({ state: goState, readiness: goReady, cfg: cfgAlert, now: now61 });
+  assert.strictEqual(firstGo.length, 1);
+  assert.strictEqual(firstGo[0].type, 'GO_NOW');
+  const blockedGo = evaluateAutoPilotAlerts({ state: goState, readiness: goReady, cfg: cfgAlert, now: now61 + 30 * 60000 });
+  assert.strictEqual(blockedGo.length, 0, 'GO_NOW within 60m cooldown must not re-fire');
+  const allowedGo = evaluateAutoPilotAlerts({ state: goState, readiness: goReady, cfg: cfgAlert, now: now61 + 61 * 60000 });
+  assert.strictEqual(allowedGo.length, 1, 'GO_NOW after 60m cooldown must fire again');
+
+  // (c) WINDOW_SOON deduplicates per slotIso (even if a GO_NOW overwrites lastAlert afterward)
+  const winIso = isoPlus(10);
+  const winState = {
+    active_run_key: '2026-12-31',
+    launches: [{ id: 'W1', launch_date: '2026-12-31', status: 'pending', ai_score: 82, ai_reason: 'Peak hour', slot_iso: winIso, time_window: '2:10–3:10 PM GST' }]
+  };
+  const waitReady = { score: 45, verdict: 'WAIT', takeaway: 'Cold' };
+  const w1 = evaluateAutoPilotAlerts({ state: winState, readiness: waitReady, cfg: cfgAlert, now: now61 });
+  assert.strictEqual(w1.length, 1);
+  assert.strictEqual(w1[0].type, 'WINDOW_SOON');
+  assert.strictEqual(w1[0].slotIso, winIso);
+  // Overwrite lastAlert with a GO_NOW alert, then re-evaluate same slotIso -> still deduped
+  cfgAlert.lastAlert = { id: 'other', type: 'GO_NOW', slotIso: null, createdAt: isoPlus(1) };
+  const w2 = evaluateAutoPilotAlerts({ state: winState, readiness: waitReady, cfg: cfgAlert, now: now61 + 60000 });
+  assert.strictEqual(w2.length, 0, 'WINDOW_SOON must deduplicate per slotIso');
+
+  // (d) HTTP POST /api/launchbar/autopilot/run-now auth + execution + PUT preserves autoPilot
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plt-autopilot-test-'));
+  const prevDbPath = process.env.DATABASE_PATH;
+  const prevKey = process.env.LAUNCHBAR_API_KEY;
+  const lbKey = 'lb-autopilot-key-test-61';
+  const handler = appServer.listeners('request')[0];
+  const testSrv = http.createServer(handler);
+  await new Promise(resolve => testSrv.listen(0, '127.0.0.1', resolve));
+  const { port } = testSrv.address();
+  const reqHttp = (method, reqPath, headers = {}, body = null) => new Promise((resolve, reject) => {
+    const req = http.request({ hostname: '127.0.0.1', port, method, path: reqPath, headers }, res => {
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
+      res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(Buffer.concat(chunks).toString('utf8')) }));
+    });
+    req.on('error', reject);
+    if (body !== null) req.write(body);
+    req.end();
+  });
+  try {
+    process.env.DATABASE_PATH = path.join(tmpDir, 'pump_tracker.db');
+    process.env.LAUNCHBAR_API_KEY = lbKey;
+    const unauth = await reqHttp('POST', '/api/launchbar/autopilot/run-now', { 'User-Agent': 'curl/8.0' });
+    assert.strictEqual(unauth.status, 401);
+    const runRes = await reqHttp('POST', '/api/launchbar/autopilot/run-now', { 'X-LaunchBar-Key': lbKey, 'User-Agent': 'curl/8.0' });
+    assert.strictEqual(runRes.status, 200);
+    assert.strictEqual(runRes.json.ok, true);
+    assert.strictEqual(runRes.json.slotsUpdated, true);
+    assert(typeof runRes.json.autoPilot.lastAutoSlotSyncAt === 'string');
+
+    // PUT without autoPilot must preserve existing autoPilot config on server
+    await reqHttp('PUT', '/api/launchbar/state', { 'X-LaunchBar-Key': lbKey, 'Content-Type': 'application/json' }, JSON.stringify({ version: 1, active_run_key: '2026-12-31', launches: [], ideas: [] }));
+    const getAfterPut = await reqHttp('GET', '/api/launchbar/state', { 'X-LaunchBar-Key': lbKey });
+    assert(getAfterPut.json.autoPilot && typeof getAfterPut.json.autoPilot.lastAutoSlotSyncAt === 'string', 'PUT without autoPilot must preserve server autoPilot');
+    console.log('✓ Test 61 Passed: LaunchBar Auto-Pilot merge safety, GO_NOW cooldown, WINDOW_SOON dedup & run-now endpoint verified');
+  } finally {
+    if (prevDbPath === undefined) delete process.env.DATABASE_PATH;
+    else process.env.DATABASE_PATH = prevDbPath;
+    if (prevKey === undefined) delete process.env.LAUNCHBAR_API_KEY;
+    else process.env.LAUNCHBAR_API_KEY = prevKey;
+    testSrv.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
 console.log('🎉 ALL EXTENDED TESTS PASSED!');
 process.exit(0);
