@@ -2583,5 +2583,127 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   }
 }
 
+// 62. Test recentSlotHistory ring buffer (archive expired, dedup, newest-first, cap 20 & PUT preserve/cap)
+{
+  const http = await import('node:http');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { server: appServer, mergeAutoPilotSlots, normalizeRecentSlotHistory } = await import('./server.js');
+
+  const now62 = Date.UTC(2026, 11, 31, 12, 0, 0);
+  const isoAgo = (hours) => new Date(now62 - hours * 3600000).toISOString();
+
+  // 22 expired unassigned slots (including duplicate slot_iso and 1 non-expired open slot)
+  const launches62 = [];
+  for (let h = 1; h <= 22; h++) {
+    launches62.push({
+      id: `EXP-${h}`,
+      launch_date: '2026-12-31',
+      slot_number: h,
+      time_window: `Window ${h}`,
+      status: 'pending',
+      project_id: '',
+      ai_score: 70 + (h % 20),
+      ai_reason: `Reason ${h}`,
+      scheduled_at: isoAgo(h),
+      slot_iso: isoAgo(h),
+      coin_name: '',
+      ticker: ''
+    });
+  }
+  // Duplicate of EXP-1 (same slot_iso) must not duplicate in history
+  launches62.push({
+    id: 'EXP-1-DUP',
+    launch_date: '2026-12-31',
+    slot_number: 99,
+    time_window: 'Window 1',
+    status: 'pending',
+    project_id: '',
+    ai_score: 71,
+    ai_reason: 'Dup',
+    scheduled_at: isoAgo(1),
+    slot_iso: isoAgo(1)
+  });
+  // Non-expired unassigned slot (+2h) must NOT be archived into recentSlotHistory
+  launches62.push({
+    id: 'FUTURE-OPEN',
+    launch_date: '2026-12-31',
+    slot_number: 100,
+    time_window: 'Future Open',
+    status: 'pending',
+    project_id: '',
+    ai_score: 65,
+    scheduled_at: new Date(now62 + 2 * 3600000).toISOString(),
+    slot_iso: new Date(now62 + 2 * 3600000).toISOString()
+  });
+
+  const existingHist = [
+    { id: 'OLD-SAME-WIN', launch_date: '2026-12-30', time_window: '10:00–11:00 PM GST', ai_score: 68, status: 'pending', ended_at: isoAgo(25) },
+    { id: 'OLD-SAME-WIN-DUP', launch_date: '2026-12-30', time_window: '10:00–11:00 PM GST', ai_score: 68, status: 'pending', ended_at: isoAgo(25) }
+  ];
+
+  const merged62 = mergeAutoPilotSlots({
+    state: { active_run_key: '2026-12-31', launches: launches62, recentSlotHistory: existingHist },
+    forecastSlots: [],
+    now: now62
+  });
+  const hist = merged62.recentSlotHistory;
+  assert.strictEqual(hist.length, 20, 'recentSlotHistory must cap strictly at 20 items');
+  assert.strictEqual(hist[0].id, 'EXP-1', 'Newest expired slot (1h ago) must be first');
+  assert.strictEqual(hist[19].id, 'EXP-20', '20th newest expired slot (20h ago) must be last');
+  assert(!hist.some(e => e.id === 'EXP-1-DUP' || e.id === 'FUTURE-OPEN' || e.id === 'EXP-21' || e.id === 'EXP-22'));
+  assert(Date.parse(hist[0].scheduled_at) > Date.parse(hist[19].scheduled_at), 'History must be sorted newest-first');
+  assert.strictEqual(typeof hist[0].ended_at, 'string');
+  assert.strictEqual(hist[0].ai_score, 71);
+  assert.strictEqual(hist[0].coin_name, '');
+  assert.strictEqual(hist[0].ticker, '');
+  assert.strictEqual(normalizeRecentSlotHistory(existingHist).length, 1, 'Dedup must work on launch_date + time_window when slot_iso is absent');
+
+  // Verify PUT /api/launchbar/state preserves recentSlotHistory when omitted & caps to 20 when provided
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plt-hist-test-'));
+  const prevDbPath = process.env.DATABASE_PATH;
+  const prevKey = process.env.LAUNCHBAR_API_KEY;
+  const lbKey = 'lb-hist-key-test-62';
+  const handler = appServer.listeners('request')[0];
+  const testSrv = http.createServer(handler);
+  await new Promise(resolve => testSrv.listen(0, '127.0.0.1', resolve));
+  const { port } = testSrv.address();
+  const reqHttp = (method, reqPath, headers = {}, body = null) => new Promise((resolve, reject) => {
+    const req = http.request({ hostname: '127.0.0.1', port, method, path: reqPath, headers }, res => {
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
+      res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(Buffer.concat(chunks).toString('utf8')) }));
+    });
+    req.on('error', reject);
+    if (body !== null) req.write(body);
+    req.end();
+  });
+  try {
+    process.env.DATABASE_PATH = path.join(tmpDir, 'pump_tracker.db');
+    process.env.LAUNCHBAR_API_KEY = lbKey;
+    const auth = { 'X-LaunchBar-Key': lbKey, 'Content-Type': 'application/json' };
+    const oversized = Array.from({ length: 25 }, (_, i) => ({
+      id: `PUT-${i}`, launch_date: '2026-12-31', time_window: `W${i}`, scheduled_at: isoAgo(i + 1), slot_iso: isoAgo(i + 1), ai_score: null
+    }));
+    await reqHttp('PUT', '/api/launchbar/state', auth, JSON.stringify({ version: 1, active_run_key: '2026-12-31', launches: [], ideas: [], recentSlotHistory: oversized }));
+    const rCap = await reqHttp('GET', '/api/launchbar/state', auth);
+    assert.strictEqual(rCap.json.recentSlotHistory.length, 20, 'PUT must cap supplied recentSlotHistory at 20');
+    assert.strictEqual(rCap.json.recentSlotHistory[0].id, 'PUT-0');
+    assert.strictEqual(rCap.json.recentSlotHistory[0].ai_score, null, 'Missing ai_score must stay null, never coerce to 0');
+
+    await reqHttp('PUT', '/api/launchbar/state', auth, JSON.stringify({ version: 1, active_run_key: '2026-12-31', launches: [], ideas: [] }));
+    const rPres = await reqHttp('GET', '/api/launchbar/state', auth);
+    assert.strictEqual(rPres.json.recentSlotHistory.length, 20, 'PUT omitting recentSlotHistory must preserve existing history');
+    console.log('✓ Test 62 Passed: recentSlotHistory archiving, dedup, newest-first sorting, 20-item cap & PUT preserve verified');
+  } finally {
+    if (prevDbPath === undefined) delete process.env.DATABASE_PATH;
+    else process.env.DATABASE_PATH = prevDbPath;
+    if (prevKey === undefined) delete process.env.LAUNCHBAR_API_KEY;
+    else process.env.LAUNCHBAR_API_KEY = prevKey;
+    testSrv.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
 console.log('🎉 ALL EXTENDED TESTS PASSED!');
 process.exit(0);

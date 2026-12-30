@@ -445,6 +445,7 @@ function sendJson(res, statusCode, data, extraHeaders = {}) {
 
 const LAUNCHBAR_MAX_BYTES = 10 * 1024 * 1024;
 const LAUNCHBAR_BACKUP_KEEP = 14;
+const LAUNCHBAR_SLOT_HISTORY_MAX = 20;
 const LAUNCHBAR_ASSET_NAME_RE = /^[a-zA-Z0-9._-]{1,120}$/;
 const LAUNCHBAR_IMAGE_TYPES = {
   '.png': 'image/png',
@@ -571,6 +572,54 @@ function isProtectedLaunchSlot(slot) {
   return false;
 }
 
+function slotHistoryKey(entry) {
+  const iso = entry?.slot_iso || entry?.slotIso || '';
+  if (typeof iso === 'string' && iso.trim()) return `iso:${iso.trim()}`;
+  const d = typeof entry?.launch_date === 'string' ? entry.launch_date.trim() : '';
+  const w = typeof entry?.time_window === 'string' ? entry.time_window.trim() : '';
+  if (d || w) return `win:${d}|${w}`;
+  return `id:${String(entry?.id || '')}`;
+}
+
+function toSlotHistoryEntry(slot, endedAtIso = null) {
+  const rawScore = slot?.ai_score ?? slot?.aiScore;
+  const aiScore = (rawScore !== null && rawScore !== undefined && rawScore !== '' && Number.isFinite(Number(rawScore)))
+    ? Math.round(Number(rawScore))
+    : null;
+  const slotIso = slot?.slot_iso ?? slot?.slotIso ?? slot?.scheduled_at ?? slot?.scheduledAt ?? null;
+  const scheduledAt = slot?.scheduled_at ?? slot?.scheduledAt ?? slotIso;
+  return {
+    id: slot?.id ?? null,
+    launch_date: typeof slot?.launch_date === 'string' ? slot.launch_date : null,
+    time_window: typeof slot?.time_window === 'string' ? slot.time_window : '',
+    scheduled_at: scheduledAt,
+    slot_iso: slotIso,
+    ai_score: aiScore,
+    ai_reason: typeof slot?.ai_reason === 'string' ? slot.ai_reason : (typeof slot?.aiReason === 'string' ? slot.aiReason : ''),
+    status: typeof slot?.status === 'string' ? slot.status : 'pending',
+    coin_name: typeof slot?.coin_name === 'string' ? slot.coin_name : '',
+    ticker: typeof slot?.ticker === 'string' ? slot.ticker : '',
+    ended_at: (typeof slot?.ended_at === 'string' && slot.ended_at.trim()) ? slot.ended_at : endedAtIso
+  };
+}
+
+export function normalizeRecentSlotHistory(raw) {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set();
+  const deduped = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const entry = toSlotHistoryEntry(item, null);
+    const key = slotHistoryKey(entry);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    deduped.push(entry);
+  }
+  const sortTs = (e) => Date.parse(e.scheduled_at || e.slot_iso || e.ended_at || '') || 0;
+  deduped.sort((a, b) => (sortTs(b) - sortTs(a)) || ((Date.parse(b.ended_at || '') || 0) - (Date.parse(a.ended_at || '') || 0)));
+  return deduped.slice(0, LAUNCHBAR_SLOT_HISTORY_MAX);
+}
+
 export function mergeAutoPilotSlots({ state, forecastSlots = [], now = Date.now(), cfg = DEFAULT_AUTOPILOT, geminiReasons = null }) {
   const activeRunKey = (typeof state?.active_run_key === 'string' && state.active_run_key.trim())
     ? state.active_run_key.trim()
@@ -586,6 +635,18 @@ export function mergeAutoPilotSlots({ state, forecastSlots = [], now = Date.now(
 
   // Never modify or delete assigned, live, or done slots
   const protectedSlots = activeSlots.filter(isProtectedLaunchSlot);
+  const endedAtIso = new Date(now).toISOString();
+  const expiredSnapshots = activeSlots
+    .filter(s => {
+      if (isProtectedLaunchSlot(s)) return false;
+      const ms = resolveSlotMs(s);
+      return ms !== null && ms <= now;
+    })
+    .map(s => toSlotHistoryEntry(s, endedAtIso));
+  const recentSlotHistory = normalizeRecentSlotHistory([
+    ...(Array.isArray(state?.recentSlotHistory) ? state.recentSlotHistory : []),
+    ...expiredSnapshots
+  ]);
   const usedHours = new Set();
   const usedNumbers = new Set();
   for (const s of protectedSlots) {
@@ -672,6 +733,7 @@ export function mergeAutoPilotSlots({ state, forecastSlots = [], now = Date.now(
   return {
     activeRunKey,
     launches: [...otherRunSlots, ...mergedActive],
+    recentSlotHistory,
     addedCount: autoSlots.length,
     preservedCount: protectedSlots.length
   };
@@ -1354,13 +1416,19 @@ const server = createServer(async (req, res) => {
           if (!body || typeof body !== 'object' || Array.isArray(body)) {
             return sendJson(res, 400, { error: 'State payload must be a JSON object' });
           }
-          if (body.autoPilot === undefined && existsSync(stateFile)) {
+          if ((body.autoPilot === undefined || body.recentSlotHistory === undefined) && existsSync(stateFile)) {
             try {
               const prev = JSON.parse(readFileSync(stateFile, 'utf8'));
-              if (prev && typeof prev.autoPilot === 'object' && prev.autoPilot !== null) {
+              if (body.autoPilot === undefined && prev && typeof prev.autoPilot === 'object' && prev.autoPilot !== null) {
                 body.autoPilot = prev.autoPilot;
               }
+              if (body.recentSlotHistory === undefined && Array.isArray(prev?.recentSlotHistory)) {
+                body.recentSlotHistory = normalizeRecentSlotHistory(prev.recentSlotHistory);
+              }
             } catch {}
+          }
+          if (body.recentSlotHistory !== undefined) {
+            body.recentSlotHistory = normalizeRecentSlotHistory(body.recentSlotHistory);
           }
           writeLaunchBarState(body, stateFile, backupsDir);
           return sendJson(res, 200, { ok: true, updated_at: body.updated_at });
@@ -1911,6 +1979,7 @@ async function runLaunchBarAutoPilotTick({ force = false, forceSlotSync = false,
     });
     state.active_run_key = merged.activeRunKey;
     state.launches = merged.launches;
+    state.recentSlotHistory = merged.recentSlotHistory;
     cfg.lastAutoSlotSyncAt = new Date(now).toISOString();
     slotsUpdated = true;
     slotSummary = { addedCount: merged.addedCount, preservedCount: merged.preservedCount };
