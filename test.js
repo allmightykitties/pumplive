@@ -2938,7 +2938,7 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
     assert.strictEqual(ctx.feeMoney(1200), '$1.2K');
 
     assert(html.includes('Added ✓') && html.includes('+ Add') && html.includes('data-sort="score"') && html.includes('id="trapJumpBtn"') && html.includes('next-slot') && html.includes('NEXT'));
-    assert(html.includes('id="allocStrip"') && html.includes('fee-bar') && html.includes('micro-bar') && html.includes('backdrop-filter:blur(12px)'));
+    assert(html.includes('id="allocStrip"') && html.includes('fee-bar') && !html.includes('micro-bar') && html.includes('table-layout:fixed') && html.includes('rgba(148,163,184,.10)') && html.includes('backdrop-filter:blur(12px)'));
     console.log('✓ Test 64 Passed: /plan fee rounding, outlier EST FEE fix, A/A+ max-2/hr allocation & UI polish verified');
   } finally {
     testSrv.close();
