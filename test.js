@@ -2945,7 +2945,7 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
     assert.strictEqual(ctx.fmtTrapTime({ weekday: 'Mon', local_hour: 0 }), 'Mon • 12:00–12:59 AM GST');
 
     assert(html.includes('Added ✓') && html.includes('+ Add') && html.includes('data-sort="score"') && html.includes('id="trapJumpBtn"') && html.includes('next-slot') && html.includes('NEXT'));
-    assert(html.includes('id="allocStrip"') && html.includes('id="shiftSummary"') && html.includes('id="cockpit"') && html.includes('.cockpit.all-mode') && html.includes('max-width:1560px') && html.includes('<details open>') && html.includes('excluded</span>') && !html.includes('>Toggle<') && html.includes('fee-bar') && !html.includes('micro-bar') && html.includes('table-layout:fixed') && html.includes('rgba(148,163,184,.10)') && html.includes('backdrop-filter:blur(12px)'));
+    assert(html.includes('id="allocStrip"') && html.includes('id="shiftSummary"') && html.includes('class="overview-row"') && html.includes('grid-template-columns:1.2fr 1fr 1.2fr') && html.includes('days-grid-all') && !html.includes('cockpit-side') && html.includes('max-width:1440px') && html.includes('<details open>') && html.includes('excluded</span>') && !html.includes('>Toggle<') && html.includes('fee-bar') && !html.includes('micro-bar') && html.includes('table-layout:fixed') && html.includes('rgba(148,163,184,.10)') && html.includes('backdrop-filter:blur(12px)'));
     console.log('✓ Test 64 Passed: /plan fee rounding, outlier EST FEE fix, A/A+ max-2/hr allocation & UI polish verified');
   } finally {
     testSrv.close();

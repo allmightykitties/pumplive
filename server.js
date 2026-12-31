@@ -907,7 +907,7 @@ function renderPlanPageHtml() {
   body[data-mood="caution"]{--mood:rgba(245,158,11,.08)}
   body[data-mood="wait"]{--mood:rgba(239,68,68,.08)}
   .num{font-variant-numeric:tabular-nums}
-  .wrap{width:100%;max-width:1560px;margin:0 auto;padding:14px 20px 32px}
+  .wrap{width:100%;max-width:1440px;margin:0 auto;padding:14px 20px 32px}
   .glass{
     background:var(--glass);
     backdrop-filter:blur(12px);
@@ -926,7 +926,7 @@ function renderPlanPageHtml() {
     margin-bottom:0;
   }
   .topbar-inner{
-    width:100%;max-width:1560px;margin:0 auto;padding:9px 20px;
+    width:100%;max-width:1440px;margin:0 auto;padding:9px 20px;
     display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
   }
   .brand{display:flex;align-items:center;gap:10px;min-width:0}
@@ -992,38 +992,31 @@ function renderPlanPageHtml() {
   .fee-dot{position:absolute;top:50%;width:7px;height:7px;border-radius:999px;background:#fff;border:1.5px solid var(--bg);transform:translate(-50%,-50%);box-shadow:0 0 6px rgba(255,255,255,.4)}
   .fee-legend{display:flex;justify-content:space-between;font-size:9px;color:var(--muted);margin-top:4px;line-height:1;font-variant-numeric:tabular-nums}
 
-  /* 2-column desktop cockpit */
-  .cockpit{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:12px;align-items:start}
-  .cockpit-main{min-width:0}
-  .cockpit-side{position:sticky;top:64px;display:flex;flex-direction:column;gap:12px;min-width:0}
-  .cockpit.all-mode{display:flex;flex-direction:column;gap:12px}
-  .cockpit.all-mode .cockpit-side{
-    order:-1;position:static;
-    display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;align-items:stretch;
+  /* Full-width 3-card overview strip */
+  .overview-row{
+    display:grid;grid-template-columns:1.2fr 1fr 1.2fr;gap:12px;
+    align-items:stretch;margin-bottom:12px;
   }
-  .cockpit.all-mode .cockpit-main{width:100%}
-  .cockpit.all-mode .side-card{display:flex;flex-direction:column;justify-content:space-between}
-  .cockpit.all-mode .trap-grid{max-height:142px}
-  .side-card{padding:11px 14px}
+  .side-card{padding:11px 14px;display:flex;flex-direction:column;justify-content:space-between;min-width:0}
   .side-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
-  .sum-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}
-  .sum-cell{background:rgba(5,8,15,.38);border:1px solid var(--hairline);border-radius:8px;padding:7px 10px}
-  .sum-k{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
-  .sum-v{font-size:16px;font-weight:800;letter-spacing:-.02em;color:var(--text);margin-top:2px;font-variant-numeric:tabular-nums;line-height:1.15}
-  .side-note{font-size:10px;color:var(--muted);text-align:center;margin-top:5px;font-variant-numeric:tabular-nums}
+  .sum-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:8px}
+  .sum-cell{background:rgba(5,8,15,.38);border:1px solid var(--hairline);border-radius:8px;padding:6px 10px}
+  .sum-k{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .sum-v{font-size:15.5px;font-weight:800;letter-spacing:-.02em;color:var(--text);margin-top:1px;font-variant-numeric:tabular-nums;line-height:1.15}
+  .side-note{font-size:10px;color:var(--muted);text-align:center;margin-top:4px;font-variant-numeric:tabular-nums}
 
   /* 7-bar weekly allocation strip */
-  .alloc-card{padding:11px 14px 10px;margin:0}
+  .alloc-card{padding:11px 14px 10px;margin:0;display:flex;flex-direction:column;justify-content:space-between;min-width:0}
   .alloc-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;flex-wrap:wrap}
   .alloc-title{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-  .alloc-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;min-height:104px}
+  .alloc-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;flex:1;min-height:92px}
   .alloc-col{
     display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;
     height:100%;padding:0;border:none;background:transparent;border-radius:7px;cursor:pointer;transform:none;
   }
   .alloc-col:hover{background:rgba(148,163,184,.055);transform:none}
   .alloc-col.selected .alloc-bar-wrap{outline:1.5px solid rgba(52,211,153,.7);outline-offset:1px}
-  .alloc-bar-wrap{width:100%;max-width:44px;height:78px;border-radius:6px;background:rgba(148,163,184,.07);display:flex;align-items:flex-end;overflow:hidden}
+  .alloc-bar-wrap{width:100%;max-width:46px;height:76px;border-radius:6px;background:rgba(148,163,184,.07);display:flex;align-items:flex-end;overflow:hidden}
   .alloc-bar{width:100%;border-radius:5px 5px 1px 1px;transition:height .2s ease}
   .alloc-bar.hi{background:linear-gradient(180deg,#34d399,#059669)}
   .alloc-bar.mid{background:linear-gradient(180deg,#2dd4bf,#0d9488)}
@@ -1049,6 +1042,13 @@ function renderPlanPageHtml() {
   .seg button.active{background:rgba(16,185,129,.22);color:var(--green-hi)}
 
   /* Day cards & compact table rows */
+  .days-grid-all{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+  .days-grid-all .day-card{margin-bottom:0}
+  .days-grid-all .day-card:last-child:nth-child(odd){grid-column:1 / -1}
+  .days-grid-all table{min-width:650px}
+  .days-grid-all th,.days-grid-all td{padding:6px 8px}
+  .days-grid-all th:first-child,.days-grid-all td:first-child{padding-left:12px}
+  .days-grid-all th:last-child,.days-grid-all td:last-child{padding-right:12px}
   .day-card{margin-bottom:10px;overflow:hidden;padding:0}
   .day-card:last-child{margin-bottom:0}
   .day-head{
@@ -1062,12 +1062,12 @@ function renderPlanPageHtml() {
   table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;min-width:680px}
   th{
     font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;
-    color:var(--muted);text-align:left;padding:7px 12px;
+    color:var(--muted);text-align:left;padding:8px 14px;
     border-bottom:1px solid var(--hairline);background:rgba(5,8,15,.26);white-space:nowrap;
   }
   tbody tr{transition:background .1s ease}
   tbody tr:hover{background:rgba(148,163,184,.045)}
-  td{padding:7px 12px;border-bottom:1px solid rgba(148,163,184,.065);vertical-align:middle;font-size:12px;line-height:1.25}
+  td{padding:8px 14px;border-bottom:1px solid rgba(148,163,184,.065);vertical-align:middle;font-size:12px;line-height:1.25}
   th:first-child,td:first-child{padding-left:14px}
   th:last-child,td:last-child{padding-right:14px;text-align:right}
   th.r,td.r{text-align:right}
@@ -1088,23 +1088,28 @@ function renderPlanPageHtml() {
   .hi{color:var(--green-hi);font-weight:700}.lo{color:var(--muted)}
   .src-tag{font-size:10px;color:var(--muted);margin-left:5px}
 
-  /* Avoided Traps Drawer */
-  .traps-card{padding:0;overflow:hidden;margin:0}
+  /* Avoided Traps Card (compact 2x2 grid showing all traps) */
+  .traps-card{padding:0;overflow:hidden;margin:0;display:flex;flex-direction:column;min-width:0}
+  .traps-card details{display:flex;flex-direction:column;height:100%}
   .traps-card details summary{
-    list-style:none;cursor:pointer;padding:10px 14px;
-    display:flex;align-items:center;justify-content:space-between;gap:10px;
-    color:var(--amber-hi);font-weight:700;font-size:12px;
+    list-style:none;cursor:pointer;padding:9px 12px;
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    color:var(--amber-hi);font-weight:700;font-size:11.5px;
     background:rgba(245,158,11,.05);
   }
   .traps-card details summary::-webkit-details-marker{display:none}
   .traps-card details[open] summary{border-bottom:1px solid var(--hairline)}
-  .trap-grid{display:flex;flex-direction:column;gap:7px;padding:10px 12px;max-height:420px;overflow-y:auto}
+  .trap-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px 10px;align-content:start}
+  .trap-grid.scrollable{max-height:190px;overflow-y:auto}
   .trap-item{
     background:rgba(15,23,42,.66);
     border:1px solid var(--hairline);
-    border-radius:8px;padding:8px 10px;font-size:11.5px;
+    border-radius:7px;padding:6px 8px;font-size:10.5px;line-height:1.25;min-width:0;
   }
-  .trap-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:2px}
+  .trap-head{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:2px}
+  .trap-head strong{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+  .trap-head .pill{font-size:8.5px;padding:1px 5px;flex-shrink:0}
+  .trap-reason{color:var(--secondary);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
   /* Unlock card */
   .unlock-wrap{min-height:92vh;display:grid;place-items:center;padding:24px 16px}
@@ -1124,18 +1129,17 @@ function renderPlanPageHtml() {
     box-shadow:0 12px 32px rgba(0,0,0,.45);display:none;
   }
 
-  @media (max-width:1240px){.cockpit{grid-template-columns:minmax(0,1fr) 340px}}
-  @media (max-width:1099px){
-    .cockpit{grid-template-columns:minmax(0,1fr)}
-    .cockpit-side,.cockpit.all-mode .cockpit-side{position:static;display:flex;flex-direction:column}
-    .trap-grid,.cockpit.all-mode .trap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));max-height:none}
+  @media (max-width:1279px){.days-grid-all{grid-template-columns:minmax(0,1fr)}}
+  @media (max-width:1024px){
+    .dna{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .overview-row{grid-template-columns:minmax(0,1fr)}
   }
-  @media (max-width:1024px){.dna{grid-template-columns:repeat(3,minmax(0,1fr))}}
   @media (max-width:680px){
     .wrap{padding:10px 12px 32px}
     .topbar-inner{padding:8px 12px}
     .dna{grid-template-columns:repeat(2,minmax(0,1fr))}
     .dna .kpi:last-child{grid-column:span 2}
+    .trap-grid{grid-template-columns:minmax(0,1fr)}
     .alloc-grid{gap:4px}
     .seg{margin-left:0}
   }
@@ -1185,17 +1189,13 @@ function renderPlanPageHtml() {
 
   <main class="wrap">
     <section id="dnaStrip" class="dna"></section>
-    <div id="cockpit" class="cockpit">
-      <div class="cockpit-main">
-        <nav id="dayTabs" class="days" aria-label="Day filter and sort"></nav>
-        <section id="planDays"></section>
-      </div>
-      <aside class="cockpit-side">
-        <section id="allocStrip" class="glass alloc-card" style="display:none"></section>
-        <section id="shiftSummary" class="glass side-card" style="display:none"></section>
-        <section id="trapsBox" class="glass traps-card" style="display:none"></section>
-      </aside>
-    </div>
+    <section class="overview-row">
+      <section id="allocStrip" class="glass alloc-card" style="display:none"></section>
+      <section id="shiftSummary" class="glass side-card" style="display:none"></section>
+      <section id="trapsBox" class="glass traps-card" style="display:none"></section>
+    </section>
+    <nav id="dayTabs" class="days" aria-label="Day filter and sort"></nav>
+    <section id="planDays"></section>
   </main>
 </div>
 <div id="toast" class="toast"></div>
@@ -1287,8 +1287,6 @@ function renderPlan() {
   if (!activeDay || (activeDay !== 'all' && !p.days.some(d => d.date === activeDay))) {
     activeDay = p.days[0]?.date || 'all';
   }
-  const cockpitEl = document.getElementById('cockpit');
-  if (cockpitEl) cockpitEl.classList.toggle('all-mode', activeDay === 'all');
   document.getElementById('planTitle').textContent = p.target_coins + '-Coin Plan';
   const v = String(p.readiness?.verdict || 'WAIT').toUpperCase();
   const mood = (v === 'SAFE' || v === 'GO') ? 'safe' : (v === 'CAUTION' ? 'caution' : 'wait');
@@ -1382,6 +1380,7 @@ function renderPlan() {
   const nextSlotIso = day1 ? (day1.slots.filter(s => Date.parse(s.slot_iso) > nowMs).sort((a, b) => Date.parse(a.slot_iso) - Date.parse(b.slot_iso))[0]?.slot_iso || null) : null;
 
   const pd = document.getElementById('planDays');
+  pd.classList.toggle('days-grid-all', activeDay === 'all');
   pd.innerHTML = shownDays.map(d => {
     const orderedSlots = sortMode === 'score'
       ? [...d.slots].sort((a, b) => (b.score - a.score) || (Date.parse(a.slot_iso) - Date.parse(b.slot_iso)))
@@ -1419,11 +1418,11 @@ function renderPlan() {
 
   const tb = document.getElementById('trapsBox');
   if (trapCnt > 0) {
-    tb.style.display = 'block';
-    tb.innerHTML = '<details open><summary><span>Avoided Trap Hours</span><span class="pill caution">' + trapCnt + ' excluded</span></summary><div class="trap-grid">'
+    tb.style.display = 'flex';
+    tb.innerHTML = '<details open><summary><span>Avoided Trap Hours</span><span class="pill caution">' + trapCnt + ' excluded</span></summary><div class="trap-grid' + (trapCnt > 4 ? ' scrollable' : '') + '">'
       + p.avoided_traps.map(t => {
           const isDev = t.type === 'DEV_PUMPED' || t.type === 'BOTH';
-          return '<div class="trap-item ' + (isDev ? 'dev' : '') + '"><div class="trap-head"><strong>' + esc(fmtTrapTime(t)) + '</strong><span class="pill ' + (isDev ? 'wait' : 'caution') + '">' + esc(t.type) + '</span></div><div style="color:var(--secondary)">' + esc(t.reason) + '</div></div>';
+          return '<div class="trap-item" title="' + esc(t.reason) + '"><div class="trap-head"><strong>' + esc(fmtTrapTime(t)) + '</strong><span class="pill ' + (isDev ? 'wait' : 'caution') + '">' + esc(t.type) + '</span></div><div class="trap-reason">' + esc(t.reason) + '</div></div>';
         }).join('')
       + '</div></details>';
   } else { tb.style.display = 'none'; }
