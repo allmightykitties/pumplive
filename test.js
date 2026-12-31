@@ -2945,16 +2945,19 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
     assert.strictEqual(ctx.fmtTrapTime({ weekday: 'Mon', local_hour: 0 }), 'Mon • 12:00–12:59 AM GST');
 
     assert(html.includes('Added ✓') && html.includes('+ Add') && html.includes('data-sort="score"') && html.includes('id="trapJumpBtn"') && html.includes('next-slot') && html.includes('NEXT'));
-    assert(html.includes('id="allocStrip"') && html.includes('id="shiftSummary"') && html.includes('class="overview-row"') && html.includes('grid-template-columns:1.15fr 1fr 1.25fr') && html.includes('.days-stack{display:flex;flex-direction:column;gap:12px}') && html.includes('id="launchedPill"') && html.includes('id="jumpNextBtn"') && html.includes('A+ Only') && html.includes('+Grad EV') && html.includes('expandedDays') && html.includes('max-width:1680px') && html.includes('<details open>') && html.includes('excluded</span>') && !html.includes('>Toggle<') && html.includes("'OUTLIER'") && html.includes('fee-bar') && !html.includes('micro-bar') && html.includes('table-layout:auto') && html.includes('min-width:215px') && html.includes('min-width:105px;white-space:nowrap') && !html.includes('text-overflow:ellipsis') && html.includes('rgba(148,163,184,.12)') && html.includes('backdrop-filter:blur(12px)'));
+    assert(html.includes('id="allocStrip"') && html.includes('id="shiftSummary"') && html.includes('class="overview-row"') && html.includes('grid-template-columns:1.15fr 1fr 1.25fr') && html.includes('.days-stack{display:flex;flex-direction:column;gap:12px}') && html.includes('id="launchedPill"') && html.includes('id="jumpNextBtn"') && html.includes('id="toggleAllDaysBtn"') && html.includes('Expand All') && html.includes('Collapse All') && html.includes('position:sticky;top:var(--hdr-h,58px)') && html.includes('copy-day') && html.includes('A+ Only') && html.includes('+Grad EV') && html.includes('expandedDays') && html.includes('max-width:none') && !html.includes('max-width:1680px') && html.includes('<details open>') && html.includes('excluded</span>') && !html.includes('>Toggle<') && html.includes("'OUTLIER'") && html.includes('fee-bar') && !html.includes('micro-bar') && html.includes('table-layout:auto') && html.includes('min-width:215px') && html.includes('min-width:105px;white-space:nowrap') && !html.includes('text-overflow:ellipsis') && html.includes('rgba(148,163,184,.12)') && html.includes('backdrop-filter:blur(12px)'));
 
     const sf = html.match(/function slotFeeValue\([\s\S]*?\n\}/);
     const cs = html.match(/function calcStateStats\([\s\S]*?\n\}/);
-    assert(sf && cs, 'Must define slotFeeValue and calcStateStats helpers');
-    vm.runInContext(`var feeMode = 'base'; ${sf[0]}\n${cs[0]}`, ctx);
+    const fc = html.match(/function formatDayChecklist\([\s\S]*?\n\}/);
+    assert(sf && cs && fc, 'Must define slotFeeValue, calcStateStats, and formatDayChecklist helpers');
+    vm.runInContext(`var feeMode = 'base'; var money = (n) => '$' + Math.round(n); ${sf[0]}\n${cs[0]}\n${fc[0]}`, ctx);
     assert.strictEqual(ctx.slotFeeValue({ est_creator_fee_usd: 1.5, graduation_rate_pct: 10 }, 2000), 1.5);
     ctx.feeMode = 'ev';
     assert.strictEqual(ctx.slotFeeValue({ est_creator_fee_usd: 1.5, graduation_rate_pct: 10 }, 2000), 201.5);
     assert.deepStrictEqual(JSON.parse(JSON.stringify(ctx.calcStateStats([{ status: 'done' }, { status: 'live' }, { status: 'pending' }]))), { done: 1, live: 1, planned: 1 });
+    const chk = ctx.formatDayChecklist({ day_number: 1, weekday: 'Thu', date: '2026-12-31', target_coins: 1, slots: [{ slot_iso: '2026-12-31T11:00:00.000Z', time_window: '15:00–15:59 GST', grade: 'A', score: 70, breakout_rate_pct: 12, graduation_rate_pct: 3, median_vol_usd: 400, est_creator_fee_usd: 1.2 }] }, 2000);
+    assert(chk.includes('Day 1 — Thu 2026-12-31 (1 coins)') && chk.includes('[ ] 15:00–15:59 GST · A 70 · Brk 12%'), 'Checklist format mismatch: ' + chk);
     console.log('✓ Test 64 Passed: /plan fee rounding, outlier EST FEE fix, A/A+ max-2/hr allocation & UI polish verified');
   } finally {
     testSrv.close();

@@ -891,9 +891,8 @@ function renderPlanPageHtml() {
     --mood:rgba(245,158,11,.08);
   }
   *{box-sizing:border-box}
-  html,body{min-height:100%}
+  html,body{margin:0;padding:0;min-height:100%;overflow-x:clip}
   body{
-    margin:0;
     background:
       radial-gradient(920px 460px at 8% -6%, var(--mood), transparent 62%),
       radial-gradient(680px 360px at 94% 0%, rgba(56,189,248,.055), transparent 60%),
@@ -901,13 +900,12 @@ function renderPlanPageHtml() {
     color:var(--text);
     font:13.5px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
     -webkit-font-smoothing:antialiased;
-    overflow-x:hidden;
   }
   body[data-mood="safe"]{--mood:rgba(16,185,129,.09)}
   body[data-mood="caution"]{--mood:rgba(245,158,11,.08)}
   body[data-mood="wait"]{--mood:rgba(239,68,68,.08)}
   .num{font-variant-numeric:tabular-nums}
-  .wrap{width:100%;max-width:1680px;margin:0 auto;padding:14px 20px 36px}
+  .wrap{width:100%;max-width:none;margin:0;padding:12px 16px 28px}
   .glass{
     background:var(--glass);
     backdrop-filter:blur(12px);
@@ -926,7 +924,7 @@ function renderPlanPageHtml() {
     margin-bottom:0;
   }
   .topbar-inner{
-    width:100%;max-width:1680px;margin:0 auto;padding:10px 20px;
+    width:100%;max-width:none;margin:0;padding:10px 16px;
     display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
   }
   .brand{display:flex;align-items:center;gap:10px;min-width:0}
@@ -1000,7 +998,7 @@ function renderPlanPageHtml() {
   .side-card{padding:11px 14px;display:flex;flex-direction:column;justify-content:space-between;min-width:0}
   .side-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
   .sum-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:8px}
-  .sum-cell{background:rgba(5,8,15,.38);border:1px solid var(--hairline);border-radius:8px;padding:6px 10px}
+  .sum-cell{background:rgba(255,255,255,.028);border:none;border-radius:8px;padding:6px 10px}
   .sum-k{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
   .sum-v{font-size:15.5px;font-weight:800;letter-spacing:-.02em;color:var(--text);margin-top:1px;font-variant-numeric:tabular-nums;line-height:1.15}
   .side-note{font-size:10px;color:var(--muted);text-align:center;margin-top:4px;font-variant-numeric:tabular-nums}
@@ -1047,25 +1045,33 @@ function renderPlanPageHtml() {
 
   /* Day cards & compact table rows (single full-width vertical column) */
   .days-stack{display:flex;flex-direction:column;gap:12px}
-  .day-card{margin:0;overflow:hidden;padding:0;height:auto}
+  .day-card{margin:0;overflow:visible;padding:0;height:auto}
   .day-head{
     display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;
     padding:10px 14px;background:linear-gradient(180deg,rgba(255,255,255,.025),transparent);
-    cursor:pointer;user-select:none;
+    border-radius:12px;cursor:pointer;user-select:none;
   }
-  .day-head.open{border-bottom:1px solid var(--hairline)}
+  .day-head.open{border-bottom:1px solid var(--hairline);border-radius:12px 12px 0 0}
   .day-head:hover{background:rgba(148,163,184,.045)}
   .day-head-left{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+  .day-head-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+  button.copy-day{padding:5px 9px;font-size:11px;border-radius:999px;background:rgba(255,255,255,.03);border:none;color:var(--secondary)}
+  button.copy-day:hover:not(:disabled){color:var(--text);background:rgba(255,255,255,.08)}
+  button.copy-day.copied{color:var(--green-hi)}
   .chev{font-size:11px;color:var(--secondary);width:12px;text-align:center;flex-shrink:0}
   .day-title{font-size:13.5px;font-weight:800;letter-spacing:-.01em;color:var(--text)}
   .day-sub{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
-  .tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .tbl-wrap{overflow:visible}
   table{width:100%;table-layout:auto;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
   th{
+    position:sticky;top:var(--hdr-h,58px);z-index:20;
     font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;
     color:var(--muted);text-align:left;padding:8px 12px;
-    border-bottom:1px solid var(--hairline);background:rgba(5,8,15,.26);white-space:nowrap;
+    border-bottom:1px solid var(--hairline);background:rgba(7,11,20,.88);
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);white-space:nowrap;
   }
+  tbody tr:last-child td:first-child{border-bottom-left-radius:12px}
+  tbody tr:last-child td:last-child{border-bottom-right-radius:12px}
   tbody tr{transition:background .1s ease}
   tbody tr:hover{background:rgba(148,163,184,.045)}
   td{padding:8px 12px;border-bottom:1px solid rgba(148,163,184,.065);vertical-align:middle;font-size:12px;line-height:1.25;white-space:nowrap}
@@ -1108,9 +1114,9 @@ function renderPlanPageHtml() {
   .trap-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:8px 10px;align-content:start}
   .trap-grid.scrollable{max-height:190px;overflow-y:auto}
   .trap-item{
-    background:rgba(15,23,42,.66);
-    border:1px solid var(--hairline);
-    border-radius:7px;padding:6px 9px;font-size:10.5px;line-height:1.3;min-width:0;
+    background:rgba(255,255,255,.028);
+    border:none;
+    border-radius:8px;padding:6px 9px;font-size:10.5px;line-height:1.3;min-width:0;
   }
   .trap-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:2px;flex-wrap:wrap}
   .trap-head strong{font-size:10.5px;white-space:nowrap;color:var(--text)}
@@ -1136,6 +1142,7 @@ function renderPlanPageHtml() {
   }
 
   @media (max-width:1320px){.trap-grid{grid-template-columns:minmax(0,1fr)}}
+  @media (max-width:900px){.tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}}
   @media (max-width:1024px){
     .dna{grid-template-columns:repeat(3,minmax(0,1fr))}
     .overview-row{grid-template-columns:minmax(0,1fr)}
@@ -1320,6 +1327,20 @@ const fmtTrapTime = (t) => {
   return prefix + h12 + ':00–' + h12 + ':59 ' + ap + ' GST';
 };
 
+function syncHdrHeight() {
+  const h = document.querySelector('.topbar')?.offsetHeight || 58;
+  document.documentElement.style.setProperty('--hdr-h', h + 'px');
+}
+
+function formatDayChecklist(d, gradFeeUsd) {
+  const lines = ['Day ' + d.day_number + ' — ' + d.weekday + ' ' + d.date + ' (' + d.target_coins + ' coins)'];
+  const ordered = [...(d.slots || [])].sort((a, b) => Date.parse(a.slot_iso) - Date.parse(b.slot_iso));
+  for (const s of ordered) {
+    lines.push('[ ] ' + s.time_window + ' · ' + s.grade + ' ' + s.score + ' · Brk ' + s.breakout_rate_pct + '% · Grad ' + s.graduation_rate_pct + '% · Vol ' + money(s.median_vol_usd) + ' · ' + (feeMode === 'ev' ? 'EV ' : 'Fee ') + feeMoney(slotFeeValue(s, gradFeeUsd)));
+  }
+  return lines.join('\\n');
+}
+
 function renderPlan() {
   const p = planData;
   if (!p) return;
@@ -1332,9 +1353,11 @@ function renderPlan() {
   }
   document.getElementById('planTitle').textContent = p.target_coins + '-Coin Plan';
   const launchedCount = stateStats.done + stateStats.live;
+  const launchedPct = Math.max(0, Math.min(100, Math.round((launchedCount / Math.max(1, Number(p.target_coins || 100))) * 100)));
   const lp = document.getElementById('launchedPill');
   lp.textContent = 'Launched: ' + launchedCount + ' / ' + p.target_coins;
-  lp.title = 'Done: ' + stateStats.done + ' · Live: ' + stateStats.live + ' · Planned: ' + stateStats.planned;
+  lp.style.background = 'linear-gradient(90deg, rgba(16,185,129,.34) ' + launchedPct + '%, rgba(15,23,42,.75) ' + launchedPct + '%)';
+  lp.title = 'Done: ' + stateStats.done + ' · Live: ' + stateStats.live + ' · Planned: ' + stateStats.planned + ' (' + launchedPct + '%)';
   const v = String(p.readiness?.verdict || 'WAIT').toUpperCase();
   const mood = (v === 'SAFE' || v === 'GO') ? 'safe' : (v === 'CAUTION' ? 'caution' : 'wait');
   document.body.dataset.mood = mood;
@@ -1410,10 +1433,12 @@ function renderPlan() {
 
   // Filter & control toolbar
   const trapCnt = (p.avoided_traps || []).length;
+  const allOpen = p.days.length > 0 && p.days.every(d => expandedDays.has(d.date));
   const dt = document.getElementById('dayTabs');
   dt.innerHTML = '<div class="days-left">'
     + p.days.map(d => '<button type="button" class="chip ' + (activeDay === d.date ? 'active' : '') + '" data-day="' + esc(d.date) + '">Day ' + d.day_number + ' · ' + esc(d.weekday) + ' <span style="opacity:.7">' + d.target_coins + '</span></button>').join('')
     + '<button type="button" class="chip ' + (activeDay === 'all' ? 'active' : '') + '" data-day="all">All ' + p.days_count + ' Days <span style="opacity:.7">' + p.target_coins + '</span></button>'
+    + '<button id="toggleAllDaysBtn" type="button" class="chip" title="Toggle all day cards">' + (allOpen ? 'Collapse All' : 'Expand All') + '</button>'
     + (trapCnt > 0 ? '<button id="trapJumpBtn" type="button" class="pill caution pill-btn">' + trapCnt + ' trap' + (trapCnt === 1 ? '' : 's') + ' avoided ↓</button>' : '')
     + '</div><div class="controls-right">'
     + '<div class="seg" role="group" aria-label="Sort slots"><button type="button" data-sort="time" class="' + (sortMode === 'time' ? 'active' : '') + '">Time</button><button type="button" data-sort="score" class="' + (sortMode === 'score' ? 'active' : '') + '">Score</button></div>'
@@ -1425,6 +1450,12 @@ function renderPlan() {
     expandedDays = activeDay === 'all' ? new Set(p.days.map(d => d.date)) : new Set([activeDay]);
     renderPlan();
   });
+  const toggleAllBtn = document.getElementById('toggleAllDaysBtn');
+  if (toggleAllBtn) toggleAllBtn.onclick = () => {
+    if (allOpen) expandedDays.clear();
+    else { expandedDays = new Set(p.days.map(d => d.date)); activeDay = 'all'; }
+    renderPlan();
+  };
   dt.querySelectorAll('button[data-sort]').forEach(btn => btn.onclick = () => { sortMode = btn.dataset.sort; renderPlan(); });
   dt.querySelectorAll('button[data-grade]').forEach(btn => btn.onclick = () => { gradeFilter = btn.dataset.grade; renderPlan(); });
   dt.querySelectorAll('button[data-fee]').forEach(btn => btn.onclick = () => { feeMode = btn.dataset.fee; renderPlan(); });
@@ -1456,7 +1487,7 @@ function renderPlan() {
     const headHtml = '<div class="day-head ' + (isOpen ? 'open' : '') + '" data-toggle-day="' + esc(d.date) + '">'
       + '<div class="day-head-left"><span class="chev">' + (isOpen ? '▾' : '▸') + '</span><span class="day-title">Day ' + d.day_number + ' — ' + esc(d.weekday) + ' ' + esc(d.date) + '</span><span class="day-sub">· ' + d.target_coins + ' coins · ' + (d.source === 'forecast_72h' ? 'Live 72h forecast' : 'Extrapolated 7d pattern') + (gradeFilter === 'aplus' ? (' · ' + filteredSlots.length + ' A+') : '') + '</span></div>'
       + (isOpen
-        ? '<button type="button" class="primary send-day" data-date="' + esc(d.date) + '">Send Day ' + d.day_number + ' to LaunchBar</button>'
+        ? '<div class="day-head-actions"><button type="button" class="copy-day" data-copy-date="' + esc(d.date) + '" title="Copy day checklist"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copy</span></button><button type="button" class="primary send-day" data-date="' + esc(d.date) + '">Send Day ' + d.day_number + ' to LaunchBar</button></div>'
         : '<span class="pill">+' + d.target_coins + ' coin' + (d.target_coins === 1 ? '' : 's') + '</span>')
       + '</div>';
     if (!isOpen) return '<article class="glass day-card">' + headHtml + '</article>';
@@ -1501,8 +1532,26 @@ function renderPlan() {
     else { expandedDays.add(dk); activeDay = dk; }
     renderPlan();
   });
+  pd.querySelectorAll('.copy-day').forEach(btn => btn.onclick = async (e) => {
+    e.stopPropagation();
+    const d = p.days.find(x => x.date === btn.dataset.copyDate);
+    if (!d) return;
+    const text = formatDayChecklist(d, gradFee);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+    }
+    const span = btn.querySelector('span');
+    if (span) span.textContent = 'Copied ✓';
+    btn.classList.add('copied');
+    toast('Copied Day ' + d.day_number + ' schedule (' + d.target_coins + ' coins)');
+    setTimeout(() => { if (span) span.textContent = 'Copy'; btn.classList.remove('copied'); }, 1500);
+  });
   pd.querySelectorAll('.send-day').forEach(btn => btn.onclick = (e) => { e.stopPropagation(); sendSlotsToLaunchBar(btn.dataset.date, null, btn); });
   pd.querySelectorAll('.add-slot:not([disabled])').forEach(btn => btn.onclick = () => sendSlotsToLaunchBar(btn.dataset.date, btn.dataset.iso, btn));
+  syncHdrHeight();
 
   const tb = document.getElementById('trapsBox');
   if (trapCnt > 0) {
@@ -1614,6 +1663,20 @@ document.getElementById('jumpNextBtn').onclick = () => {
     row.classList.add('next-flash');
   }
 };
+window.addEventListener('resize', syncHdrHeight);
+document.addEventListener('keydown', (e) => {
+  if (!planData || e.metaKey || e.ctrlKey || e.altKey) return;
+  const tag = (e.target?.tagName || '').toUpperCase();
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
+  const k = e.key.toLowerCase();
+  if (k === 'n') { e.preventDefault(); document.getElementById('jumpNextBtn')?.click(); }
+  else if (k === 'r') { e.preventDefault(); fetchPlan(); }
+  else if (k === 'a') { e.preventDefault(); activeDay = 'all'; expandedDays = new Set(planData.days.map(d => d.date)); renderPlan(); }
+  else if (k >= '1' && k <= '7') {
+    const d = planData.days[Number(k) - 1];
+    if (d) { e.preventDefault(); activeDay = d.date; expandedDays = new Set([d.date]); renderPlan(); }
+  }
+});
 document.getElementById('refreshBtn').onclick = fetchPlan;
 document.getElementById('lockBtn').onclick = () => { localStorage.removeItem(KEY_STORAGE); planData = null; hasInitExpand = false; document.getElementById('keyInput').value = ''; showUnlock(''); };
 fetchPlan();
