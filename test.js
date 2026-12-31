@@ -2845,5 +2845,104 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   }
 }
 
+// 64. Test /plan polish: fee rounding, outlier EST FEE fix, dead C/D avoidance (max 2/hr split) & UI controls
+{
+  const vm = await import('node:vm');
+  const http = await import('node:http');
+  const { server: appServer, buildLaunchBarPlan } = await import('./server.js');
+
+  const now64 = Date.UTC(2026, 11, 31, 6, 0, 0); // 10:00 AM GST Dec 31
+  // 10 strong A/A+ hours (score 84..97) + 14 dead C/D hours (score 32, 0% breakout, $40 med vol)
+  const makeHourCell = (h) => {
+    const isStrong = h >= 12 && h < 22;
+    return isStrong
+      ? { launches: 12, score: 84 + (h - 12), grade: h >= 17 ? 'A+' : 'A', breakout_rate: 28, migration_rate: 20, median_vol: 1500, est_creator_fee_bonding: 4.5, est_creator_fee_graduated: 2000, is_outlier_trap: false, devPumpedTrap: false }
+      : { launches: 10, score: 32, grade: 'C', breakout_rate: 0, migration_rate: 20, median_vol: 220, est_creator_fee_bonding: 0.66, est_creator_fee_graduated: 2000, is_outlier_trap: false, devPumpedTrap: false };
+  };
+  const fakeForecast64 = Array.from({ length: 72 }, (_, idx) => {
+    const ms = now64 + (idx + 1) * 3600000;
+    const h = new Date(ms + 4 * 3600000).getUTCHours();
+    const cell = makeHourCell(h);
+    return {
+      slot_iso: new Date(ms).toISOString(),
+      weekday: 'Thu',
+      local_hour: h,
+      local_label: `${String(h).padStart(2, '0')}:00 GST`,
+      score: cell.score,
+      grade: cell.grade,
+      breakout_rate_pct: cell.breakout_rate,
+      graduation_rate_pct: cell.migration_rate,
+      median_vol_usd: cell.median_vol,
+      est_creator_fee_median_usd: 2000, // Deliberately outlier-inflated upstream field
+      outlier_trap: false,
+      dev_pumped_trap: false
+    };
+  });
+  const plan64 = buildLaunchBarPlan({
+    days: 7,
+    target: 100,
+    devCohort: 'micro',
+    tz: 'Asia/Dubai',
+    now: now64,
+    readinessOverride: { score: 70, verdict: 'SAFE', verdict_label: 'Safe', takeaway: 'Clean', forecast_slots: fakeForecast64 },
+    analyticsOverride: {
+      devBuyCoveragePct: 90,
+      summary: { migration_rate_pct: 12 },
+      launch_calculator: { hourly_matrix: Array.from({ length: 24 }, (_, h) => ({ hour: h, ...makeHourCell(h) })) },
+      day_hour_matrix: Array.from({ length: 7 }, () => ({ hours: Array.from({ length: 24 }, (_, h) => makeHourCell(h)) })),
+      winner_dna: { graduated_count: 8, graduated_median_duration_sec: 1200, graduated_socials: { any_social_pct: 80, twitter_pct: 75, website_pct: 60 }, fee_ladder: { median_active_usd: 0.42, top25_runner_usd: 8.57, graduated_pumpswap_usd: 320 } }
+    }
+  });
+  const all64 = plan64.days.flatMap(d => d.slots);
+  assert.strictEqual(all64.length, 100, 'Must still allocate exact 100 coins');
+  assert(all64.every(s => s.score >= 84), 'Must avoid weak C/D dead hours completely when A/A+ hours cover 100 coins at max 2/hr');
+  assert(all64.every(s => s.est_creator_fee_usd === 4.5 && s.fee_tooltip.includes('20% grad rate')), 'EST FEE must use median_vol * 0.003 ($4.50) instead of outlier $2,000');
+
+  // Verify max 2 coins/hr and non-overlapping :00–:29 / :30–:59 splits
+  for (const d of plan64.days) {
+    const byH = new Map();
+    for (const s of d.slots) {
+      if (!byH.has(s.local_hour)) byH.set(s.local_hour, []);
+      byH.get(s.local_hour).push(s);
+    }
+    for (const [, list] of byH) {
+      assert(list.length <= 2, `Hour exceeded 2 coins/hr cap (${list.length})`);
+      if (list.length === 2) {
+        assert(list[0].time_window.includes(':00–') && list[0].time_window.includes(':29'), `Expected :00–:29 first half, got ${list[0].time_window}`);
+        assert(list[1].time_window.includes(':30–') && list[1].time_window.includes(':59'), `Expected :30–:59 second half, got ${list[1].time_window}`);
+      }
+    }
+  }
+
+  // Verify HTML polish helpers (feeMoney rounding, + Add, Added ✓, Time/Score sort, clickable trap pill, NEXT badge)
+  const handler = appServer.listeners('request')[0];
+  const testSrv = http.createServer(handler);
+  await new Promise(resolve => testSrv.listen(0, '127.0.0.1', resolve));
+  const { port } = testSrv.address();
+  try {
+    const html = await new Promise((resolve, reject) => {
+      http.get({ hostname: '127.0.0.1', port, path: '/plan', headers: { Host: 'launchbar.dorkstargames.com' } }, res => {
+        const chunks = [];
+        res.on('data', c => chunks.push(c));
+        res.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+      }).on('error', reject);
+    });
+    const m = html.match(/const feeMoney = (\([\s\S]*?\n\};)/);
+    assert(m, 'Must define feeMoney helper');
+    const ctx = vm.createContext({});
+    vm.runInContext(`var feeMoney = ${m[1]}`, ctx);
+    assert.strictEqual(ctx.feeMoney(0.42), '$0.42');
+    assert.strictEqual(ctx.feeMoney(8.57), '$8.57');
+    assert.strictEqual(ctx.feeMoney(0), '$0');
+    assert.strictEqual(ctx.feeMoney(0.002), '<$0.01');
+    assert.strictEqual(ctx.feeMoney(1200), '$1.2K');
+
+    assert(html.includes('Added ✓') && html.includes('+ Add') && html.includes('data-sort="score"') && html.includes('id="trapJumpBtn"') && html.includes('next-slot') && html.includes('NEXT'));
+    console.log('✓ Test 64 Passed: /plan fee rounding, outlier EST FEE fix, A/A+ max-2/hr allocation & UI polish verified');
+  } finally {
+    testSrv.close();
+  }
+}
+
 console.log('🎉 ALL EXTENDED TESTS PASSED!');
 process.exit(0);

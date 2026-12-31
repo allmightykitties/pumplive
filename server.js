@@ -586,6 +586,8 @@ export function buildLaunchBarPlan({
     if (s.outlier_trap || s.outlierTrap || s.dev_pumped_trap || s.devPumpedTrap) continue;
     const dk = localDateKey(ms);
     if (!forecastByDate.has(dk)) forecastByDate.set(dk, []);
+    const medVol = Math.round(Number(s.median_vol_usd || 0));
+    const gradRate = Number(s.graduation_rate_pct || 0);
     forecastByDate.get(dk).push({
       hourStartUtcMs: ms,
       localHour: Number(s.local_hour ?? new Date(ms + tzOffsetMin * 60000).getUTCHours()),
@@ -593,9 +595,10 @@ export function buildLaunchBarPlan({
       score: Math.max(0, Number(s.score || 0)),
       grade: s.grade || 'D',
       breakout_rate_pct: Number(s.breakout_rate_pct || 0),
-      graduation_rate_pct: Number(s.graduation_rate_pct || 0),
-      median_vol_usd: Math.round(Number(s.median_vol_usd || 0)),
-      est_creator_fee_usd: Number(s.est_creator_fee_median_usd || s.est_creator_fee_bonding || 0)
+      graduation_rate_pct: gradRate,
+      median_vol_usd: medVol,
+      est_creator_fee_usd: Math.round(medVol * 0.003 * 100) / 100,
+      fee_tooltip: gradRate > 0 ? `Base fee on med vol (0.30%) • ${gradRate}% grad rate` : 'Base fee on med vol (0.30%)'
     });
   }
 
@@ -626,6 +629,8 @@ export function buildLaunchBarPlan({
         }
         const useDay = Boolean(dayCell && Number(dayCell.launches || 0) >= 5);
         const src = useDay ? dayCell : (allCell || dayCell || {});
+        const medVol = Math.round(Number(src.median_vol || 0));
+        const gradRate = Number(src.migration_rate || 0);
         candidates.push({
           hourStartUtcMs,
           localHour: h,
@@ -633,9 +638,10 @@ export function buildLaunchBarPlan({
           score: Math.max(0, Number(src.score || 0)),
           grade: src.grade || 'D',
           breakout_rate_pct: Number(src.breakout_rate || 0),
-          graduation_rate_pct: Number(src.migration_rate || 0),
-          median_vol_usd: Math.round(Number(src.median_vol || 0)),
-          est_creator_fee_usd: Number(src.est_creator_fee_usd ?? src.est_creator_fee_bonding ?? 0)
+          graduation_rate_pct: gradRate,
+          median_vol_usd: medVol,
+          est_creator_fee_usd: Math.round(medVol * 0.003 * 100) / 100,
+          fee_tooltip: gradRate > 0 ? `Base fee on med vol (0.30%) • ${gradRate}% grad rate` : 'Base fee on med vol (0.30%)'
         });
       }
       // Keep strongest non-trap windows (up to 16 best hours per extrapolated day)
@@ -658,7 +664,8 @@ export function buildLaunchBarPlan({
             breakout_rate_pct: 0,
             graduation_rate_pct: 0,
             median_vol_usd: 0,
-            est_creator_fee_usd: 0
+            est_creator_fee_usd: 0,
+            fee_tooltip: 'Base fee on med vol (0.30%)'
           });
         }
       }
@@ -673,24 +680,101 @@ export function buildLaunchBarPlan({
     });
   }
 
-  // Allocate exact target coins across days proportional to each day's clean-hour strength
-  const nonEmptyDays = dayBuckets.filter(d => d.candidates.length > 0);
-  const dayWeights = dayBuckets.map(d => {
-    if (d.candidates.length === 0) return 0;
-    return d.candidates.reduce((sum, c) => sum + Math.max(10, c.score), 0);
+  // Allocate exact target coins across days, preferring non-dead A/A+ hours (max 2 coins/hour)
+  const isStrongHour = (c) => c.score >= 70 || /^A/i.test(String(c.grade || ''));
+  const isDeadHour = (c) => c.score < 50 || (c.breakout_rate_pct <= 0 && c.median_vol_usd < 100);
+  const nonDeadPool = (list) => list.filter(c => !isDeadHour(c));
+
+  const dayMeta = dayBuckets.map(d => {
+    const nonDead = nonDeadPool(d.candidates);
+    const strong = nonDead.filter(isStrongHour);
+    const preferred = strong.length > 0 ? strong : (nonDead.length > 0 ? nonDead : d.candidates);
+    return {
+      nonDead,
+      strong,
+      preferred,
+      cap2: Math.max(0, (nonDead.length > 0 ? nonDead.length : d.candidates.length) * 2),
+      weight: preferred.reduce((sum, c) => sum + Math.max(10, c.score), 0)
+    };
   });
-  const dailyTargets = allocateLargestRemainder(dayWeights, nonEmptyDays.length > 0 ? normTarget : 0);
+
+  const totalCap2 = dayMeta.reduce((sum, m) => sum + m.cap2, 0);
+  const dailyTargets = new Array(dayBuckets.length).fill(0);
+  if (dayBuckets.some(d => d.candidates.length > 0)) {
+    if (totalCap2 >= normTarget) {
+      // Respect per-day 2-coin/hr clean-hour capacity so short partial days don't over-allocate
+      let remaining = normTarget;
+      const openIdx = dayMeta.map((m, i) => (m.cap2 > 0 ? i : -1)).filter(i => i >= 0);
+      while (remaining > 0 && openIdx.length > 0) {
+        const subWeights = openIdx.map(i => dayMeta[i].weight);
+        const share = allocateLargestRemainder(subWeights, remaining);
+        let filled = 0;
+        const stillOpen = [];
+        for (let k = 0; k < openIdx.length; k++) {
+          const di = openIdx[k];
+          const room = dayMeta[di].cap2 - dailyTargets[di];
+          const give = Math.min(room, share[k]);
+          dailyTargets[di] += give;
+          filled += give;
+          if (dailyTargets[di] < dayMeta[di].cap2) stillOpen.push(di);
+        }
+        remaining -= filled;
+        if (filled === 0) break;
+        openIdx.length = 0;
+        openIdx.push(...stillOpen);
+      }
+    } else {
+      const fallbackTargets = allocateLargestRemainder(dayMeta.map(m => m.weight), normTarget);
+      for (let i = 0; i < fallbackTargets.length; i++) dailyTargets[i] = fallbackTargets[i];
+    }
+  }
+
+  const pickHourAllocations = (candidates, targetCoins) => {
+    if (targetCoins <= 0 || candidates.length === 0) return new Map();
+    const byScore = (list) => [...list].sort((a, b) => (b.score - a.score) || (a.hourStartUtcMs - b.hourStartUtcMs));
+    const nonDead = byScore(nonDeadPool(candidates));
+    const strong = nonDead.filter(isStrongHour);
+    const otherNonDead = nonDead.filter(c => !isStrongHour(c));
+    const dead = byScore(candidates.filter(isDeadHour));
+
+    // When A/A+ hours alone can cover the day at max 2/hr, avoid weak B/C/D hours altogether
+    const orderedPool = (strong.length * 2 >= targetCoins)
+      ? strong
+      : (nonDead.length * 2 >= targetCoins ? [...strong, ...otherNonDead] : [...strong, ...otherNonDead, ...dead]);
+
+    const counts = new Map();
+    if (orderedPool.length * 2 >= targetCoins) {
+      let left = targetCoins;
+      // Pass 1: 1 coin per clean hour, top-scored first
+      for (const c of orderedPool) {
+        if (left <= 0) break;
+        counts.set(c.hourStartUtcMs, 1);
+        left--;
+      }
+      // Pass 2: split strongest hours into :00–:29 and :30–:59 (max 2 coins/hour)
+      for (const c of orderedPool) {
+        if (left <= 0) break;
+        counts.set(c.hourStartUtcMs, 2);
+        left--;
+      }
+    } else {
+      // Extreme target > 2x available hours: distribute evenly across orderedPool
+      const weights = orderedPool.map(c => Math.max(10, c.score));
+      const alloc = allocateLargestRemainder(weights, targetCoins);
+      for (let i = 0; i < orderedPool.length; i++) {
+        if (alloc[i] > 0) counts.set(orderedPool[i].hourStartUtcMs, alloc[i]);
+      }
+    }
+    return counts;
+  };
 
   const daysOut = dayBuckets.map((d, idx) => {
     const targetCoins = dailyTargets[idx];
-    const hourWeights = d.candidates.map(c => Math.max(10, c.score));
-    // Allocate coins to hours (largest remainder); if target > candidates.length, sub-slots split evenly within each hour
-    const hourCounts = allocateLargestRemainder(hourWeights, targetCoins);
+    const hourCounts = pickHourAllocations(d.candidates, targetCoins);
     const slots = [];
-    for (let hi = 0; hi < d.candidates.length; hi++) {
-      const k = hourCounts[hi];
+    for (const c of d.candidates) {
+      const k = hourCounts.get(c.hourStartUtcMs) || 0;
       if (k <= 0) continue;
-      const c = d.candidates[hi];
       // Emit ONLY the non-overlapping sub-slots (never emit a duplicate parent full-hour slot)
       for (let si = 0; si < k; si++) {
         const startOffsetMin = Math.floor((si * 60) / k);
@@ -712,7 +796,8 @@ export function buildLaunchBarPlan({
           breakout_rate_pct: c.breakout_rate_pct,
           graduation_rate_pct: c.graduation_rate_pct,
           median_vol_usd: c.median_vol_usd,
-          est_creator_fee_usd: Math.round(c.est_creator_fee_usd * 100) / 100,
+          est_creator_fee_usd: c.est_creator_fee_usd,
+          fee_tooltip: c.fee_tooltip || 'Base fee on med vol (0.30%)',
           outlier_trap: false,
           dev_pumped_trap: false,
           status: 'clean',
@@ -803,6 +888,15 @@ function renderPlanPageHtml() {
   button.primary{background:rgba(16,185,129,.18);border-color:rgba(16,185,129,.45);color:#34d399}
   button.primary:hover{background:rgba(16,185,129,.28)}
   button.active{background:#10b981;border-color:#10b981;color:#052e22}
+  button.added{background:rgba(148,163,184,.1);border-color:rgba(148,163,184,.25);color:#94a3b8;cursor:default}
+  button.mini{padding:4px 9px;font-size:11px;border-radius:6px;white-space:nowrap}
+  .hi{color:#34d399;font-weight:700}.lo{color:#475569}
+  tr.next-slot td:first-child{box-shadow:inset 3px 0 0 #10b981}
+  tr.next-slot{background:rgba(16,185,129,.06)}
+  .pill-btn{cursor:pointer}.pill-btn:hover{filter:brightness(1.15)}
+  .seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-left:auto}
+  .seg button{border:none;border-radius:0;padding:6px 10px;font-size:11px}
+  .seg button+button{border-left:1px solid var(--border)}
   .actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .dna{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;margin-bottom:14px}
   .dna .k{font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.05em;text-transform:uppercase}
@@ -866,11 +960,31 @@ function renderPlanPageHtml() {
 const KEY_STORAGE = 'launchbar_plan_key';
 let planData = null;
 let activeDay = 'all';
+let sortMode = 'time';
+let existingSlotIsos = new Set();
 
 const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const money = (n) => { const v = Number(n || 0); return v >= 1000 ? '$' + (v/1000).toFixed(1) + 'K' : '$' + Math.round(v); };
+const feeMoney = (n) => {
+  const v = Number(n || 0);
+  if (!(v > 0)) return '$0';
+  if (v < 0.01) return '<$0.01';
+  if (v < 10) return '$' + v.toFixed(2);
+  if (v < 1000) return '$' + Math.round(v);
+  return '$' + (v / 1000).toFixed(1) + 'K';
+};
 const toast = (msg) => { const el = document.getElementById('toast'); el.textContent = msg; el.style.display = 'block'; clearTimeout(window._t); window._t = setTimeout(() => el.style.display = 'none', 3200); };
 const getKey = () => localStorage.getItem(KEY_STORAGE) || '';
+
+async function fetchExistingStateIsos(key) {
+  try {
+    const r = await fetch('/api/launchbar/state', { headers: { 'X-LaunchBar-Key': key } });
+    if (!r.ok) return;
+    const st = await r.json();
+    const list = Array.isArray(st.launches) ? st.launches : [];
+    existingSlotIsos = new Set(list.map(s => String(s.slot_iso || s.scheduled_at || '')).filter(Boolean));
+  } catch {}
+}
 
 async function fetchPlan() {
   const key = getKey();
@@ -885,6 +999,7 @@ async function fetchPlan() {
   }
   if (!res.ok) { toast('Failed to load plan (HTTP ' + res.status + ')'); return; }
   planData = await res.json();
+  await fetchExistingStateIsos(key);
   document.getElementById('unlockView').style.display = 'none';
   document.getElementById('appView').style.display = 'block';
   renderPlan();
@@ -919,7 +1034,7 @@ function renderPlan() {
   const fee = dna.fee_ladder || {};
   document.getElementById('dnaStrip').innerHTML = [
     ['Micro-Dev Grad %', (dna.graduation_rate_pct ?? 0) + '%', (dna.graduated_count ?? 0) + ' graduated (7d)'],
-    ['Creator Fee Ladder', money(fee.median_active_usd) + ' / ' + money(fee.top25_runner_usd) + ' / ' + money(fee.graduated_pumpswap_usd), 'Med / p75 / Grad'],
+    ['Creator Fee Ladder', feeMoney(fee.median_active_usd) + ' / ' + feeMoney(fee.top25_runner_usd) + ' / ' + feeMoney(fee.graduated_pumpswap_usd), 'Med / p75 / Grad'],
     ['X + Website Filter', (dna.x_and_website_pct ?? 0) + '%', 'X ' + (dna.twitter_pct ?? 0) + '% · Web ' + (dna.website_pct ?? 0) + '%'],
     ['Duration Median', (dna.median_duration_min ?? 0) + 'm', 'Graduated streams'],
     ['Execution Rules', '5–8m kill · 25m wrap', 'Cut dead flow early']
@@ -928,31 +1043,55 @@ function renderPlan() {
   const trapCnt = (p.avoided_traps || []).length;
   const tabHtml = p.days.map(d => '<button data-day="' + esc(d.date) + '" class="' + (activeDay === d.date ? 'active' : '') + '">Day ' + d.day_number + ' · ' + esc(d.weekday) + ' (' + d.target_coins + ')</button>').join('')
     + '<button data-day="all" class="' + (activeDay === 'all' ? 'active' : '') + '">All ' + p.days_count + ' Days (' + p.target_coins + ')</button>'
-    + (trapCnt > 0 ? '<span class="pill caution">' + trapCnt + ' trap' + (trapCnt === 1 ? '' : 's') + ' avoided</span>' : '');
+    + (trapCnt > 0 ? '<button id="trapJumpBtn" type="button" class="pill caution pill-btn">' + trapCnt + ' trap' + (trapCnt === 1 ? '' : 's') + ' avoided ↓</button>' : '')
+    + '<div class="seg" role="group" aria-label="Sort slots"><button type="button" data-sort="time" class="' + (sortMode === 'time' ? 'active' : '') + '">Time</button><button type="button" data-sort="score" class="' + (sortMode === 'score' ? 'active' : '') + '">Score</button></div>';
   const dt = document.getElementById('dayTabs');
   dt.innerHTML = tabHtml;
   dt.querySelectorAll('button[data-day]').forEach(btn => btn.onclick = () => { activeDay = btn.dataset.day; renderPlan(); });
+  dt.querySelectorAll('button[data-sort]').forEach(btn => btn.onclick = () => { sortMode = btn.dataset.sort; renderPlan(); });
+  const trapJump = document.getElementById('trapJumpBtn');
+  if (trapJump) trapJump.onclick = () => {
+    const tbEl = document.getElementById('trapsBox');
+    const det = tbEl?.querySelector('details');
+    if (det) det.open = true;
+    tbEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const nowMs = Date.now();
+  const day1 = p.days[0];
+  const nextSlotIso = day1 ? (day1.slots.filter(s => Date.parse(s.slot_iso) > nowMs).sort((a, b) => Date.parse(a.slot_iso) - Date.parse(b.slot_iso))[0]?.slot_iso || null) : null;
 
   const shownDays = activeDay === 'all' ? p.days : p.days.filter(d => d.date === activeDay);
   const pd = document.getElementById('planDays');
   pd.innerHTML = shownDays.map(d => {
-    const rows = d.slots.map(s => '<tr>'
-      + '<td style="font-family:ui-monospace,monospace;font-weight:700;white-space:nowrap">' + esc(s.time_window) + (s.sub_slot_total > 1 ? ' <span style="color:var(--muted);font-size:10px">(' + s.sub_slot_index + '/' + s.sub_slot_total + ')</span>' : '') + '</td>'
-      + '<td><span class="grade ' + gradeCls(s.grade) + '">' + esc(s.grade) + ' ' + s.score + '</span></td>'
-      + '<td>' + s.breakout_rate_pct + '%</td>'
-      + '<td>' + s.graduation_rate_pct + '%</td>'
-      + '<td>' + money(s.median_vol_usd) + '</td>'
-      + '<td>' + money(s.est_creator_fee_usd) + '</td>'
-      + '<td><span class="pill safe">Clean</span> <span style="color:var(--muted);font-size:10.5px">' + (s.source === 'forecast_72h' ? '72h live' : '7d avg') + '</span></td>'
-      + '</tr>').join('');
+    const orderedSlots = sortMode === 'score'
+      ? [...d.slots].sort((a, b) => (b.score - a.score) || (Date.parse(a.slot_iso) - Date.parse(b.slot_iso)))
+      : [...d.slots].sort((a, b) => Date.parse(a.slot_iso) - Date.parse(b.slot_iso));
+    const rows = orderedSlots.map(s => {
+      const isNext = s.slot_iso === nextSlotIso;
+      const isAdded = existingSlotIsos.has(s.slot_iso);
+      const brkCls = s.breakout_rate_pct >= 25 ? 'hi' : (s.breakout_rate_pct <= 0 ? 'lo' : '');
+      const volCls = s.median_vol_usd >= 1000 ? 'hi' : (s.median_vol_usd < 100 ? 'lo' : '');
+      return '<tr class="' + (isNext ? 'next-slot' : '') + '">'
+        + '<td style="font-family:ui-monospace,monospace;font-weight:700;white-space:nowrap">' + esc(s.time_window) + (s.sub_slot_total > 1 ? ' <span style="color:var(--muted);font-size:10px">(' + s.sub_slot_index + '/' + s.sub_slot_total + ')</span>' : '') + (isNext ? ' <span class="pill safe" style="font-size:9.5px;padding:1px 6px">NEXT</span>' : '') + '</td>'
+        + '<td><span class="grade ' + gradeCls(s.grade) + '">' + esc(s.grade) + ' ' + s.score + '</span></td>'
+        + '<td class="' + brkCls + '">' + s.breakout_rate_pct + '%</td>'
+        + '<td>' + s.graduation_rate_pct + '%</td>'
+        + '<td class="' + volCls + '">' + money(s.median_vol_usd) + '</td>'
+        + '<td title="' + esc(s.fee_tooltip || 'Base fee on med vol (0.30%)') + '">' + feeMoney(s.est_creator_fee_usd) + '</td>'
+        + '<td><span class="pill safe">Clean</span> <span style="color:var(--muted);font-size:10.5px">' + (s.source === 'forecast_72h' ? '72h live' : '7d avg') + '</span></td>'
+        + '<td><button type="button" class="mini add-slot ' + (isAdded ? 'added' : 'primary') + '" data-date="' + esc(d.date) + '" data-iso="' + esc(s.slot_iso) + '" ' + (isAdded ? 'disabled' : '') + '>' + (isAdded ? 'Added ✓' : '+ Add') + '</button></td>'
+        + '</tr>';
+    }).join('');
     return '<div class="card" style="margin-bottom:12px">'
       + '<div class="day-head"><div><strong>Day ' + d.day_number + ' — ' + esc(d.weekday) + ' ' + esc(d.date) + '</strong> <span style="color:var(--muted);font-size:12px">· ' + d.target_coins + ' coins · ' + (d.source === 'forecast_72h' ? 'Live 72h forecast' : 'Extrapolated 7d pattern') + '</span></div>'
       + '<button class="primary send-day" data-date="' + esc(d.date) + '">Send Day to LaunchBar</button></div>'
-      + '<div class="tbl-wrap"><table><thead><tr><th>Dubai Time (GST)</th><th>Grade / Score</th><th>Breakout</th><th>Grad</th><th>Med Vol</th><th>Est Fee</th><th>Status</th></tr></thead><tbody>'
-      + (rows || '<tr><td colspan="7" style="color:var(--muted)">No remaining future slots today.</td></tr>')
+      + '<div class="tbl-wrap"><table><thead><tr><th>Dubai Time (GST)</th><th>Grade / Score</th><th>Breakout</th><th>Grad</th><th>Med Vol</th><th>Est Fee</th><th>Status</th><th>Action</th></tr></thead><tbody>'
+      + (rows || '<tr><td colspan="8" style="color:var(--muted)">No remaining future slots today.</td></tr>')
       + '</tbody></table></div></div>';
   }).join('');
-  pd.querySelectorAll('.send-day').forEach(btn => btn.onclick = () => sendDayToLaunchBar(btn.dataset.date, btn));
+  pd.querySelectorAll('.send-day').forEach(btn => btn.onclick = () => sendSlotsToLaunchBar(btn.dataset.date, null, btn));
+  pd.querySelectorAll('.add-slot:not([disabled])').forEach(btn => btn.onclick = () => sendSlotsToLaunchBar(btn.dataset.date, btn.dataset.iso, btn));
 
   const tb = document.getElementById('trapsBox');
   if (trapCnt > 0) {
@@ -963,13 +1102,15 @@ function renderPlan() {
   } else { tb.style.display = 'none'; }
 }
 
-async function sendDayToLaunchBar(dateKey, btn) {
+async function sendSlotsToLaunchBar(dateKey, onlyIso, btn) {
   const day = planData?.days?.find(d => d.date === dateKey);
   if (!day) return;
+  const targets = onlyIso ? day.slots.filter(s => s.slot_iso === onlyIso) : day.slots;
+  if (!targets.length) return;
   const key = getKey();
   btn.disabled = true;
   const origLabel = btn.textContent;
-  btn.textContent = 'Sending…';
+  btn.textContent = 'Saving…';
   try {
     const gRes = await fetch('/api/launchbar/state', { headers: { 'X-LaunchBar-Key': key } });
     if (!gRes.ok) throw new Error('GET state HTTP ' + gRes.status);
@@ -983,7 +1124,7 @@ async function sendDayToLaunchBar(dateKey, btn) {
     const nowMs = Date.now();
     let added = 0, skipped = 0;
     const toAdd = [];
-    for (const s of day.slots) {
+    for (const s of targets) {
       const ms = Date.parse(s.slot_iso);
       if (!Number.isFinite(ms) || ms <= nowMs || seenIso.has(s.slot_iso)) { skipped++; continue; }
       seenIso.add(s.slot_iso);
@@ -1004,7 +1145,12 @@ async function sendDayToLaunchBar(dateKey, btn) {
       });
       added++;
     }
-    if (added === 0) { toast('No new future slots to send (' + skipped + ' past/existing skipped).'); return; }
+    if (added === 0) {
+      existingSlotIsos = seenIso;
+      renderPlan();
+      toast('No new future slots to send (' + skipped + ' past/existing skipped).');
+      return;
+    }
     const nextState = { ...state, launches: [...existing, ...toAdd], updated_at: new Date().toISOString() };
     const pRes = await fetch('/api/launchbar/state', {
       method: 'PUT',
@@ -1012,10 +1158,11 @@ async function sendDayToLaunchBar(dateKey, btn) {
       body: JSON.stringify(nextState)
     });
     if (!pRes.ok) throw new Error('PUT state HTTP ' + pRes.status);
-    toast('Sent ' + added + ' slot' + (added === 1 ? '' : 's') + ' for ' + dateKey + (skipped ? ' (' + skipped + ' skipped)' : ''));
+    existingSlotIsos = seenIso;
+    renderPlan();
+    toast((onlyIso ? 'Added slot ' + targets[0].time_window : ('Sent ' + added + ' slot' + (added === 1 ? '' : 's') + ' for ' + dateKey + (skipped ? ' (' + skipped + ' skipped)' : ''))));
   } catch (e) {
     toast('Sync failed: ' + e.message);
-  } finally {
     btn.disabled = false;
     btn.textContent = origLabel;
   }
