@@ -869,90 +869,305 @@ function renderPlanPageHtml() {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>LaunchBar — 100-Coin / 7-Day Launch Plan</title>
+<title>LaunchBar — 100-Coin / 7-Day Plan</title>
 <style>
-  :root{--bg:#090d16;--card:#0f172a;--card2:#131d33;--border:#1e293b;--text:#f1f5f9;--muted:#94a3b8;--green:#10b981;--cyan:#38bdf8;--amber:#f59e0b;--red:#f87171}
+  :root{
+    --bg:#05080f;
+    --glass:rgba(15,23,42,.68);
+    --glass-strong:rgba(11,18,32,.84);
+    --hairline:rgba(148,163,184,.12);
+    --hairline-hi:rgba(148,163,184,.22);
+    --text:#f8fafc;
+    --secondary:#94a3b8;
+    --muted:#64748b;
+    --green:#10b981;
+    --green-hi:#34d399;
+    --cyan:#38bdf8;
+    --violet:#a78bfa;
+    --amber:#f59e0b;
+    --amber-hi:#fbbf24;
+    --red:#ef4444;
+    --red-hi:#f87171;
+    --mood:rgba(245,158,11,.08);
+  }
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--text);font:13.5px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
-  .wrap{max-width:1180px;margin:0 auto;padding:18px 16px 48px}
-  .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
-  .header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
-  .title{font-size:19px;font-weight:800;letter-spacing:-0.02em;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-  .pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;border:1px solid var(--border);background:var(--card2);color:var(--text)}
-  .pill.safe{background:rgba(16,185,129,.14);border-color:rgba(16,185,129,.4);color:#34d399}
-  .pill.caution{background:rgba(245,158,11,.14);border-color:rgba(245,158,11,.4);color:#fbbf24}
-  .pill.wait{background:rgba(248,113,113,.14);border-color:rgba(248,113,113,.4);color:#f87171}
-  .pill.info{background:rgba(56,189,248,.12);border-color:rgba(56,189,248,.35);color:#38bdf8}
-  button{background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 12px;font-size:12px;font-weight:600;cursor:pointer;transition:.15s}
-  button:hover{border-color:#334155;background:#1a2742}
-  button.primary{background:rgba(16,185,129,.18);border-color:rgba(16,185,129,.45);color:#34d399}
-  button.primary:hover{background:rgba(16,185,129,.28)}
-  button.active{background:#10b981;border-color:#10b981;color:#052e22}
-  button.added{background:rgba(148,163,184,.1);border-color:rgba(148,163,184,.25);color:#94a3b8;cursor:default}
-  button.mini{padding:4px 9px;font-size:11px;border-radius:6px;white-space:nowrap}
-  .hi{color:#34d399;font-weight:700}.lo{color:#475569}
-  tr.next-slot td:first-child{box-shadow:inset 3px 0 0 #10b981}
-  tr.next-slot{background:rgba(16,185,129,.06)}
-  .pill-btn{cursor:pointer}.pill-btn:hover{filter:brightness(1.15)}
-  .seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-left:auto}
-  .seg button{border:none;border-radius:0;padding:6px 10px;font-size:11px}
-  .seg button+button{border-left:1px solid var(--border)}
-  .actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  .dna{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;margin-bottom:14px}
-  .dna .k{font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.05em;text-transform:uppercase}
-  .dna .v{font-size:15px;font-weight:800;margin-top:3px;font-variant-numeric:tabular-nums}
-  .dna .s{font-size:11px;color:var(--muted);margin-top:2px}
+  html,body{min-height:100%}
+  body{
+    margin:0;
+    background:
+      radial-gradient(920px 460px at 8% -6%, var(--mood), transparent 62%),
+      radial-gradient(680px 360px at 94% 0%, rgba(56,189,248,.055), transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font:13.5px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  body[data-mood="safe"]{--mood:rgba(16,185,129,.09)}
+  body[data-mood="caution"]{--mood:rgba(245,158,11,.08)}
+  body[data-mood="wait"]{--mood:rgba(239,68,68,.08)}
+  .num{font-variant-numeric:tabular-nums}
+  .wrap{max-width:1200px;margin:0 auto;padding:0 18px 56px}
+  .glass{
+    background:var(--glass);
+    backdrop-filter:blur(12px);
+    -webkit-backdrop-filter:blur(12px);
+    border:1px solid var(--hairline);
+    border-radius:14px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.04), 0 10px 30px rgba(0,0,0,.28);
+  }
+  /* Sticky frosted header */
+  .topbar{
+    position:sticky;top:0;z-index:40;
+    background:rgba(5,8,15,.78);
+    backdrop-filter:blur(16px);
+    -webkit-backdrop-filter:blur(16px);
+    border-bottom:1px solid var(--hairline);
+    margin-bottom:18px;
+  }
+  .topbar-inner{
+    max-width:1200px;margin:0 auto;padding:12px 18px;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  }
+  .brand{display:flex;align-items:center;gap:12px;min-width:0}
+  .logo-tile{
+    width:32px;height:32px;border-radius:9px;flex-shrink:0;
+    display:grid;place-items:center;
+    background:linear-gradient(145deg,rgba(16,185,129,.22),rgba(56,189,248,.14));
+    border:1px solid rgba(52,211,153,.35);
+    box-shadow:0 0 18px rgba(16,185,129,.18), inset 0 1px 0 rgba(255,255,255,.15);
+  }
+  .title-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .title{font-size:16.5px;font-weight:800;letter-spacing:-.025em;color:var(--text)}
+  .meta{font-size:11px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
+  .header-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .pill{
+    display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;
+    font-size:10.5px;font-weight:700;letter-spacing:.01em;font-variant-numeric:tabular-nums;
+    border:1px solid var(--hairline);background:rgba(15,23,42,.75);color:var(--secondary);white-space:nowrap;
+  }
+  .pill.safe{background:rgba(16,185,129,.14);border-color:rgba(16,185,129,.38);color:var(--green-hi)}
+  .pill.caution{background:rgba(245,158,11,.13);border-color:rgba(245,158,11,.38);color:var(--amber-hi)}
+  .pill.wait{background:rgba(239,68,68,.13);border-color:rgba(239,68,68,.38);color:var(--red-hi)}
+  .pill.info{background:rgba(56,189,248,.11);border-color:rgba(56,189,248,.32);color:var(--cyan)}
+  .verdict-pill{padding:5px 12px;font-size:11.5px;font-weight:800;letter-spacing:.02em;gap:7px}
+  .v-dot{width:7px;height:7px;border-radius:999px;background:currentColor;box-shadow:0 0 10px currentColor}
+  button{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    background:rgba(30,41,59,.55);color:var(--text);
+    border:1px solid var(--hairline);border-radius:9px;
+    padding:7px 12px;font-size:12px;font-weight:600;cursor:pointer;
+    transition:transform .14s ease, background .14s ease, border-color .14s ease, box-shadow .14s ease;
+    font-family:inherit;
+  }
+  button:hover:not(:disabled){border-color:var(--hairline-hi);background:rgba(30,41,59,.9);transform:translateY(-1px)}
+  button:active:not(:disabled){transform:translateY(0)}
+  button:disabled{opacity:.72;cursor:default}
+  button.primary{
+    background:linear-gradient(135deg,rgba(16,185,129,.22),rgba(16,185,129,.12));
+    border-color:rgba(52,211,153,.42);color:var(--green-hi);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
+  }
+  button.primary:hover:not(:disabled){
+    background:linear-gradient(135deg,rgba(16,185,129,.34),rgba(16,185,129,.18));
+    border-color:rgba(52,211,153,.65);
+    box-shadow:0 4px 16px rgba(16,185,129,.18);
+  }
+  button.send-day{border-radius:999px;padding:7px 14px;font-size:11.5px;font-weight:700}
+  button.mini{padding:5px 10px;font-size:11px;border-radius:7px;white-space:nowrap}
+  button.added{background:rgba(16,185,129,.1);border-color:rgba(16,185,129,.25);color:var(--green-hi);opacity:.85}
+  .spin svg{animation:spin .75s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(16,185,129,.55)}50%{box-shadow:0 0 0 5px rgba(16,185,129,0)}}
+
+  /* Winner DNA KPI cockpit */
+  .dna{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:11px;margin-bottom:16px}
+  .kpi{padding:14px 15px 13px;position:relative;overflow:hidden}
+  .kpi::before{content:"";position:absolute;top:0;left:0;right:0;height:2px;background:var(--accent,var(--green));opacity:.9;box-shadow:0 0 12px var(--accent,var(--green))}
+  .kpi .k{font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+  .kpi .v{font-size:21px;font-weight:800;letter-spacing:-.025em;margin-top:6px;line-height:1.1;color:var(--text);font-variant-numeric:tabular-nums}
+  .kpi .s{font-size:11px;color:var(--secondary);margin-top:5px;font-variant-numeric:tabular-nums}
+  .fee-bar{position:relative;height:5px;border-radius:999px;background:rgba(148,163,184,.12);margin-top:9px;overflow:visible}
+  .fee-bar-fill{position:absolute;inset:0;border-radius:999px;background:linear-gradient(90deg,var(--cyan),var(--green),var(--amber-hi));opacity:.85}
+  .fee-dot{position:absolute;top:50%;width:8px;height:8px;border-radius:999px;background:#fff;border:1.5px solid var(--bg);transform:translate(-50%,-50%);box-shadow:0 0 8px rgba(255,255,255,.45)}
+  .fee-legend{display:flex;justify-content:space-between;font-size:9.5px;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums}
+
+  /* 7-bar weekly allocation strip */
+  .alloc-card{padding:12px 15px 11px;margin-bottom:12px}
+  .alloc-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;flex-wrap:wrap}
+  .alloc-title{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .alloc-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;align-items:end;height:66px}
+  .alloc-col{
+    display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;
+    height:100%;padding:0;border:none;background:transparent;border-radius:8px;cursor:pointer;transform:none;
+  }
+  .alloc-col:hover{background:rgba(148,163,184,.06);transform:none}
+  .alloc-col.selected .alloc-bar-wrap{outline:1.5px solid rgba(52,211,153,.75);outline-offset:2px}
+  .alloc-count{font-size:10px;font-weight:800;color:var(--text);font-variant-numeric:tabular-nums;line-height:1}
+  .alloc-bar-wrap{width:100%;max-width:44px;height:36px;border-radius:6px;background:rgba(148,163,184,.08);display:flex;align-items:flex-end;overflow:hidden}
+  .alloc-bar{width:100%;border-radius:5px 5px 2px 2px;transition:height .25s ease}
+  .alloc-bar.hi{background:linear-gradient(180deg,#34d399,#059669);box-shadow:0 0 12px rgba(16,185,129,.28)}
+  .alloc-bar.mid{background:linear-gradient(180deg,#2dd4bf,#0d9488)}
+  .alloc-bar.lo{background:linear-gradient(180deg,#38bdf8,#0284c7)}
+  .alloc-lbl{font-size:10px;font-weight:600;color:var(--secondary);line-height:1}
+  .alloc-col.selected .alloc-lbl{color:var(--green-hi)}
+
+  /* Day switcher toolbar */
   .days{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
-  .day-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
-  .tbl-wrap{overflow-x:auto}
-  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;min-width:680px}
-  th{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--border)}
-  td{padding:9px 10px;border-bottom:1px solid rgba(30,41,59,.65);vertical-align:middle}
-  tr:last-child td{border-bottom:none}
-  .grade{display:inline-flex;align-items:center;gap:4px;font-weight:800;font-size:11.5px;padding:2px 7px;border-radius:6px;background:rgba(16,185,129,.14);color:#34d399}
-  .grade.b{background:rgba(56,189,248,.14);color:#38bdf8}.grade.c{background:rgba(245,158,11,.14);color:#fbbf24}.grade.d{background:rgba(148,163,184,.14);color:#94a3b8}
-  .unlock{max-width:380px;margin:12vh auto;padding:24px}
-  input[type=password],input[type=text]{width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:13px;margin:10px 0}
-  .err{color:var(--red);font-size:12px;min-height:18px;margin-bottom:6px}
-  .toast{position:fixed;bottom:18px;right:18px;background:#0f172a;border:1px solid rgba(16,185,129,.5);color:#f1f5f9;padding:10px 14px;border-radius:10px;font-size:12px;font-weight:600;display:none;z-index:99}
-  details summary{cursor:pointer;color:var(--amber);font-weight:700;font-size:12px}
-  .trap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;margin-top:10px}
-  .trap-item{background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.28);border-radius:8px;padding:8px 10px;font-size:11.5px}
+  .chip{
+    padding:6px 11px;font-size:11.5px;font-weight:600;border-radius:999px;
+    background:rgba(15,23,42,.62);border:1px solid var(--hairline);color:var(--secondary);
+  }
+  .chip.active{
+    background:rgba(16,185,129,.16);border-color:rgba(52,211,153,.65);color:var(--green-hi);
+    box-shadow:0 0 16px rgba(16,185,129,.16), inset 0 1px 0 rgba(255,255,255,.08);
+  }
+  .pill-btn{cursor:pointer;padding:6px 11px;border-radius:999px;font-size:11px;font-weight:700}
+  .pill-btn:hover{filter:brightness(1.14);transform:translateY(-1px)}
+  .seg{display:inline-flex;border:1px solid var(--hairline);border-radius:999px;overflow:hidden;margin-left:auto;background:rgba(15,23,42,.7)}
+  .seg button{border:none;border-radius:0;padding:6px 12px;font-size:11px;background:transparent;color:var(--secondary);transform:none}
+  .seg button+button{border-left:1px solid var(--hairline)}
+  .seg button.active{background:rgba(16,185,129,.22);color:var(--green-hi)}
+
+  /* Day cards & tactile table rows */
+  .day-card{margin-bottom:14px;overflow:hidden;padding:0}
+  .day-head{
+    display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;
+    padding:13px 16px;border-bottom:1px solid var(--hairline);
+    background:linear-gradient(180deg,rgba(255,255,255,.025),transparent);
+  }
+  .day-title{font-size:14px;font-weight:800;letter-spacing:-.01em;color:var(--text)}
+  .day-sub{font-size:11.5px;color:var(--muted);margin-left:6px;font-variant-numeric:tabular-nums}
+  .tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;min-width:740px}
+  th{
+    font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;
+    color:var(--muted);text-align:left;padding:10px 14px;
+    border-bottom:1px solid var(--hairline);background:rgba(5,8,15,.28);white-space:nowrap;
+  }
+  tbody tr{transition:background .12s ease}
+  tbody tr:hover{background:rgba(148,163,184,.045)}
+  td{padding:11px 14px;border-bottom:1px solid rgba(148,163,184,.065);vertical-align:middle;font-size:12.5px}
+  tbody tr:last-child td{border-bottom:none}
+  tr.prime-slot td:first-child{box-shadow:inset 3px 0 0 rgba(16,185,129,.52)}
+  tr.next-slot{background:rgba(16,185,129,.06)}
+  tr.next-slot td:first-child{box-shadow:inset 3px 0 0 #10b981}
+  .time-cell{display:flex;align-items:center;gap:7px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;font-size:12.5px;white-space:nowrap;color:var(--text)}
+  .next-dot{width:7px;height:7px;border-radius:999px;background:#10b981;animation:pulse 1.9s infinite;flex-shrink:0}
+  .pair-mark{display:inline-flex;align-items:center;gap:4px;font-size:9.5px;font-weight:700;padding:1px 5px;border-radius:5px;background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.22);color:var(--cyan)}
+  .pair-conn{color:var(--cyan);opacity:.7;font-size:11px;width:9px;display:inline-block;text-align:center}
+  .grade{display:inline-flex;align-items:center;gap:5px;font-weight:800;font-size:11px;padding:3px 9px;border-radius:999px;white-space:nowrap;letter-spacing:.01em}
+  .grade.aplus{background:linear-gradient(135deg,rgba(16,185,129,.28),rgba(52,211,153,.14));border:1px solid rgba(52,211,153,.48);color:#6ee7b7;box-shadow:0 0 12px rgba(16,185,129,.18)}
+  .grade.a{background:rgba(20,184,166,.16);border:1px solid rgba(45,212,191,.38);color:#5eead4}
+  .grade.b{background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.34);color:var(--cyan)}
+  .grade.c{background:rgba(245,158,11,.13);border:1px solid rgba(245,158,11,.34);color:var(--amber-hi)}
+  .grade.d{background:rgba(100,116,139,.14);border:1px solid rgba(100,116,139,.28);color:var(--secondary)}
+  .hi{color:var(--green-hi);font-weight:700}.lo{color:var(--muted)}
+  .metric-stack{display:flex;flex-direction:column;gap:4px;min-width:68px}
+  .micro-bar{height:3px;width:62px;border-radius:999px;background:rgba(148,163,184,.12);overflow:hidden}
+  .micro-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,rgba(45,212,191,.75),rgba(16,185,129,.9))}
+  .micro-fill.hi{background:linear-gradient(90deg,#10b981,#6ee7b7);box-shadow:0 0 8px rgba(52,211,153,.35)}
+  .micro-fill.lo{background:rgba(100,116,139,.3)}
+  .src-tag{font-size:10px;color:var(--muted);margin-left:5px}
+
+  /* Avoided Traps Drawer */
+  .traps-card{padding:0;overflow:hidden;margin-top:16px}
+  .traps-card details summary{
+    list-style:none;cursor:pointer;padding:13px 16px;
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    color:var(--amber-hi);font-weight:700;font-size:12.5px;
+    background:linear-gradient(90deg,rgba(245,158,11,.08),rgba(239,68,68,.04));
+  }
+  .traps-card details summary::-webkit-details-marker{display:none}
+  .traps-card details[open] summary{border-bottom:1px solid var(--hairline)}
+  .trap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:9px;padding:14px 16px}
+  .trap-item{
+    background:rgba(15,23,42,.72);
+    border:1px solid rgba(245,158,11,.22);
+    border-left:3px solid var(--amber);
+    border-radius:9px;padding:10px 12px;font-size:11.5px;
+  }
+  .trap-item.dev{border-left-color:var(--red);border-color:rgba(239,68,68,.24)}
+  .trap-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px}
+
+  /* Unlock card */
+  .unlock-wrap{min-height:92vh;display:grid;place-items:center;padding:24px 16px}
+  .unlock{width:100%;max-width:390px;padding:26px}
+  input[type=password],input[type=text]{
+    width:100%;padding:10px 12px;border-radius:9px;
+    border:1px solid var(--hairline-hi);background:rgba(5,8,15,.85);color:var(--text);
+    font-size:13px;margin:12px 0 8px;outline:none;font-family:inherit;
+  }
+  input:focus{border-color:rgba(52,211,153,.55);box-shadow:0 0 0 3px rgba(16,185,129,.14)}
+  .err{color:var(--red-hi);font-size:12px;min-height:18px;margin-bottom:6px}
+  .toast{
+    position:fixed;bottom:18px;right:18px;z-index:99;
+    background:var(--glass-strong);backdrop-filter:blur(12px);
+    border:1px solid rgba(52,211,153,.45);color:var(--text);
+    padding:10px 15px;border-radius:11px;font-size:12px;font-weight:600;
+    box-shadow:0 12px 32px rgba(0,0,0,.45);display:none;
+  }
+
+  @media (max-width:1024px){.dna{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  @media (max-width:680px){
+    .wrap{padding:0 12px 44px}
+    .topbar-inner{padding:10px 12px}
+    .dna{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .dna .kpi:last-child{grid-column:span 2}
+    .alloc-grid{gap:4px;height:62px}
+    .seg{margin-left:0}
+  }
 </style>
 </head>
-<body>
-<div id="unlockView" class="wrap" style="display:none">
-  <div class="card unlock">
-    <div class="title" style="font-size:17px">LaunchBar Plan <span class="pill info">Private</span></div>
-    <p style="color:var(--muted);font-size:12px;margin:6px 0 10px">Enter your <code>X-LaunchBar-Key</code> once. Saved locally in this browser.</p>
+<body data-mood="caution">
+<div id="unlockView" class="unlock-wrap" style="display:none">
+  <div class="glass unlock">
+    <div class="brand" style="margin-bottom:10px">
+      <div class="logo-tile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></svg></div>
+      <div>
+        <div class="title">LaunchBar Plan</div>
+        <div class="meta">Private 100-coin launch terminal</div>
+      </div>
+    </div>
+    <p style="color:var(--secondary);font-size:12px;margin:0">Enter your <code>X-LaunchBar-Key</code> once. Saved locally in this browser.</p>
     <form id="unlockForm">
       <input id="keyInput" type="password" placeholder="X-LaunchBar-Key" autocomplete="current-password" autofocus required />
       <div id="unlockErr" class="err"></div>
-      <button type="submit" class="primary" style="width:100%;padding:9px">Unlock 100-Coin Plan</button>
+      <button type="submit" class="primary" style="width:100%;padding:10px">Unlock 100-Coin Plan</button>
     </form>
   </div>
 </div>
 
-<div id="appView" class="wrap" style="display:none">
-  <div class="header">
-    <div>
-      <div class="title">
-        <span id="planTitle">100 coins / 7 days</span>
-        <span id="verdictPill" class="pill">—</span>
-        <span id="cohortPill" class="pill info">Micro ≤0.5 SOL</span>
+<div id="appView" style="display:none">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="logo-tile" title="LaunchBar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></svg>
+        </div>
+        <div>
+          <div class="title-row">
+            <span id="planTitle" class="title">100-Coin Plan</span>
+            <span id="cohortPill" class="pill info">Micro ≤0.5 SOL</span>
+          </div>
+          <div id="planMeta" class="meta">Loading live data…</div>
+        </div>
       </div>
-      <div id="planMeta" style="color:var(--muted);font-size:11.5px;margin-top:3px">Loading live data…</div>
+      <div class="header-right">
+        <span id="verdictPill" class="pill verdict-pill">—</span>
+        <button id="refreshBtn" type="button"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span>Refresh</span></button>
+        <button id="lockBtn" type="button">Lock</button>
+      </div>
     </div>
-    <div class="actions">
-      <button id="refreshBtn">Refresh</button>
-      <button id="lockBtn">Lock</button>
-    </div>
-  </div>
+  </header>
 
-  <div id="dnaStrip" class="dna"></div>
-  <div id="dayTabs" class="days"></div>
-  <div id="planDays"></div>
-  <div id="trapsBox" class="card" style="margin-top:14px;display:none"></div>
+  <main class="wrap">
+    <section id="dnaStrip" class="dna"></section>
+    <section id="allocStrip" class="glass alloc-card" style="display:none"></section>
+    <nav id="dayTabs" class="days" aria-label="Day filter and sort"></nav>
+    <section id="planDays"></section>
+    <section id="trapsBox" class="glass traps-card" style="display:none"></section>
+  </main>
 </div>
 <div id="toast" class="toast"></div>
 
@@ -989,20 +1204,28 @@ async function fetchExistingStateIsos(key) {
 async function fetchPlan() {
   const key = getKey();
   if (!key) { showUnlock(''); return; }
-  const res = await fetch('/api/launchbar/plan?days=7&target=100&devCohort=micro&tz=Asia/Dubai', {
-    headers: { 'X-LaunchBar-Key': key }
-  });
-  if (res.status === 401 || res.status === 403) {
-    localStorage.removeItem(KEY_STORAGE);
-    showUnlock('Invalid or expired X-LaunchBar-Key.');
-    return;
+  const rb = document.getElementById('refreshBtn');
+  rb.classList.add('spin');
+  rb.disabled = true;
+  try {
+    const res = await fetch('/api/launchbar/plan?days=7&target=100&devCohort=micro&tz=Asia/Dubai', {
+      headers: { 'X-LaunchBar-Key': key }
+    });
+    if (res.status === 401 || res.status === 403) {
+      localStorage.removeItem(KEY_STORAGE);
+      showUnlock('Invalid or expired X-LaunchBar-Key.');
+      return;
+    }
+    if (!res.ok) { toast('Failed to load plan (HTTP ' + res.status + ')'); return; }
+    planData = await res.json();
+    await fetchExistingStateIsos(key);
+    document.getElementById('unlockView').style.display = 'none';
+    document.getElementById('appView').style.display = 'block';
+    renderPlan();
+  } finally {
+    rb.classList.remove('spin');
+    rb.disabled = false;
   }
-  if (!res.ok) { toast('Failed to load plan (HTTP ' + res.status + ')'); return; }
-  planData = await res.json();
-  await fetchExistingStateIsos(key);
-  document.getElementById('unlockView').style.display = 'none';
-  document.getElementById('appView').style.display = 'block';
-  renderPlan();
 }
 
 function showUnlock(err) {
@@ -1013,7 +1236,8 @@ function showUnlock(err) {
 
 function gradeCls(g) {
   const u = String(g || '').toUpperCase();
-  if (u.startsWith('A')) return '';
+  if (u === 'A+') return 'aplus';
+  if (u.startsWith('A')) return 'a';
   if (u.startsWith('B')) return 'b';
   if (u.startsWith('C')) return 'c';
   return 'd';
@@ -1022,27 +1246,60 @@ function gradeCls(g) {
 function renderPlan() {
   const p = planData;
   if (!p) return;
-  document.getElementById('planTitle').textContent = p.target_coins + ' coins / ' + p.days_count + ' days';
+  document.getElementById('planTitle').textContent = p.target_coins + '-Coin Plan';
   const v = String(p.readiness?.verdict || 'WAIT').toUpperCase();
+  const mood = (v === 'SAFE' || v === 'GO') ? 'safe' : (v === 'CAUTION' ? 'caution' : 'wait');
+  document.body.dataset.mood = mood;
   const vp = document.getElementById('verdictPill');
-  vp.textContent = v + ' · ' + (p.readiness?.score ?? 0) + '/100';
-  vp.className = 'pill ' + (v === 'SAFE' || v === 'GO' ? 'safe' : (v === 'CAUTION' ? 'caution' : 'wait'));
+  vp.innerHTML = '<span class="v-dot"></span><span>' + esc(v) + ' • ' + (p.readiness?.score ?? 0) + '</span>';
+  vp.className = 'pill verdict-pill ' + mood;
+
   const dw = p.data_window;
-  document.getElementById('planMeta').textContent = (p.tz || 'Asia/Dubai') + ' · Dev-buy coverage ' + (p.devBuyCoveragePct ?? 0) + '%' + (dw ? ' · ' + dw.lookback + ' (' + dw.sample_tokens + ' tokens, ' + dw.days_covered + 'd)' : '') + ' · Updated ' + new Date(p.generated_at).toLocaleTimeString();
+  document.getElementById('planMeta').textContent = p.days_count + ' days · ' + (p.tz || 'Asia/Dubai') + ' · Dev-buy coverage ' + (p.devBuyCoveragePct ?? 0) + '%' + (dw ? ' · ' + dw.lookback + ' (' + dw.sample_tokens + ' tokens)' : '') + ' · Synced ' + new Date(p.generated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
   const dna = p.winner_dna || {};
   const fee = dna.fee_ladder || {};
-  document.getElementById('dnaStrip').innerHTML = [
-    ['Micro-Dev Grad %', (dna.graduation_rate_pct ?? 0) + '%', (dna.graduated_count ?? 0) + ' graduated (7d)'],
-    ['Creator Fee Ladder', feeMoney(fee.median_active_usd) + ' / ' + feeMoney(fee.top25_runner_usd) + ' / ' + feeMoney(fee.graduated_pumpswap_usd), 'Med / p75 / Grad'],
-    ['X + Website Filter', (dna.x_and_website_pct ?? 0) + '%', 'X ' + (dna.twitter_pct ?? 0) + '% · Web ' + (dna.website_pct ?? 0) + '%'],
-    ['Duration Median', (dna.median_duration_min ?? 0) + 'm', 'Graduated streams'],
-    ['Execution Rules', '5–8m kill · 25m wrap', 'Cut dead flow early']
-  ].map(([k, val, s]) => '<div class="card"><div class="k">' + esc(k) + '</div><div class="v">' + esc(val) + '</div><div class="s">' + esc(s) + '</div></div>').join('');
+  const medFee = Number(fee.median_active_usd || 0);
+  const p75Fee = Number(fee.top25_runner_usd || 0);
+  const gradFee = Number(fee.graduated_pumpswap_usd || 0);
+  const logPct = (val) => {
+    const hi = Math.max(1, gradFee, p75Fee, medFee);
+    return Math.max(4, Math.min(96, Math.round((Math.log10(Math.max(0.01, val) + 1) / Math.log10(hi + 1)) * 100)));
+  };
+  document.getElementById('dnaStrip').innerHTML =
+    '<div class="glass kpi" style="--accent:var(--green)"><div class="k">Micro-Dev Grad %</div><div class="v">' + esc((dna.graduation_rate_pct ?? 0) + '%') + '</div><div class="s">' + esc((dna.graduated_count ?? 0) + ' graduated (7d)') + '</div></div>'
+    + '<div class="glass kpi" style="--accent:var(--cyan)"><div class="k">Creator Fee Ladder</div><div class="v" style="font-size:18px">' + esc(feeMoney(medFee) + ' → ' + feeMoney(gradFee)) + '</div>'
+    + '<div class="fee-bar" title="Med ' + esc(feeMoney(medFee)) + ' · p75 ' + esc(feeMoney(p75Fee)) + ' · Grad ' + esc(feeMoney(gradFee)) + '"><div class="fee-bar-fill"></div><span class="fee-dot" style="left:' + logPct(medFee) + '%"></span><span class="fee-dot" style="left:' + logPct(p75Fee) + '%"></span><span class="fee-dot" style="left:' + logPct(gradFee) + '%"></span></div>'
+    + '<div class="fee-legend"><span>Med ' + esc(feeMoney(medFee)) + '</span><span>p75 ' + esc(feeMoney(p75Fee)) + '</span><span>Grad ' + esc(feeMoney(gradFee)) + '</span></div></div>'
+    + '<div class="glass kpi" style="--accent:var(--violet)"><div class="k">X + Website Filter</div><div class="v">' + esc((dna.x_and_website_pct ?? 0) + '%') + '</div><div class="s">X ' + esc(dna.twitter_pct ?? 0) + '% · Web ' + esc(dna.website_pct ?? 0) + '%</div></div>'
+    + '<div class="glass kpi" style="--accent:#38bdf8"><div class="k">Duration Median</div><div class="v">' + esc((dna.median_duration_min ?? 0) + 'm') + '</div><div class="s">Graduated streams</div></div>'
+    + '<div class="glass kpi" style="--accent:var(--amber)"><div class="k">Execution Rules</div><div class="v" style="font-size:19px">5–8m kill</div><div class="s">25m wrap · cut dead flow</div></div>';
 
+  // 7-bar daily allocation mini strip
+  const allocEl = document.getElementById('allocStrip');
+  const maxDayCoins = Math.max(1, ...p.days.map(d => d.target_coins || 0));
+  allocEl.style.display = 'block';
+  allocEl.innerHTML = '<div class="alloc-head"><span class="alloc-title">Weekly Allocation Rhythm</span><span class="meta" style="margin:0">' + p.days.map(d => esc(d.weekday) + ' ' + d.target_coins).join(' · ') + '</span></div>'
+    + '<div class="alloc-grid" style="grid-template-columns:repeat(' + p.days.length + ',minmax(0,1fr))">'
+    + p.days.map(d => {
+        const avgSc = d.slots.length ? d.slots.reduce((a, s) => a + Number(s.score || 0), 0) / d.slots.length : 0;
+        const pct = d.target_coins > 0 ? Math.max(18, Math.round((d.target_coins / maxDayCoins) * 100)) : 6;
+        const barCls = avgSc >= 75 ? 'hi' : (avgSc >= 60 ? 'mid' : 'lo');
+        return '<button type="button" class="alloc-col ' + (activeDay === d.date ? 'selected' : '') + '" data-day="' + esc(d.date) + '" title="Day ' + d.day_number + ' (' + esc(d.weekday) + '): ' + d.target_coins + ' coins · avg score ' + Math.round(avgSc) + '">'
+          + '<span class="alloc-count">' + d.target_coins + '</span>'
+          + '<div class="alloc-bar-wrap"><div class="alloc-bar ' + barCls + '" style="height:' + pct + '%"></div></div>'
+          + '<span class="alloc-lbl">' + esc(d.weekday) + '</span></button>';
+      }).join('')
+    + '</div>';
+  allocEl.querySelectorAll('button[data-day]').forEach(btn => btn.onclick = () => {
+    activeDay = activeDay === btn.dataset.day ? 'all' : btn.dataset.day;
+    renderPlan();
+  });
+
+  // Day switcher + sort + clickable traps pill
   const trapCnt = (p.avoided_traps || []).length;
-  const tabHtml = p.days.map(d => '<button data-day="' + esc(d.date) + '" class="' + (activeDay === d.date ? 'active' : '') + '">Day ' + d.day_number + ' · ' + esc(d.weekday) + ' (' + d.target_coins + ')</button>').join('')
-    + '<button data-day="all" class="' + (activeDay === 'all' ? 'active' : '') + '">All ' + p.days_count + ' Days (' + p.target_coins + ')</button>'
+  const tabHtml = p.days.map(d => '<button type="button" class="chip ' + (activeDay === d.date ? 'active' : '') + '" data-day="' + esc(d.date) + '">Day ' + d.day_number + ' · ' + esc(d.weekday) + ' <span style="opacity:.7">' + d.target_coins + '</span></button>').join('')
+    + '<button type="button" class="chip ' + (activeDay === 'all' ? 'active' : '') + '" data-day="all">All ' + p.days_count + ' Days <span style="opacity:.7">' + p.target_coins + '</span></button>'
     + (trapCnt > 0 ? '<button id="trapJumpBtn" type="button" class="pill caution pill-btn">' + trapCnt + ' trap' + (trapCnt === 1 ? '' : 's') + ' avoided ↓</button>' : '')
     + '<div class="seg" role="group" aria-label="Sort slots"><button type="button" data-sort="time" class="' + (sortMode === 'time' ? 'active' : '') + '">Time</button><button type="button" data-sort="score" class="' + (sortMode === 'score' ? 'active' : '') + '">Score</button></div>';
   const dt = document.getElementById('dayTabs');
@@ -1060,6 +1317,8 @@ function renderPlan() {
   const nowMs = Date.now();
   const day1 = p.days[0];
   const nextSlotIso = day1 ? (day1.slots.filter(s => Date.parse(s.slot_iso) > nowMs).sort((a, b) => Date.parse(a.slot_iso) - Date.parse(b.slot_iso))[0]?.slot_iso || null) : null;
+  const maxBrk = Math.max(25, ...p.days.flatMap(d => d.slots.map(s => Number(s.breakout_rate_pct || 0))));
+  const maxVol = Math.max(1000, ...p.days.flatMap(d => d.slots.map(s => Number(s.median_vol_usd || 0))));
 
   const shownDays = activeDay === 'all' ? p.days : p.days.filter(d => d.date === activeDay);
   const pd = document.getElementById('planDays');
@@ -1069,26 +1328,34 @@ function renderPlan() {
       : [...d.slots].sort((a, b) => Date.parse(a.slot_iso) - Date.parse(b.slot_iso));
     const rows = orderedSlots.map(s => {
       const isNext = s.slot_iso === nextSlotIso;
+      const isPrime = !isNext && (s.grade === 'A+' || s.score >= 80);
       const isAdded = existingSlotIsos.has(s.slot_iso);
-      const brkCls = s.breakout_rate_pct >= 25 ? 'hi' : (s.breakout_rate_pct <= 0 ? 'lo' : '');
-      const volCls = s.median_vol_usd >= 1000 ? 'hi' : (s.median_vol_usd < 100 ? 'lo' : '');
-      return '<tr class="' + (isNext ? 'next-slot' : '') + '">'
-        + '<td style="font-family:ui-monospace,monospace;font-weight:700;white-space:nowrap">' + esc(s.time_window) + (s.sub_slot_total > 1 ? ' <span style="color:var(--muted);font-size:10px">(' + s.sub_slot_index + '/' + s.sub_slot_total + ')</span>' : '') + (isNext ? ' <span class="pill safe" style="font-size:9.5px;padding:1px 6px">NEXT</span>' : '') + '</td>'
+      const brkHi = s.breakout_rate_pct >= 25;
+      const brkLo = s.breakout_rate_pct <= 0;
+      const volHi = s.median_vol_usd >= 1000;
+      const volLo = s.median_vol_usd < 100;
+      const brkW = brkLo ? 0 : Math.max(8, Math.round((s.breakout_rate_pct / maxBrk) * 100));
+      const volW = volLo ? 4 : Math.max(8, Math.round((s.median_vol_usd / maxVol) * 100));
+      const conn = s.sub_slot_total > 1 ? '<span class="pair-conn">' + (s.sub_slot_index === 1 ? '┌' : (s.sub_slot_index === s.sub_slot_total ? '└' : '│')) + '</span>' : '';
+      return '<tr class="' + (isNext ? 'next-slot' : (isPrime ? 'prime-slot' : '')) + '">'
+        + '<td><div class="time-cell">' + conn + (isNext ? '<span class="next-dot"></span>' : '') + '<span>' + esc(s.time_window) + '</span>'
+        + (s.sub_slot_total > 1 ? '<span class="pair-mark">' + s.sub_slot_index + '/' + s.sub_slot_total + '</span>' : '')
+        + (isNext ? '<span class="pill safe" style="font-size:9px;padding:1px 6px">NEXT</span>' : '') + '</div></td>'
         + '<td><span class="grade ' + gradeCls(s.grade) + '">' + esc(s.grade) + ' ' + s.score + '</span></td>'
-        + '<td class="' + brkCls + '">' + s.breakout_rate_pct + '%</td>'
-        + '<td>' + s.graduation_rate_pct + '%</td>'
-        + '<td class="' + volCls + '">' + money(s.median_vol_usd) + '</td>'
+        + '<td><div class="metric-stack"><span class="' + (brkHi ? 'hi' : (brkLo ? 'lo' : '')) + '">' + s.breakout_rate_pct + '%</span><div class="micro-bar"><div class="micro-fill ' + (brkHi ? 'hi' : (brkLo ? 'lo' : '')) + '" style="width:' + brkW + '%"></div></div></div></td>'
+        + '<td class="' + (s.graduation_rate_pct >= 10 ? 'hi' : (s.graduation_rate_pct <= 0 ? 'lo' : '')) + '">' + s.graduation_rate_pct + '%</td>'
+        + '<td><div class="metric-stack"><span class="' + (volHi ? 'hi' : (volLo ? 'lo' : '')) + '">' + money(s.median_vol_usd) + '</span><div class="micro-bar"><div class="micro-fill ' + (volHi ? 'hi' : (volLo ? 'lo' : '')) + '" style="width:' + volW + '%"></div></div></div></td>'
         + '<td title="' + esc(s.fee_tooltip || 'Base fee on med vol (0.30%)') + '">' + feeMoney(s.est_creator_fee_usd) + '</td>'
-        + '<td><span class="pill safe">Clean</span> <span style="color:var(--muted);font-size:10.5px">' + (s.source === 'forecast_72h' ? '72h live' : '7d avg') + '</span></td>'
+        + '<td><span class="pill safe">Clean</span><span class="src-tag">' + (s.source === 'forecast_72h' ? '72h live' : '7d avg') + '</span></td>'
         + '<td><button type="button" class="mini add-slot ' + (isAdded ? 'added' : 'primary') + '" data-date="' + esc(d.date) + '" data-iso="' + esc(s.slot_iso) + '" ' + (isAdded ? 'disabled' : '') + '>' + (isAdded ? 'Added ✓' : '+ Add') + '</button></td>'
         + '</tr>';
     }).join('');
-    return '<div class="card" style="margin-bottom:12px">'
-      + '<div class="day-head"><div><strong>Day ' + d.day_number + ' — ' + esc(d.weekday) + ' ' + esc(d.date) + '</strong> <span style="color:var(--muted);font-size:12px">· ' + d.target_coins + ' coins · ' + (d.source === 'forecast_72h' ? 'Live 72h forecast' : 'Extrapolated 7d pattern') + '</span></div>'
-      + '<button class="primary send-day" data-date="' + esc(d.date) + '">Send Day to LaunchBar</button></div>'
+    return '<article class="glass day-card">'
+      + '<div class="day-head"><div><span class="day-title">Day ' + d.day_number + ' — ' + esc(d.weekday) + ' ' + esc(d.date) + '</span><span class="day-sub">· ' + d.target_coins + ' coins · ' + (d.source === 'forecast_72h' ? 'Live 72h forecast' : 'Extrapolated 7d pattern') + '</span></div>'
+      + '<button type="button" class="primary send-day" data-date="' + esc(d.date) + '">Send Day to LaunchBar</button></div>'
       + '<div class="tbl-wrap"><table><thead><tr><th>Dubai Time (GST)</th><th>Grade / Score</th><th>Breakout</th><th>Grad</th><th>Med Vol</th><th>Est Fee</th><th>Status</th><th>Action</th></tr></thead><tbody>'
-      + (rows || '<tr><td colspan="8" style="color:var(--muted)">No remaining future slots today.</td></tr>')
-      + '</tbody></table></div></div>';
+      + (rows || '<tr><td colspan="8" style="color:var(--muted);padding:18px 14px">No remaining future slots today.</td></tr>')
+      + '</tbody></table></div></article>';
   }).join('');
   pd.querySelectorAll('.send-day').forEach(btn => btn.onclick = () => sendSlotsToLaunchBar(btn.dataset.date, null, btn));
   pd.querySelectorAll('.add-slot:not([disabled])').forEach(btn => btn.onclick = () => sendSlotsToLaunchBar(btn.dataset.date, btn.dataset.iso, btn));
@@ -1096,8 +1363,11 @@ function renderPlan() {
   const tb = document.getElementById('trapsBox');
   if (trapCnt > 0) {
     tb.style.display = 'block';
-    tb.innerHTML = '<details><summary>Avoided Trap Hours (' + trapCnt + ' excluded)</summary><div class="trap-grid">'
-      + p.avoided_traps.map(t => '<div class="trap-item"><strong>' + esc((t.weekday ? t.weekday + ' ' : '') + t.local_label) + '</strong> · <span style="color:#fbbf24">' + esc(t.type) + '</span><div style="color:var(--muted);margin-top:2px">' + esc(t.reason) + '</div></div>').join('')
+    tb.innerHTML = '<details><summary><span>Avoided Trap Hours — ' + trapCnt + ' excluded from plan</span><span class="pill caution">Toggle</span></summary><div class="trap-grid">'
+      + p.avoided_traps.map(t => {
+          const isDev = t.type === 'DEV_PUMPED' || t.type === 'BOTH';
+          return '<div class="trap-item ' + (isDev ? 'dev' : '') + '"><div class="trap-head"><strong>' + esc((t.weekday ? t.weekday + ' ' : '') + t.local_label) + '</strong><span class="pill ' + (isDev ? 'wait' : 'caution') + '">' + esc(t.type) + '</span></div><div style="color:var(--secondary)">' + esc(t.reason) + '</div></div>';
+        }).join('')
       + '</div></details>';
   } else { tb.style.display = 'none'; }
 }
