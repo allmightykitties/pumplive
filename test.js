@@ -2705,5 +2705,145 @@ console.log('✓ Test 24 Passed: Coin fetch and query unlimited support verified
   }
 }
 
+// 63. Test 100-coin / 7-day Launch Plan endpoint, host scoping, trap exclusion, sub-slots & merge safety
+{
+  const http = await import('node:http');
+  const { server: appServer, buildLaunchBarPlan } = await import('./server.js');
+
+  const now63 = Date.UTC(2026, 11, 31, 6, 0, 0); // 10:00 AM GST Dec 31
+  const fakeForecast = [];
+  for (let i = 1; i <= 72; i++) {
+    const ms = now63 + i * 3600000;
+    const localD = new Date(ms + 4 * 3600000);
+    const h = localD.getUTCHours();
+    fakeForecast.push({
+      slot_iso: new Date(ms).toISOString(),
+      weekday: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][localD.getUTCDay()],
+      local_hour: h,
+      local_label: `${String(h).padStart(2, '0')}:00 GST`,
+      score: 60 + (h % 30),
+      grade: h >= 18 ? 'A' : 'B',
+      breakout_rate_pct: 22,
+      graduation_rate_pct: 8,
+      median_vol_usd: 1500,
+      est_creator_fee_median_usd: 12,
+      outlier_trap: h === 3,
+      dev_pumped_trap: h === 11
+    });
+  }
+  const fakeHourly = Array.from({ length: 24 }, (_, h) => ({
+    hour: h, score: 55 + (h % 35), grade: h >= 16 ? 'A' : 'B', breakout_rate: 18, migration_rate: 7,
+    median_vol: 1200, est_creator_fee_usd: 10, is_outlier_trap: h === 3, devPumpedTrap: h === 11
+  }));
+  const fakeDow = Array.from({ length: 7 }, () => ({
+    hours: Array.from({ length: 24 }, (_, h) => ({
+      launches: 10, score: 55 + (h % 35), grade: h >= 16 ? 'A' : 'B', breakout_rate: 18, migration_rate: 7,
+      median_vol: 1200, est_creator_fee_bonding: 10, is_outlier_trap: h === 3, devPumpedTrap: h === 11
+    }))
+  }));
+
+  const plan = buildLaunchBarPlan({
+    days: 7,
+    target: 100,
+    devCohort: 'micro',
+    tz: 'Asia/Dubai',
+    now: now63,
+    readinessOverride: {
+      score: 64, verdict: 'CAUTION', verdict_label: 'Caution', takeaway: 'Selective',
+      data_window: { lookback: 'weighted', days_covered: 28, sample_tokens: 1200 },
+      forecast_slots: fakeForecast
+    },
+    analyticsOverride: {
+      devBuyCoveragePct: 88,
+      summary: { migration_rate_pct: 6.5 },
+      launch_calculator: { hourly_matrix: fakeHourly },
+      day_hour_matrix: fakeDow,
+      winner_dna: { graduated_count: 14, graduated_median_duration_sec: 1500, graduated_socials: { any_social_pct: 78, twitter_pct: 71, website_pct: 64 }, fee_ladder: { median_active_usd: 25, top25_runner_usd: 80, graduated_pumpswap_usd: 420 } }
+    }
+  });
+
+  // Exact 100 coins / 7 days
+  assert.strictEqual(plan.days.length, 7);
+  const allSlots = plan.days.flatMap(d => d.slots);
+  assert.strictEqual(plan.target_coins, 100, 'Plan must allocate exact 100 coins');
+  assert.strictEqual(allSlots.length, 100, 'Total emitted slots must equal 100');
+  assert.strictEqual(plan.days.reduce((a, d) => a + d.target_coins, 0), 100);
+
+  // Trap hours excluded and listed in avoided_traps
+  assert(!allSlots.some(s => s.outlier_trap || s.dev_pumped_trap || s.local_hour === 3 || s.local_hour === 11), 'Trap hours must never appear in plan slots');
+  assert(plan.avoided_traps.some(t => t.type === 'OUTLIER_TRAP') && plan.avoided_traps.some(t => t.type === 'DEV_PUMPED'));
+
+  // Zero duplicate parent full-hour slots & zero overlapping sub-slots
+  const byIso = new Set();
+  for (const d of plan.days) {
+    const byHour = new Map();
+    for (const s of d.slots) {
+      assert(!byIso.has(s.slot_iso), `Duplicate slot_iso ${s.slot_iso}`);
+      byIso.add(s.slot_iso);
+      if (!byHour.has(s.local_hour)) byHour.set(s.local_hour, []);
+      byHour.get(s.local_hour).push(s);
+    }
+    for (const [, list] of byHour) {
+      const ranges = list.map(s => {
+        const m = s.time_window.match(/(\d{2}):(\d{2})–(\d{2}):(\d{2})/);
+        assert(m, `Bad time_window format: ${s.time_window}`);
+        return [Number(m[1]) * 60 + Number(m[2]), Number(m[3]) * 60 + Number(m[4])];
+      }).sort((a, b) => a[0] - b[0]);
+      for (let i = 1; i < ranges.length; i++) {
+        assert(ranges[i][0] > ranges[i - 1][1], `Overlapping sub-slots: ${ranges[i - 1]} vs ${ranges[i]}`);
+      }
+      // Verify no parent full-hour slot mixed with split sub-slots
+      if (ranges.length > 1) {
+        assert(ranges.every(([s, e]) => (e - s) < 59), 'Split hours must not contain full-hour parent slot');
+      }
+    }
+  }
+
+  // HTTP tests: 401 without key, 200 with key, host-scoped /plan
+  const prevKey = process.env.LAUNCHBAR_API_KEY;
+  const prevPass = process.env.SITE_PASSWORD;
+  const lbKey = 'lb-plan-test-key-63';
+  const handler = appServer.listeners('request')[0];
+  const testSrv = http.createServer(handler);
+  await new Promise(resolve => testSrv.listen(0, '127.0.0.1', resolve));
+  const { port } = testSrv.address();
+  const reqHttp = (reqPath, headers = {}) => new Promise((resolve, reject) => {
+    http.get({ hostname: '127.0.0.1', port, path: reqPath, headers }, res => {
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, text: Buffer.concat(chunks).toString('utf8') }));
+    }).on('error', reject);
+  });
+  try {
+    process.env.LAUNCHBAR_API_KEY = lbKey;
+    process.env.SITE_PASSWORD = 'secret-site-password-63';
+
+    const noKey = await reqHttp('/api/launchbar/plan?days=7&target=100');
+    assert.strictEqual(noKey.status, 401, 'GET /api/launchbar/plan without key must return 401');
+
+    const okPlan = await reqHttp('/api/launchbar/plan?days=7&target=100&devCohort=micro&tz=Asia/Dubai', { 'X-LaunchBar-Key': lbKey });
+    assert.strictEqual(okPlan.status, 200);
+    const parsedPlan = JSON.parse(okPlan.text);
+    assert(Array.isArray(parsedPlan.days) && parsedPlan.days.length === 7 && parsedPlan.winner_dna && Array.isArray(parsedPlan.avoided_traps));
+
+    // Host scoping: /plan renders on launchbar.dorkstargames.com without SITE_PASSWORD redirect, stays gated on pumplive.dorkstargames.com
+    const lbPage = await reqHttp('/plan', { Host: 'launchbar.dorkstargames.com' });
+    assert.strictEqual(lbPage.status, 200, 'GET /plan on launchbar host must return 200');
+    assert(lbPage.text.includes('Send Day to LaunchBar') && lbPage.text.includes('unlockForm') && lbPage.text.includes('state.ideas') === false);
+    // Verify non-destructive merge snippet checks live/done/existing slots & skips past hours
+    assert(lbPage.text.includes('ms <= nowMs || seenIso.has(s.slot_iso)') && lbPage.text.includes('launches: [...existing, ...toAdd]'));
+
+    const mainPage = await reqHttp('/plan', { Host: 'pumplive.dorkstargames.com' });
+    assert.strictEqual(mainPage.status, 302, 'GET /plan on pumplive host must not bypass SITE_PASSWORD gate');
+    console.log('✓ Test 63 Passed: 100-coin/7-day plan, trap exclusion, non-overlapping sub-slots, 401 guard, host scoping & merge safety verified');
+  } finally {
+    if (prevKey === undefined) delete process.env.LAUNCHBAR_API_KEY;
+    else process.env.LAUNCHBAR_API_KEY = prevKey;
+    if (prevPass === undefined) delete process.env.SITE_PASSWORD;
+    else process.env.SITE_PASSWORD = prevPass;
+    testSrv.close();
+  }
+}
+
 console.log('🎉 ALL EXTENDED TESTS PASSED!');
 process.exit(0);

@@ -446,6 +446,595 @@ function sendJson(res, statusCode, data, extraHeaders = {}) {
 const LAUNCHBAR_MAX_BYTES = 10 * 1024 * 1024;
 const LAUNCHBAR_BACKUP_KEEP = 14;
 const LAUNCHBAR_SLOT_HISTORY_MAX = 20;
+const PLAN_CACHE_TTL_MS = 5 * 60 * 1000;
+const PLAN_CACHE_MAX_ENTRIES = 32;
+const PLAN_CACHE = new Map();
+
+function getTzOffsetMinutesLocal(tz, ms) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz,
+      timeZoneName: 'shortOffset'
+    }).formatToParts(new Date(ms));
+    const raw = parts.find(p => p.type === 'timeZoneName')?.value || 'GMT+0';
+    const m = raw.match(/GMT([+-])(\d{1,2})(?::?(\d{2}))?/i);
+    if (!m) return 0;
+    const sign = m[1] === '-' ? -1 : 1;
+    return sign * (parseInt(m[2], 10) * 60 + parseInt(m[3] || '0', 10));
+  } catch {
+    return 240; // Asia/Dubai fallback (UTC+4)
+  }
+}
+
+function tzLabelFor(tz) {
+  return tz === 'Asia/Dubai' ? 'GST' : tz.split('/').pop().replace(/_/g, ' ');
+}
+
+function formatSubSlotLabel(startMin, endMin, tz) {
+  const pad = (n) => String(n).padStart(2, '0');
+  const sh = Math.floor(startMin / 60);
+  const sm = startMin % 60;
+  const eh = Math.floor(endMin / 60);
+  const em = endMin % 60;
+  return `${pad(sh)}:${pad(sm)}–${pad(eh)}:${pad(em)} ${tzLabelFor(tz)}`;
+}
+
+function allocateLargestRemainder(weights, total) {
+  if (!weights.length || total <= 0) return weights.map(() => 0);
+  const sum = weights.reduce((a, b) => a + b, 0);
+  const normWeights = sum > 0 ? weights : weights.map(() => 1);
+  const normSum = normWeights.reduce((a, b) => a + b, 0);
+  const raw = normWeights.map((w, i) => {
+    const exact = (w / normSum) * total;
+    const floor = Math.floor(exact);
+    return { i, floor, rem: exact - floor };
+  });
+  let remLeft = total - raw.reduce((a, x) => a + x.floor, 0);
+  raw.sort((a, b) => (b.rem - a.rem) || (a.i - b.i));
+  for (let k = 0; k < raw.length && remLeft > 0; k++) {
+    raw[k].floor += 1;
+    remLeft -= 1;
+  }
+  const out = new Array(weights.length).fill(0);
+  for (const x of raw) out[x.i] = x.floor;
+  return out;
+}
+
+export function buildLaunchBarPlan({
+  days = 7,
+  target = 100,
+  devCohort = 'micro',
+  tz = 'Asia/Dubai',
+  now = Date.now(),
+  readinessOverride = null,
+  analyticsOverride = null
+} = {}) {
+  const normDays = clampInt(days, 7, 1, 14);
+  const normTarget = clampInt(target, 100, 1, 500);
+  const cohortRaw = String(devCohort || 'micro').trim().toLowerCase();
+  const normCohort = ['micro', 'small', 'all'].includes(cohortRaw) ? cohortRaw : 'micro';
+  const validTz = validateTimezone(tz || 'Asia/Dubai', 'Asia/Dubai');
+  const tzOffsetMin = getTzOffsetMinutesLocal(validTz, now);
+
+  const readiness = readinessOverride || getLaunchReadiness({
+    solPrice: solPriceCache.price,
+    solChange24h: solPriceCache.change24h,
+    fearAndGreed: marketStatusCache.fear_and_greed,
+    lookback: 'weighted',
+    horizonHours: 72,
+    tz: validTz,
+    devCohort: normCohort,
+    compact: true,
+    now
+  });
+  const analytics = analyticsOverride || getAnalytics('7d', now, { tzOffsetMin, devCohort: normCohort });
+  const forecastSlots = Array.isArray(readiness.forecast_slots) ? readiness.forecast_slots : [];
+  const allHourly = Array.isArray(analytics.launch_calculator?.hourly_matrix) ? analytics.launch_calculator.hourly_matrix : [];
+  const dayHourMatrix = Array.isArray(analytics.day_hour_matrix) ? analytics.day_hour_matrix : [];
+  const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+  // Collect avoided traps from 72h forecast & 7d matrices
+  const trapMap = new Map();
+  const pushTrap = (key, entry) => {
+    if (!trapMap.has(key) && trapMap.size < 24) trapMap.set(key, entry);
+  };
+  for (const s of forecastSlots) {
+    const isOut = Boolean(s.outlier_trap || s.outlierTrap);
+    const isDev = Boolean(s.dev_pumped_trap || s.devPumpedTrap);
+    if (!isOut && !isDev) continue;
+    pushTrap(s.slot_iso || `${s.weekday}-${s.local_hour}`, {
+      slot_iso: s.slot_iso || null,
+      weekday: s.weekday || '',
+      local_hour: Number(s.local_hour ?? 0),
+      local_label: s.local_label || formatSubSlotLabel(Number(s.local_hour ?? 0) * 60, Number(s.local_hour ?? 0) * 60 + 59, validTz),
+      type: isOut && isDev ? 'BOTH' : (isOut ? 'OUTLIER_TRAP' : 'DEV_PUMPED'),
+      score: Math.round(Number(s.score || 0)),
+      grade: s.grade || 'D',
+      reason: isOut && isDev
+        ? 'Single-coin outlier spike & >50% heavy-dev pumped breakouts'
+        : (isOut ? 'Single-coin outlier spike inflates this hour' : '>50% of breakouts came from >1 SOL dev buys')
+    });
+  }
+  for (let dow = 0; dow < dayHourMatrix.length; dow++) {
+    const hrs = dayHourMatrix[dow]?.hours || [];
+    for (let h = 0; h < hrs.length; h++) {
+      const c = hrs[h];
+      const isOut = Boolean(c?.is_outlier_trap);
+      const isDev = Boolean(c?.devPumpedTrap);
+      if (!isOut && !isDev) continue;
+      pushTrap(`${dayNames[dow]}-${h}`, {
+        slot_iso: null,
+        weekday: dayNames[dow],
+        local_hour: h,
+        local_label: formatSubSlotLabel(h * 60, h * 60 + 59, validTz),
+        type: isOut && isDev ? 'BOTH' : (isOut ? 'OUTLIER_TRAP' : 'DEV_PUMPED'),
+        score: Math.round(Number(c?.score || 0)),
+        grade: c?.grade || 'D',
+        reason: isOut && isDev
+          ? 'Single-coin outlier spike & >50% heavy-dev pumped breakouts'
+          : (isOut ? 'Single-coin outlier spike inflates this hour' : '>50% of breakouts came from >1 SOL dev buys')
+      });
+    }
+  }
+
+  // Group future non-trap forecast slots by local YYYY-MM-DD
+  const localDateKey = (ms) => new Date(ms + tzOffsetMin * 60000).toISOString().slice(0, 10);
+  const forecastByDate = new Map();
+  for (const s of forecastSlots) {
+    const ms = Date.parse(s.slot_iso || '');
+    if (!Number.isFinite(ms) || ms <= now) continue;
+    if (s.outlier_trap || s.outlierTrap || s.dev_pumped_trap || s.devPumpedTrap) continue;
+    const dk = localDateKey(ms);
+    if (!forecastByDate.has(dk)) forecastByDate.set(dk, []);
+    forecastByDate.get(dk).push({
+      hourStartUtcMs: ms,
+      localHour: Number(s.local_hour ?? new Date(ms + tzOffsetMin * 60000).getUTCHours()),
+      source: 'forecast_72h',
+      score: Math.max(0, Number(s.score || 0)),
+      grade: s.grade || 'D',
+      breakout_rate_pct: Number(s.breakout_rate_pct || 0),
+      graduation_rate_pct: Number(s.graduation_rate_pct || 0),
+      median_vol_usd: Math.round(Number(s.median_vol_usd || 0)),
+      est_creator_fee_usd: Number(s.est_creator_fee_median_usd || s.est_creator_fee_bonding || 0)
+    });
+  }
+
+  // Build day skeletons (Day 1..normDays in target timezone)
+  const baseLocalMs = Math.floor((now + tzOffsetMin * 60000) / 86400000) * 86400000;
+  const dayBuckets = [];
+  for (let d = 0; d < normDays; d++) {
+    const dayLocalMs = baseLocalMs + d * 86400000;
+    const dObj = new Date(dayLocalMs);
+    const dateKey = dObj.toISOString().slice(0, 10);
+    const dow = dObj.getUTCDay();
+    const weekday = dayNames[dow];
+    let candidates = [];
+
+    if (d < 3 && forecastByDate.has(dateKey)) {
+      candidates = forecastByDate.get(dateKey);
+    } else {
+      // Extrapolate Days 4..N (or uncovered days) from strongest non-trap weekday/all-day cells
+      const dowHours = dayHourMatrix[dow]?.hours || [];
+      for (let h = 0; h < 24; h++) {
+        const hourStartUtcMs = dayLocalMs + h * 3600000 - tzOffsetMin * 60000;
+        if (hourStartUtcMs <= now) continue;
+        const utcH = new Date(hourStartUtcMs).getUTCHours();
+        const dayCell = dowHours[h] || null;
+        const allCell = allHourly.find(m => m.hour === utcH) || null;
+        if (dayCell?.is_outlier_trap || dayCell?.devPumpedTrap || allCell?.is_outlier_trap || allCell?.devPumpedTrap) {
+          continue;
+        }
+        const useDay = Boolean(dayCell && Number(dayCell.launches || 0) >= 5);
+        const src = useDay ? dayCell : (allCell || dayCell || {});
+        candidates.push({
+          hourStartUtcMs,
+          localHour: h,
+          source: 'extrapolated_7d',
+          score: Math.max(0, Number(src.score || 0)),
+          grade: src.grade || 'D',
+          breakout_rate_pct: Number(src.breakout_rate || 0),
+          graduation_rate_pct: Number(src.migration_rate || 0),
+          median_vol_usd: Math.round(Number(src.median_vol || 0)),
+          est_creator_fee_usd: Number(src.est_creator_fee_usd ?? src.est_creator_fee_bonding ?? 0)
+        });
+      }
+      // Keep strongest non-trap windows (up to 16 best hours per extrapolated day)
+      candidates.sort((a, b) => (b.score - a.score) || (a.localHour - b.localHour));
+      if (candidates.length > 16) candidates = candidates.slice(0, 16);
+    }
+
+    // Last-resort safeguard only if every single hour in a test/empty DB was flagged as a trap
+    if (candidates.length === 0) {
+      for (let h = 0; h < 24; h++) {
+        const hourStartUtcMs = dayLocalMs + h * 3600000 - tzOffsetMin * 60000;
+        if (hourStartUtcMs <= now) continue;
+        if (candidates.length < 4) {
+          candidates.push({
+            hourStartUtcMs,
+            localHour: h,
+            source: 'fallback_open',
+            score: 0,
+            grade: 'D',
+            breakout_rate_pct: 0,
+            graduation_rate_pct: 0,
+            median_vol_usd: 0,
+            est_creator_fee_usd: 0
+          });
+        }
+      }
+    }
+
+    dayBuckets.push({
+      day_number: d + 1,
+      date: dateKey,
+      weekday,
+      source: d < 3 && forecastByDate.has(dateKey) ? 'forecast_72h' : 'extrapolated_7d',
+      candidates: candidates.sort((a, b) => a.hourStartUtcMs - b.hourStartUtcMs)
+    });
+  }
+
+  // Allocate exact target coins across days proportional to each day's clean-hour strength
+  const nonEmptyDays = dayBuckets.filter(d => d.candidates.length > 0);
+  const dayWeights = dayBuckets.map(d => {
+    if (d.candidates.length === 0) return 0;
+    return d.candidates.reduce((sum, c) => sum + Math.max(10, c.score), 0);
+  });
+  const dailyTargets = allocateLargestRemainder(dayWeights, nonEmptyDays.length > 0 ? normTarget : 0);
+
+  const daysOut = dayBuckets.map((d, idx) => {
+    const targetCoins = dailyTargets[idx];
+    const hourWeights = d.candidates.map(c => Math.max(10, c.score));
+    // Allocate coins to hours (largest remainder); if target > candidates.length, sub-slots split evenly within each hour
+    const hourCounts = allocateLargestRemainder(hourWeights, targetCoins);
+    const slots = [];
+    for (let hi = 0; hi < d.candidates.length; hi++) {
+      const k = hourCounts[hi];
+      if (k <= 0) continue;
+      const c = d.candidates[hi];
+      // Emit ONLY the non-overlapping sub-slots (never emit a duplicate parent full-hour slot)
+      for (let si = 0; si < k; si++) {
+        const startOffsetMin = Math.floor((si * 60) / k);
+        const endOffsetMin = Math.floor(((si + 1) * 60) / k) - 1;
+        const startTotalMin = c.localHour * 60 + startOffsetMin;
+        const endTotalMin = c.localHour * 60 + endOffsetMin;
+        const slotIso = new Date(c.hourStartUtcMs + startOffsetMin * 60000).toISOString();
+        slots.push({
+          slot_iso: slotIso,
+          scheduled_at: slotIso,
+          launch_date: d.date,
+          local_hour: c.localHour,
+          sub_slot_index: si + 1,
+          sub_slot_total: k,
+          time_window: formatSubSlotLabel(startTotalMin, endTotalMin, validTz),
+          source: c.source,
+          score: Math.round(c.score),
+          grade: c.grade,
+          breakout_rate_pct: c.breakout_rate_pct,
+          graduation_rate_pct: c.graduation_rate_pct,
+          median_vol_usd: c.median_vol_usd,
+          est_creator_fee_usd: Math.round(c.est_creator_fee_usd * 100) / 100,
+          outlier_trap: false,
+          dev_pumped_trap: false,
+          status: 'clean',
+          ai_reason: `Plan ${c.grade} (${Math.round(c.score)}/100) · Brk ${c.breakout_rate_pct}% · Grad ${c.graduation_rate_pct}% · Med $${c.median_vol_usd}`
+        });
+      }
+    }
+    slots.sort((a, b) => Date.parse(a.slot_iso) - Date.parse(b.slot_iso));
+    return {
+      day_number: d.day_number,
+      date: d.date,
+      weekday: d.weekday,
+      source: d.source,
+      target_coins: slots.length,
+      slots
+    };
+  });
+
+  const wd = analytics.winner_dna || {};
+  return {
+    generated_at: new Date(now).toISOString(),
+    tz: validTz,
+    days_count: normDays,
+    target_coins: daysOut.reduce((sum, d) => sum + d.target_coins, 0),
+    devCohort: normCohort,
+    devBuyCoveragePct: analytics.devBuyCoveragePct ?? readiness.devBuyCoveragePct ?? 0,
+    readiness: {
+      score: readiness.score,
+      verdict: readiness.verdict,
+      verdict_label: readiness.verdict_label,
+      takeaway: readiness.takeaway
+    },
+    data_window: readiness.data_window || null,
+    winner_dna: {
+      graduation_rate_pct: Number(analytics.summary?.migration_rate_pct || 0),
+      graduated_count: Number(wd.graduated_count || 0),
+      median_duration_min: Math.round(Number(wd.graduated_median_duration_sec || 0) / 60),
+      x_and_website_pct: Number(wd.graduated_socials?.any_social_pct || wd.graduated_socials?.website_pct || 0),
+      twitter_pct: Number(wd.graduated_socials?.twitter_pct || 0),
+      website_pct: Number(wd.graduated_socials?.website_pct || 0),
+      fee_ladder: wd.fee_ladder || { median_active_usd: 0, top25_runner_usd: 0, graduated_pumpswap_usd: 0 },
+      rules: { kill_min: '5–8m', wrap_min: '25m' }
+    },
+    avoided_traps: [...trapMap.values()],
+    days: daysOut
+  };
+}
+
+function getCachedLaunchBarPlan(params) {
+  const key = `plan|d=${params.days}|t=${params.target}|c=${params.devCohort}|tz=${params.tz}`;
+  const now = Date.now();
+  const cached = PLAN_CACHE.get(key);
+  if (cached && cached.expiresAt > now) return cached.data;
+  if (cached) PLAN_CACHE.delete(key);
+  const data = buildLaunchBarPlan(params);
+  if (PLAN_CACHE.size >= PLAN_CACHE_MAX_ENTRIES) {
+    for (const [k, v] of PLAN_CACHE) {
+      if (v.expiresAt <= now) PLAN_CACHE.delete(k);
+    }
+    if (PLAN_CACHE.size >= PLAN_CACHE_MAX_ENTRIES) PLAN_CACHE.delete(PLAN_CACHE.keys().next().value);
+  }
+  PLAN_CACHE.set(key, { data, expiresAt: now + PLAN_CACHE_TTL_MS });
+  return data;
+}
+
+function renderPlanPageHtml() {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>LaunchBar — 100-Coin / 7-Day Launch Plan</title>
+<style>
+  :root{--bg:#090d16;--card:#0f172a;--card2:#131d33;--border:#1e293b;--text:#f1f5f9;--muted:#94a3b8;--green:#10b981;--cyan:#38bdf8;--amber:#f59e0b;--red:#f87171}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:13.5px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:18px 16px 48px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+  .header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+  .title{font-size:19px;font-weight:800;letter-spacing:-0.02em;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;border:1px solid var(--border);background:var(--card2);color:var(--text)}
+  .pill.safe{background:rgba(16,185,129,.14);border-color:rgba(16,185,129,.4);color:#34d399}
+  .pill.caution{background:rgba(245,158,11,.14);border-color:rgba(245,158,11,.4);color:#fbbf24}
+  .pill.wait{background:rgba(248,113,113,.14);border-color:rgba(248,113,113,.4);color:#f87171}
+  .pill.info{background:rgba(56,189,248,.12);border-color:rgba(56,189,248,.35);color:#38bdf8}
+  button{background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 12px;font-size:12px;font-weight:600;cursor:pointer;transition:.15s}
+  button:hover{border-color:#334155;background:#1a2742}
+  button.primary{background:rgba(16,185,129,.18);border-color:rgba(16,185,129,.45);color:#34d399}
+  button.primary:hover{background:rgba(16,185,129,.28)}
+  button.active{background:#10b981;border-color:#10b981;color:#052e22}
+  .actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .dna{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;margin-bottom:14px}
+  .dna .k{font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.05em;text-transform:uppercase}
+  .dna .v{font-size:15px;font-weight:800;margin-top:3px;font-variant-numeric:tabular-nums}
+  .dna .s{font-size:11px;color:var(--muted);margin-top:2px}
+  .days{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+  .day-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+  .tbl-wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;min-width:680px}
+  th{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--border)}
+  td{padding:9px 10px;border-bottom:1px solid rgba(30,41,59,.65);vertical-align:middle}
+  tr:last-child td{border-bottom:none}
+  .grade{display:inline-flex;align-items:center;gap:4px;font-weight:800;font-size:11.5px;padding:2px 7px;border-radius:6px;background:rgba(16,185,129,.14);color:#34d399}
+  .grade.b{background:rgba(56,189,248,.14);color:#38bdf8}.grade.c{background:rgba(245,158,11,.14);color:#fbbf24}.grade.d{background:rgba(148,163,184,.14);color:#94a3b8}
+  .unlock{max-width:380px;margin:12vh auto;padding:24px}
+  input[type=password],input[type=text]{width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:13px;margin:10px 0}
+  .err{color:var(--red);font-size:12px;min-height:18px;margin-bottom:6px}
+  .toast{position:fixed;bottom:18px;right:18px;background:#0f172a;border:1px solid rgba(16,185,129,.5);color:#f1f5f9;padding:10px 14px;border-radius:10px;font-size:12px;font-weight:600;display:none;z-index:99}
+  details summary{cursor:pointer;color:var(--amber);font-weight:700;font-size:12px}
+  .trap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;margin-top:10px}
+  .trap-item{background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.28);border-radius:8px;padding:8px 10px;font-size:11.5px}
+</style>
+</head>
+<body>
+<div id="unlockView" class="wrap" style="display:none">
+  <div class="card unlock">
+    <div class="title" style="font-size:17px">LaunchBar Plan <span class="pill info">Private</span></div>
+    <p style="color:var(--muted);font-size:12px;margin:6px 0 10px">Enter your <code>X-LaunchBar-Key</code> once. Saved locally in this browser.</p>
+    <form id="unlockForm">
+      <input id="keyInput" type="password" placeholder="X-LaunchBar-Key" autocomplete="current-password" autofocus required />
+      <div id="unlockErr" class="err"></div>
+      <button type="submit" class="primary" style="width:100%;padding:9px">Unlock 100-Coin Plan</button>
+    </form>
+  </div>
+</div>
+
+<div id="appView" class="wrap" style="display:none">
+  <div class="header">
+    <div>
+      <div class="title">
+        <span id="planTitle">100 coins / 7 days</span>
+        <span id="verdictPill" class="pill">—</span>
+        <span id="cohortPill" class="pill info">Micro ≤0.5 SOL</span>
+      </div>
+      <div id="planMeta" style="color:var(--muted);font-size:11.5px;margin-top:3px">Loading live data…</div>
+    </div>
+    <div class="actions">
+      <button id="refreshBtn">Refresh</button>
+      <button id="lockBtn">Lock</button>
+    </div>
+  </div>
+
+  <div id="dnaStrip" class="dna"></div>
+  <div id="dayTabs" class="days"></div>
+  <div id="planDays"></div>
+  <div id="trapsBox" class="card" style="margin-top:14px;display:none"></div>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+const KEY_STORAGE = 'launchbar_plan_key';
+let planData = null;
+let activeDay = 'all';
+
+const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const money = (n) => { const v = Number(n || 0); return v >= 1000 ? '$' + (v/1000).toFixed(1) + 'K' : '$' + Math.round(v); };
+const toast = (msg) => { const el = document.getElementById('toast'); el.textContent = msg; el.style.display = 'block'; clearTimeout(window._t); window._t = setTimeout(() => el.style.display = 'none', 3200); };
+const getKey = () => localStorage.getItem(KEY_STORAGE) || '';
+
+async function fetchPlan() {
+  const key = getKey();
+  if (!key) { showUnlock(''); return; }
+  const res = await fetch('/api/launchbar/plan?days=7&target=100&devCohort=micro&tz=Asia/Dubai', {
+    headers: { 'X-LaunchBar-Key': key }
+  });
+  if (res.status === 401 || res.status === 403) {
+    localStorage.removeItem(KEY_STORAGE);
+    showUnlock('Invalid or expired X-LaunchBar-Key.');
+    return;
+  }
+  if (!res.ok) { toast('Failed to load plan (HTTP ' + res.status + ')'); return; }
+  planData = await res.json();
+  document.getElementById('unlockView').style.display = 'none';
+  document.getElementById('appView').style.display = 'block';
+  renderPlan();
+}
+
+function showUnlock(err) {
+  document.getElementById('appView').style.display = 'none';
+  document.getElementById('unlockView').style.display = 'block';
+  document.getElementById('unlockErr').textContent = err || '';
+}
+
+function gradeCls(g) {
+  const u = String(g || '').toUpperCase();
+  if (u.startsWith('A')) return '';
+  if (u.startsWith('B')) return 'b';
+  if (u.startsWith('C')) return 'c';
+  return 'd';
+}
+
+function renderPlan() {
+  const p = planData;
+  if (!p) return;
+  document.getElementById('planTitle').textContent = p.target_coins + ' coins / ' + p.days_count + ' days';
+  const v = String(p.readiness?.verdict || 'WAIT').toUpperCase();
+  const vp = document.getElementById('verdictPill');
+  vp.textContent = v + ' · ' + (p.readiness?.score ?? 0) + '/100';
+  vp.className = 'pill ' + (v === 'SAFE' || v === 'GO' ? 'safe' : (v === 'CAUTION' ? 'caution' : 'wait'));
+  const dw = p.data_window;
+  document.getElementById('planMeta').textContent = (p.tz || 'Asia/Dubai') + ' · Dev-buy coverage ' + (p.devBuyCoveragePct ?? 0) + '%' + (dw ? ' · ' + dw.lookback + ' (' + dw.sample_tokens + ' tokens, ' + dw.days_covered + 'd)' : '') + ' · Updated ' + new Date(p.generated_at).toLocaleTimeString();
+
+  const dna = p.winner_dna || {};
+  const fee = dna.fee_ladder || {};
+  document.getElementById('dnaStrip').innerHTML = [
+    ['Micro-Dev Grad %', (dna.graduation_rate_pct ?? 0) + '%', (dna.graduated_count ?? 0) + ' graduated (7d)'],
+    ['Creator Fee Ladder', money(fee.median_active_usd) + ' / ' + money(fee.top25_runner_usd) + ' / ' + money(fee.graduated_pumpswap_usd), 'Med / p75 / Grad'],
+    ['X + Website Filter', (dna.x_and_website_pct ?? 0) + '%', 'X ' + (dna.twitter_pct ?? 0) + '% · Web ' + (dna.website_pct ?? 0) + '%'],
+    ['Duration Median', (dna.median_duration_min ?? 0) + 'm', 'Graduated streams'],
+    ['Execution Rules', '5–8m kill · 25m wrap', 'Cut dead flow early']
+  ].map(([k, val, s]) => '<div class="card"><div class="k">' + esc(k) + '</div><div class="v">' + esc(val) + '</div><div class="s">' + esc(s) + '</div></div>').join('');
+
+  const trapCnt = (p.avoided_traps || []).length;
+  const tabHtml = p.days.map(d => '<button data-day="' + esc(d.date) + '" class="' + (activeDay === d.date ? 'active' : '') + '">Day ' + d.day_number + ' · ' + esc(d.weekday) + ' (' + d.target_coins + ')</button>').join('')
+    + '<button data-day="all" class="' + (activeDay === 'all' ? 'active' : '') + '">All ' + p.days_count + ' Days (' + p.target_coins + ')</button>'
+    + (trapCnt > 0 ? '<span class="pill caution">' + trapCnt + ' trap' + (trapCnt === 1 ? '' : 's') + ' avoided</span>' : '');
+  const dt = document.getElementById('dayTabs');
+  dt.innerHTML = tabHtml;
+  dt.querySelectorAll('button[data-day]').forEach(btn => btn.onclick = () => { activeDay = btn.dataset.day; renderPlan(); });
+
+  const shownDays = activeDay === 'all' ? p.days : p.days.filter(d => d.date === activeDay);
+  const pd = document.getElementById('planDays');
+  pd.innerHTML = shownDays.map(d => {
+    const rows = d.slots.map(s => '<tr>'
+      + '<td style="font-family:ui-monospace,monospace;font-weight:700;white-space:nowrap">' + esc(s.time_window) + (s.sub_slot_total > 1 ? ' <span style="color:var(--muted);font-size:10px">(' + s.sub_slot_index + '/' + s.sub_slot_total + ')</span>' : '') + '</td>'
+      + '<td><span class="grade ' + gradeCls(s.grade) + '">' + esc(s.grade) + ' ' + s.score + '</span></td>'
+      + '<td>' + s.breakout_rate_pct + '%</td>'
+      + '<td>' + s.graduation_rate_pct + '%</td>'
+      + '<td>' + money(s.median_vol_usd) + '</td>'
+      + '<td>' + money(s.est_creator_fee_usd) + '</td>'
+      + '<td><span class="pill safe">Clean</span> <span style="color:var(--muted);font-size:10.5px">' + (s.source === 'forecast_72h' ? '72h live' : '7d avg') + '</span></td>'
+      + '</tr>').join('');
+    return '<div class="card" style="margin-bottom:12px">'
+      + '<div class="day-head"><div><strong>Day ' + d.day_number + ' — ' + esc(d.weekday) + ' ' + esc(d.date) + '</strong> <span style="color:var(--muted);font-size:12px">· ' + d.target_coins + ' coins · ' + (d.source === 'forecast_72h' ? 'Live 72h forecast' : 'Extrapolated 7d pattern') + '</span></div>'
+      + '<button class="primary send-day" data-date="' + esc(d.date) + '">Send Day to LaunchBar</button></div>'
+      + '<div class="tbl-wrap"><table><thead><tr><th>Dubai Time (GST)</th><th>Grade / Score</th><th>Breakout</th><th>Grad</th><th>Med Vol</th><th>Est Fee</th><th>Status</th></tr></thead><tbody>'
+      + (rows || '<tr><td colspan="7" style="color:var(--muted)">No remaining future slots today.</td></tr>')
+      + '</tbody></table></div></div>';
+  }).join('');
+  pd.querySelectorAll('.send-day').forEach(btn => btn.onclick = () => sendDayToLaunchBar(btn.dataset.date, btn));
+
+  const tb = document.getElementById('trapsBox');
+  if (trapCnt > 0) {
+    tb.style.display = 'block';
+    tb.innerHTML = '<details><summary>Avoided Trap Hours (' + trapCnt + ' excluded)</summary><div class="trap-grid">'
+      + p.avoided_traps.map(t => '<div class="trap-item"><strong>' + esc((t.weekday ? t.weekday + ' ' : '') + t.local_label) + '</strong> · <span style="color:#fbbf24">' + esc(t.type) + '</span><div style="color:var(--muted);margin-top:2px">' + esc(t.reason) + '</div></div>').join('')
+      + '</div></details>';
+  } else { tb.style.display = 'none'; }
+}
+
+async function sendDayToLaunchBar(dateKey, btn) {
+  const day = planData?.days?.find(d => d.date === dateKey);
+  if (!day) return;
+  const key = getKey();
+  btn.disabled = true;
+  const origLabel = btn.textContent;
+  btn.textContent = 'Sending…';
+  try {
+    const gRes = await fetch('/api/launchbar/state', { headers: { 'X-LaunchBar-Key': key } });
+    if (!gRes.ok) throw new Error('GET state HTTP ' + gRes.status);
+    const state = await gRes.json();
+    const existing = Array.isArray(state.launches) ? state.launches : [];
+    const seenIso = new Set(existing.map(s => String(s.slot_iso || s.scheduled_at || '')).filter(Boolean));
+    const usedNums = new Set(existing.filter(s => s.launch_date === dateKey).map(s => Number(s.slot_number || 0)).filter(n => n > 0));
+    let nextNum = 1;
+    const takeNum = () => { while (usedNums.has(nextNum)) nextNum++; usedNums.add(nextNum); return nextNum++; };
+
+    const nowMs = Date.now();
+    let added = 0, skipped = 0;
+    const toAdd = [];
+    for (const s of day.slots) {
+      const ms = Date.parse(s.slot_iso);
+      if (!Number.isFinite(ms) || ms <= nowMs || seenIso.has(s.slot_iso)) { skipped++; continue; }
+      seenIso.add(s.slot_iso);
+      toAdd.push({
+        id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + '-' + added)).toUpperCase(),
+        launch_date: dateKey,
+        slot_number: takeNum(),
+        time_window: s.time_window,
+        status: 'pending',
+        ticker: '', coin_name: '', website_url: '', x_url: '', telegram_url: '',
+        description_text: '', image_filename: '', cover_image_filename: '',
+        persona: 1, account: '', wallet_label: '', mint_address: '',
+        market_cap_usd: 0, is_graduated: false, creator_rewards_usd: 0, dev_profit_usd: 0,
+        is_current: false, alarm_enabled: true, project_id: '',
+        ai_score: s.score, ai_reason: s.ai_reason,
+        volume_usd: 0, net_pnl_usd: 0, notes: '',
+        started_at: null, scheduled_at: s.slot_iso, slot_iso: s.slot_iso
+      });
+      added++;
+    }
+    if (added === 0) { toast('No new future slots to send (' + skipped + ' past/existing skipped).'); return; }
+    const nextState = { ...state, launches: [...existing, ...toAdd], updated_at: new Date().toISOString() };
+    const pRes = await fetch('/api/launchbar/state', {
+      method: 'PUT',
+      headers: { 'X-LaunchBar-Key': key, 'Content-Type': 'application/json' },
+      body: JSON.stringify(nextState)
+    });
+    if (!pRes.ok) throw new Error('PUT state HTTP ' + pRes.status);
+    toast('Sent ' + added + ' slot' + (added === 1 ? '' : 's') + ' for ' + dateKey + (skipped ? ' (' + skipped + ' skipped)' : ''));
+  } catch (e) {
+    toast('Sync failed: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = origLabel;
+  }
+}
+
+document.getElementById('unlockForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const k = document.getElementById('keyInput').value.trim();
+  if (!k) return;
+  localStorage.setItem(KEY_STORAGE, k);
+  await fetchPlan();
+};
+document.getElementById('refreshBtn').onclick = fetchPlan;
+document.getElementById('lockBtn').onclick = () => { localStorage.removeItem(KEY_STORAGE); planData = null; document.getElementById('keyInput').value = ''; showUnlock(''); };
+fetchPlan();
+</script>
+</body>
+</html>`;
+}
 const LAUNCHBAR_ASSET_NAME_RE = /^[a-zA-Z0-9._-]{1,120}$/;
 const LAUNCHBAR_IMAGE_TYPES = {
   '.png': 'image/png',
@@ -1299,6 +1888,14 @@ const server = createServer(async (req, res) => {
   const isLaunchBarAuthorized = req.method === 'GET' && LAUNCHBAR_ALLOWED_PATHS.has(pathname) && hasValidLaunchBarKey(req);
   const rawPathForGate = String(req.url || '').split('?')[0];
   const isLaunchBarStoragePath = rawPathForGate === '/api/launchbar' || rawPathForGate.startsWith('/api/launchbar/');
+  const reqHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim().split(':')[0].toLowerCase();
+  const isLaunchBarHost = reqHost === 'launchbar.dorkstargames.com' || reqHost === 'localhost' || reqHost === '127.0.0.1';
+
+  // Scoped web dashboard: GET /plan served only on LaunchBar host (never alters pumplive.dorkstargames.com)
+  if (rawPathForGate === '/plan' && req.method === 'GET' && isLaunchBarHost) {
+    res.writeHead(200, applySecurityHeaders({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }));
+    return res.end(renderPlanPageHtml());
+  }
 
   // Global SITE_PASSWORD gate (no-op when SITE_PASSWORD is unset)
   if (isSiteAuthEnabled() && !isLaunchBarAuthorized && !isLaunchBarStoragePath) {
@@ -1437,6 +2034,23 @@ const server = createServer(async (req, res) => {
         }
       }
       return sendJson(res, 405, { error: 'Method Not Allowed' });
+    }
+
+    if (rawReqPath === '/api/launchbar/plan') {
+      if (req.method !== 'GET') {
+        return sendJson(res, 405, { error: 'Method Not Allowed' });
+      }
+      try {
+        const plan = getCachedLaunchBarPlan({
+          days: parsedUrl.searchParams.get('days') || 7,
+          target: parsedUrl.searchParams.get('target') || 100,
+          devCohort: parsedUrl.searchParams.get('devCohort') || 'micro',
+          tz: parsedUrl.searchParams.get('tz') || 'Asia/Dubai'
+        });
+        return sendJson(res, 200, plan);
+      } catch (err) {
+        return sendJson(res, 500, { error: err.message });
+      }
     }
 
     if (rawReqPath === '/api/launchbar/autopilot/run-now') {
