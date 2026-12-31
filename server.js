@@ -907,7 +907,7 @@ function renderPlanPageHtml() {
   body[data-mood="caution"]{--mood:rgba(245,158,11,.08)}
   body[data-mood="wait"]{--mood:rgba(239,68,68,.08)}
   .num{font-variant-numeric:tabular-nums}
-  .wrap{width:100%;max-width:1440px;margin:0 auto;padding:14px 20px 32px}
+  .wrap{width:100%;max-width:1800px;margin:0 auto;padding:14px 24px 32px}
   .glass{
     background:var(--glass);
     backdrop-filter:blur(12px);
@@ -926,7 +926,7 @@ function renderPlanPageHtml() {
     margin-bottom:0;
   }
   .topbar-inner{
-    width:100%;max-width:1440px;margin:0 auto;padding:9px 20px;
+    width:100%;max-width:1800px;margin:0 auto;padding:10px 24px;
     display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
   }
   .brand{display:flex;align-items:center;gap:10px;min-width:0}
@@ -994,7 +994,7 @@ function renderPlanPageHtml() {
 
   /* Full-width 3-card overview strip */
   .overview-row{
-    display:grid;grid-template-columns:1.2fr 1fr 1.2fr;gap:12px;
+    display:grid;grid-template-columns:1.15fr 0.95fr 1.4fr;gap:12px;
     align-items:stretch;margin-bottom:12px;
   }
   .side-card{padding:11px 14px;display:flex;flex-direction:column;justify-content:space-between;min-width:0}
@@ -1042,14 +1042,10 @@ function renderPlanPageHtml() {
   .seg button.active{background:rgba(16,185,129,.22);color:var(--green-hi)}
 
   /* Day cards & compact table rows */
-  .days-grid-all{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
-  .days-grid-all .day-card{margin-bottom:0}
+  .days-grid-all{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+  .days-grid-all .day-card{margin-bottom:0;align-self:start;height:auto}
   .days-grid-all .day-card:last-child:nth-child(odd){grid-column:1 / -1}
-  .days-grid-all table{min-width:650px}
-  .days-grid-all th,.days-grid-all td{padding:6px 8px}
-  .days-grid-all th:first-child,.days-grid-all td:first-child{padding-left:12px}
-  .days-grid-all th:last-child,.days-grid-all td:last-child{padding-right:12px}
-  .day-card{margin-bottom:10px;overflow:hidden;padding:0}
+  .day-card{margin-bottom:12px;overflow:hidden;padding:0;height:auto}
   .day-card:last-child{margin-bottom:0}
   .day-head{
     display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;
@@ -1059,25 +1055,26 @@ function renderPlanPageHtml() {
   .day-title{font-size:13.5px;font-weight:800;letter-spacing:-.01em;color:var(--text)}
   .day-sub{font-size:11px;color:var(--muted);margin-left:6px;font-variant-numeric:tabular-nums}
   .tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
-  table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;min-width:680px}
+  table{width:100%;table-layout:auto;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
   th{
     font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;
-    color:var(--muted);text-align:left;padding:8px 14px;
+    color:var(--muted);text-align:left;padding:8px 12px;
     border-bottom:1px solid var(--hairline);background:rgba(5,8,15,.26);white-space:nowrap;
   }
   tbody tr{transition:background .1s ease}
   tbody tr:hover{background:rgba(148,163,184,.045)}
-  td{padding:8px 14px;border-bottom:1px solid rgba(148,163,184,.065);vertical-align:middle;font-size:12px;line-height:1.25}
-  th:first-child,td:first-child{padding-left:14px}
-  th:last-child,td:last-child{padding-right:14px;text-align:right}
-  th.r,td.r{text-align:right}
-  th.st-col,td.st-col{padding-left:14px}
+  td{padding:8px 12px;border-bottom:1px solid rgba(148,163,184,.065);vertical-align:middle;font-size:12px;line-height:1.25;white-space:nowrap}
+  th.col-time,td.col-time{min-width:215px;padding-left:14px}
+  th.col-grade,td.col-grade{min-width:82px}
+  th.col-num,td.col-num{text-align:right;min-width:60px}
+  th.st-col,td.st-col{min-width:105px;white-space:nowrap;padding-left:14px}
+  th.col-act,td.col-act{min-width:86px;padding-right:14px;text-align:right}
   tbody tr:last-child td{border-bottom:none}
   tr.next-slot{background:rgba(16,185,129,.06)}
   tr.next-slot td:first-child{box-shadow:inset 2px 0 0 #10b981}
-  .time-cell{display:flex;align-items:center;gap:6px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;font-size:12px;white-space:nowrap;color:var(--text)}
+  .time-cell{display:inline-flex;align-items:center;gap:6px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;font-size:11.5px;white-space:nowrap;color:var(--text)}
   .next-dot{width:6px;height:6px;border-radius:999px;background:#10b981;animation:pulse 1.9s infinite;flex-shrink:0}
-  .pair-mark{display:inline-flex;align-items:center;gap:3px;font-size:9px;font-weight:700;padding:1px 4px;border-radius:4px;background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.22);color:var(--cyan)}
+  .pair-mark{display:inline-flex;align-items:center;font-size:9px;font-weight:700;padding:1px 4px;border-radius:4px;background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.22);color:var(--cyan);line-height:1.2}
   .pair-conn{color:var(--cyan);opacity:.7;font-size:10.5px;width:9px;display:inline-block;text-align:center}
   .grade{display:inline-flex;align-items:center;gap:4px;font-weight:800;font-size:10.5px;padding:2px 8px;border-radius:999px;white-space:nowrap;letter-spacing:.01em}
   .grade.aplus{background:linear-gradient(135deg,rgba(16,185,129,.26),rgba(52,211,153,.12));border:1px solid rgba(52,211,153,.4);color:#6ee7b7}
@@ -1086,7 +1083,7 @@ function renderPlanPageHtml() {
   .grade.c{background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3);color:var(--amber-hi)}
   .grade.d{background:rgba(100,116,139,.13);border:1px solid rgba(100,116,139,.25);color:var(--secondary)}
   .hi{color:var(--green-hi);font-weight:700}.lo{color:var(--muted)}
-  .src-tag{font-size:10px;color:var(--muted);margin-left:5px}
+  .src-tag{font-size:10px;color:var(--muted);margin-left:6px;white-space:nowrap}
 
   /* Avoided Traps Card (compact 2x2 grid showing all traps) */
   .traps-card{padding:0;overflow:hidden;margin:0;display:flex;flex-direction:column;min-width:0}
@@ -1099,17 +1096,17 @@ function renderPlanPageHtml() {
   }
   .traps-card details summary::-webkit-details-marker{display:none}
   .traps-card details[open] summary{border-bottom:1px solid var(--hairline)}
-  .trap-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px 10px;align-content:start}
+  .trap-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:8px 10px;align-content:start}
   .trap-grid.scrollable{max-height:190px;overflow-y:auto}
   .trap-item{
     background:rgba(15,23,42,.66);
     border:1px solid var(--hairline);
-    border-radius:7px;padding:6px 8px;font-size:10.5px;line-height:1.25;min-width:0;
+    border-radius:7px;padding:6px 9px;font-size:10.5px;line-height:1.3;min-width:0;
   }
-  .trap-head{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:2px}
-  .trap-head strong{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+  .trap-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:2px;flex-wrap:wrap}
+  .trap-head strong{font-size:10.5px;white-space:nowrap;color:var(--text)}
   .trap-head .pill{font-size:8.5px;padding:1px 5px;flex-shrink:0}
-  .trap-reason{color:var(--secondary);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .trap-reason{color:var(--secondary);font-size:10px;line-height:1.25}
 
   /* Unlock card */
   .unlock-wrap{min-height:92vh;display:grid;place-items:center;padding:24px 16px}
@@ -1129,7 +1126,8 @@ function renderPlanPageHtml() {
     box-shadow:0 12px 32px rgba(0,0,0,.45);display:none;
   }
 
-  @media (max-width:1279px){.days-grid-all{grid-template-columns:minmax(0,1fr)}}
+  @media (max-width:1519px){.days-grid-all{grid-template-columns:minmax(0,1fr)}}
+  @media (max-width:1320px){.trap-grid{grid-template-columns:minmax(0,1fr)}}
   @media (max-width:1024px){
     .dna{grid-template-columns:repeat(3,minmax(0,1fr))}
     .overview-row{grid-template-columns:minmax(0,1fr)}
@@ -1394,22 +1392,22 @@ function renderPlan() {
       const volLo = s.median_vol_usd < 100;
       const conn = s.sub_slot_total > 1 ? '<span class="pair-conn">' + (s.sub_slot_index === 1 ? '┌' : (s.sub_slot_index === s.sub_slot_total ? '└' : '│')) + '</span>' : '';
       return '<tr class="' + (isNext ? 'next-slot' : '') + '">'
-        + '<td><div class="time-cell">' + conn + (isNext ? '<span class="next-dot"></span>' : '') + '<span>' + esc(s.time_window) + '</span>'
+        + '<td class="col-time"><div class="time-cell">' + conn + (isNext ? '<span class="next-dot"></span>' : '') + '<span>' + esc(s.time_window) + '</span>'
         + (s.sub_slot_total > 1 ? '<span class="pair-mark">' + s.sub_slot_index + '/' + s.sub_slot_total + '</span>' : '')
         + (isNext ? '<span class="pill safe" style="font-size:9px;padding:1px 6px">NEXT</span>' : '') + '</div></td>'
-        + '<td><span class="grade ' + gradeCls(s.grade) + '">' + esc(s.grade) + ' ' + s.score + '</span></td>'
-        + '<td class="r ' + (brkHi ? 'hi' : (brkLo ? 'lo' : '')) + '">' + s.breakout_rate_pct + '%</td>'
-        + '<td class="r ' + (s.graduation_rate_pct >= 10 ? 'hi' : (s.graduation_rate_pct <= 0 ? 'lo' : '')) + '">' + s.graduation_rate_pct + '%</td>'
-        + '<td class="r ' + (volHi ? 'hi' : (volLo ? 'lo' : '')) + '">' + money(s.median_vol_usd) + '</td>'
-        + '<td class="r" title="' + esc(s.fee_tooltip || 'Base fee on med vol (0.30%)') + '">' + feeMoney(s.est_creator_fee_usd) + '</td>'
+        + '<td class="col-grade"><span class="grade ' + gradeCls(s.grade) + '">' + esc(s.grade) + ' ' + s.score + '</span></td>'
+        + '<td class="col-num ' + (brkHi ? 'hi' : (brkLo ? 'lo' : '')) + '">' + s.breakout_rate_pct + '%</td>'
+        + '<td class="col-num ' + (s.graduation_rate_pct >= 10 ? 'hi' : (s.graduation_rate_pct <= 0 ? 'lo' : '')) + '">' + s.graduation_rate_pct + '%</td>'
+        + '<td class="col-num ' + (volHi ? 'hi' : (volLo ? 'lo' : '')) + '">' + money(s.median_vol_usd) + '</td>'
+        + '<td class="col-num" title="' + esc(s.fee_tooltip || 'Base fee on med vol (0.30%)') + '">' + feeMoney(s.est_creator_fee_usd) + '</td>'
         + '<td class="st-col"><span class="pill safe">Clean</span><span class="src-tag">' + (s.source === 'forecast_72h' ? '72h live' : '7d avg') + '</span></td>'
-        + '<td><button type="button" class="mini add-slot ' + (isAdded ? 'added' : 'primary') + '" data-date="' + esc(d.date) + '" data-iso="' + esc(s.slot_iso) + '" ' + (isAdded ? 'disabled' : '') + '>' + (isAdded ? 'Added ✓' : '+ Add') + '</button></td>'
+        + '<td class="col-act"><button type="button" class="mini add-slot ' + (isAdded ? 'added' : 'primary') + '" data-date="' + esc(d.date) + '" data-iso="' + esc(s.slot_iso) + '" ' + (isAdded ? 'disabled' : '') + '>' + (isAdded ? 'Added ✓' : '+ Add') + '</button></td>'
         + '</tr>';
     }).join('');
     return '<article class="glass day-card">'
       + '<div class="day-head"><div><span class="day-title">Day ' + d.day_number + ' — ' + esc(d.weekday) + ' ' + esc(d.date) + '</span><span class="day-sub">· ' + d.target_coins + ' coins · ' + (d.source === 'forecast_72h' ? 'Live 72h forecast' : 'Extrapolated 7d pattern') + '</span></div>'
       + '<button type="button" class="primary send-day" data-date="' + esc(d.date) + '">Send Day to LaunchBar</button></div>'
-      + '<div class="tbl-wrap"><table><colgroup><col style="width:23%"><col style="width:11%"><col style="width:10%"><col style="width:9%"><col style="width:11%"><col style="width:10%"><col style="width:15%"><col style="width:11%"></colgroup><thead><tr><th>Dubai Time (GST)</th><th>Grade / Score</th><th class="r">Breakout</th><th class="r">Grad</th><th class="r">Med Vol</th><th class="r">Est Fee</th><th class="st-col">Status</th><th>Action</th></tr></thead><tbody>'
+      + '<div class="tbl-wrap"><table><thead><tr><th class="col-time">Dubai Time (GST)</th><th class="col-grade">Grade / Score</th><th class="col-num">Breakout</th><th class="col-num">Grad</th><th class="col-num">Med Vol</th><th class="col-num">Est Fee</th><th class="st-col">Status</th><th class="col-act">Action</th></tr></thead><tbody>'
       + (rows || '<tr><td colspan="8" style="color:var(--muted);padding:14px">No remaining future slots today.</td></tr>')
       + '</tbody></table></div></article>';
   }).join('');
@@ -1422,7 +1420,8 @@ function renderPlan() {
     tb.innerHTML = '<details open><summary><span>Avoided Trap Hours</span><span class="pill caution">' + trapCnt + ' excluded</span></summary><div class="trap-grid' + (trapCnt > 4 ? ' scrollable' : '') + '">'
       + p.avoided_traps.map(t => {
           const isDev = t.type === 'DEV_PUMPED' || t.type === 'BOTH';
-          return '<div class="trap-item" title="' + esc(t.reason) + '"><div class="trap-head"><strong>' + esc(fmtTrapTime(t)) + '</strong><span class="pill ' + (isDev ? 'wait' : 'caution') + '">' + esc(t.type) + '</span></div><div class="trap-reason">' + esc(t.reason) + '</div></div>';
+          const badge = t.type === 'OUTLIER_TRAP' ? 'OUTLIER' : (t.type === 'DEV_PUMPED' ? 'DEV PUMP' : t.type);
+          return '<div class="trap-item"><div class="trap-head"><strong>' + esc(fmtTrapTime(t)) + '</strong><span class="pill ' + (isDev ? 'wait' : 'caution') + '">' + esc(badge) + '</span></div><div class="trap-reason">' + esc(t.reason) + '</div></div>';
         }).join('')
       + '</div></details>';
   } else { tb.style.display = 'none'; }
