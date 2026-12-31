@@ -873,10 +873,10 @@ function renderPlanPageHtml() {
 <style>
   :root{
     --bg:#05080f;
-    --glass:rgba(15,23,42,.68);
-    --glass-strong:rgba(11,18,32,.84);
-    --hairline:rgba(148,163,184,.10);
-    --hairline-hi:rgba(148,163,184,.18);
+    --glass:rgba(15,23,42,.70);
+    --glass-strong:rgba(11,18,32,.86);
+    --hairline:rgba(148,163,184,.12);
+    --hairline-hi:rgba(148,163,184,.22);
     --text:#f8fafc;
     --secondary:#94a3b8;
     --muted:#64748b;
@@ -907,26 +907,26 @@ function renderPlanPageHtml() {
   body[data-mood="caution"]{--mood:rgba(245,158,11,.08)}
   body[data-mood="wait"]{--mood:rgba(239,68,68,.08)}
   .num{font-variant-numeric:tabular-nums}
-  .wrap{width:100%;max-width:1800px;margin:0 auto;padding:14px 24px 32px}
+  .wrap{width:100%;max-width:1680px;margin:0 auto;padding:14px 20px 36px}
   .glass{
     background:var(--glass);
     backdrop-filter:blur(12px);
     -webkit-backdrop-filter:blur(12px);
     border:1px solid var(--hairline);
     border-radius:12px;
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.035), 0 8px 24px rgba(0,0,0,.24);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.04), 0 8px 24px rgba(0,0,0,.26);
   }
   /* Sticky frosted header */
   .topbar{
     position:sticky;top:0;z-index:40;
-    background:rgba(5,8,15,.82);
+    background:rgba(5,8,15,.84);
     backdrop-filter:blur(16px);
     -webkit-backdrop-filter:blur(16px);
     border-bottom:1px solid var(--hairline);
     margin-bottom:0;
   }
   .topbar-inner{
-    width:100%;max-width:1800px;margin:0 auto;padding:10px 24px;
+    width:100%;max-width:1680px;margin:0 auto;padding:10px 20px;
     display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
   }
   .brand{display:flex;align-items:center;gap:10px;min-width:0}
@@ -994,7 +994,7 @@ function renderPlanPageHtml() {
 
   /* Full-width 3-card overview strip */
   .overview-row{
-    display:grid;grid-template-columns:1.15fr 0.95fr 1.4fr;gap:12px;
+    display:grid;grid-template-columns:1.15fr 1fr 1.25fr;gap:12px;
     align-items:stretch;margin-bottom:12px;
   }
   .side-card{padding:11px 14px;display:flex;flex-direction:column;justify-content:space-between;min-width:0}
@@ -1009,14 +1009,17 @@ function renderPlanPageHtml() {
   .alloc-card{padding:11px 14px 10px;margin:0;display:flex;flex-direction:column;justify-content:space-between;min-width:0}
   .alloc-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;flex-wrap:wrap}
   .alloc-title{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-  .alloc-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;flex:1;min-height:92px}
+  .alloc-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;flex:1;min-height:102px}
   .alloc-col{
-    display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;
+    display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;
     height:100%;padding:0;border:none;background:transparent;border-radius:7px;cursor:pointer;transform:none;
+    transition:opacity .15s ease;
   }
-  .alloc-col:hover{background:rgba(148,163,184,.055);transform:none}
-  .alloc-col.selected .alloc-bar-wrap{outline:1.5px solid rgba(52,211,153,.7);outline-offset:1px}
-  .alloc-bar-wrap{width:100%;max-width:46px;height:76px;border-radius:6px;background:rgba(148,163,184,.07);display:flex;align-items:flex-end;overflow:hidden}
+  .alloc-grid.has-sel .alloc-col:not(.selected){opacity:.48}
+  .alloc-col:hover{background:rgba(148,163,184,.055);transform:none;opacity:1 !important}
+  .alloc-col.selected .alloc-bar-wrap{outline:1.5px solid rgba(52,211,153,.85);outline-offset:1px;box-shadow:0 0 14px rgba(16,185,129,.28)}
+  .alloc-count{font-size:9.5px;font-weight:800;color:var(--text);font-variant-numeric:tabular-nums;line-height:1}
+  .alloc-bar-wrap{width:100%;max-width:46px;height:68px;border-radius:6px;background:rgba(148,163,184,.07);display:flex;align-items:flex-end;overflow:hidden}
   .alloc-bar{width:100%;border-radius:5px 5px 1px 1px;transition:height .2s ease}
   .alloc-bar.hi{background:linear-gradient(180deg,#34d399,#059669)}
   .alloc-bar.mid{background:linear-gradient(180deg,#2dd4bf,#0d9488)}
@@ -1025,34 +1028,37 @@ function renderPlanPageHtml() {
   .alloc-col.selected .alloc-lbl{color:var(--green-hi)}
 
   /* Day switcher toolbar */
-  .days{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+  .days{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;align-items:center;justify-content:space-between}
+  .days-left,.controls-right{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
   .chip{
     padding:5px 10px;font-size:11px;font-weight:600;border-radius:999px;
     background:rgba(15,23,42,.62);border:1px solid var(--hairline);color:var(--secondary);
   }
   .chip.active{
-    background:rgba(16,185,129,.16);border-color:rgba(52,211,153,.48);color:var(--green-hi);
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.06);
+    background:rgba(16,185,129,.16);border-color:rgba(52,211,153,.55);color:var(--green-hi);
+    box-shadow:0 0 12px rgba(16,185,129,.16),inset 0 1px 0 rgba(255,255,255,.06);
   }
   .pill-btn{cursor:pointer;padding:5px 10px;border-radius:999px;font-size:11px;font-weight:700}
   .pill-btn:hover{filter:brightness(1.14);transform:translateY(-1px)}
-  .seg{display:inline-flex;border:1px solid var(--hairline);border-radius:999px;overflow:hidden;margin-left:auto;background:rgba(15,23,42,.7)}
-  .seg button{border:none;border-radius:0;padding:5px 11px;font-size:11px;background:transparent;color:var(--secondary);transform:none}
+  .seg{display:inline-flex;border:1px solid var(--hairline);border-radius:999px;overflow:hidden;background:rgba(15,23,42,.7)}
+  .seg button{border:none;border-radius:0;padding:5px 10px;font-size:11px;background:transparent;color:var(--secondary);transform:none;white-space:nowrap}
   .seg button+button{border-left:1px solid var(--hairline)}
   .seg button.active{background:rgba(16,185,129,.22);color:var(--green-hi)}
 
-  /* Day cards & compact table rows */
-  .days-grid-all{display:flex;flex-direction:column;gap:14px}
-  .days-grid-all .day-card{margin-bottom:0}
-  .day-card{margin-bottom:12px;overflow:hidden;padding:0;height:auto}
-  .day-card:last-child{margin-bottom:0}
+  /* Day cards & compact table rows (single full-width vertical column) */
+  .days-stack{display:flex;flex-direction:column;gap:12px}
+  .day-card{margin:0;overflow:hidden;padding:0;height:auto}
   .day-head{
     display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;
-    padding:9px 14px;border-bottom:1px solid var(--hairline);
-    background:linear-gradient(180deg,rgba(255,255,255,.02),transparent);
+    padding:10px 14px;background:linear-gradient(180deg,rgba(255,255,255,.025),transparent);
+    cursor:pointer;user-select:none;
   }
+  .day-head.open{border-bottom:1px solid var(--hairline)}
+  .day-head:hover{background:rgba(148,163,184,.045)}
+  .day-head-left{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+  .chev{font-size:11px;color:var(--secondary);width:12px;text-align:center;flex-shrink:0}
   .day-title{font-size:13.5px;font-weight:800;letter-spacing:-.01em;color:var(--text)}
-  .day-sub{font-size:11px;color:var(--muted);margin-left:6px;font-variant-numeric:tabular-nums}
+  .day-sub{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
   .tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
   table{width:100%;table-layout:auto;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
   th{
@@ -1069,11 +1075,15 @@ function renderPlanPageHtml() {
   th.st-col,td.st-col{min-width:105px;white-space:nowrap;padding-left:14px}
   th.col-act,td.col-act{min-width:86px;padding-right:14px;text-align:right}
   tbody tr:last-child td{border-bottom:none}
-  tr.next-slot{background:rgba(16,185,129,.06)}
-  tr.next-slot td:first-child{box-shadow:inset 2px 0 0 #10b981}
+  tr.next-slot{background:rgba(16,185,129,.07)}
+  tr.next-slot td:first-child{box-shadow:inset 2px 0 0 #10b981, inset 12px 0 18px -12px rgba(16,185,129,.45)}
+  tr.next-flash{animation:rowFlash 1.2s ease}
+  .traps-card.trap-flash{animation:trapFlash 1.2s ease}
+  @keyframes rowFlash{0%,100%{background:rgba(16,185,129,.07)}40%{background:rgba(16,185,129,.22)}}
+  @keyframes trapFlash{0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 8px 24px rgba(0,0,0,.26)}40%{box-shadow:0 0 0 1px rgba(245,158,11,.65),0 0 22px rgba(245,158,11,.22)}}
   .time-cell{display:inline-flex;align-items:center;gap:6px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;font-size:11.5px;white-space:nowrap;color:var(--text)}
   .next-dot{width:6px;height:6px;border-radius:999px;background:#10b981;animation:pulse 1.9s infinite;flex-shrink:0}
-  .pair-mark{display:inline-flex;align-items:center;font-size:9px;font-weight:700;padding:1px 4px;border-radius:4px;background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.22);color:var(--cyan);line-height:1.2}
+  .pair-mark{display:inline-flex;align-items:center;font-size:9px;font-weight:700;padding:1px 4px;border-radius:4px;background:rgba(148,163,184,.12);border:1px solid rgba(148,163,184,.24);color:var(--secondary);line-height:1.2}
   .pair-conn{color:var(--cyan);opacity:.7;font-size:10.5px;width:9px;display:inline-block;text-align:center}
   .grade{display:inline-flex;align-items:center;gap:4px;font-weight:800;font-size:10.5px;padding:2px 8px;border-radius:999px;white-space:nowrap;letter-spacing:.01em}
   .grade.aplus{background:linear-gradient(135deg,rgba(16,185,129,.26),rgba(52,211,153,.12));border:1px solid rgba(52,211,153,.4);color:#6ee7b7}
@@ -1171,12 +1181,14 @@ function renderPlanPageHtml() {
           <div class="title-row">
             <span id="planTitle" class="title">100-Coin Plan</span>
             <span id="cohortPill" class="pill info">Micro ≤0.5 SOL</span>
+            <span id="launchedPill" class="pill safe">Launched: 0 / 100</span>
+            <span id="verdictPill" class="pill verdict-pill">—</span>
           </div>
           <div id="planMeta" class="meta">Loading live data…</div>
         </div>
       </div>
       <div class="header-right">
-        <span id="verdictPill" class="pill verdict-pill">—</span>
+        <button id="jumpNextBtn" type="button">→ Jump to Next</button>
         <button id="refreshBtn" type="button"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span>Refresh</span></button>
         <button id="lockBtn" type="button">Lock</button>
       </div>
@@ -1190,8 +1202,8 @@ function renderPlanPageHtml() {
       <section id="shiftSummary" class="glass side-card" style="display:none"></section>
       <section id="trapsBox" class="glass traps-card" style="display:none"></section>
     </section>
-    <nav id="dayTabs" class="days" aria-label="Day filter and sort"></nav>
-    <section id="planDays"></section>
+    <nav id="dayTabs" class="days" aria-label="Day filter and controls"></nav>
+    <section id="planDays" class="days-stack"></section>
   </main>
 </div>
 <div id="toast" class="toast"></div>
@@ -1200,8 +1212,13 @@ function renderPlanPageHtml() {
 const KEY_STORAGE = 'launchbar_plan_key';
 let planData = null;
 let activeDay = null;
+let expandedDays = new Set();
+let hasInitExpand = false;
 let sortMode = 'time';
+let gradeFilter = 'all';
+let feeMode = 'base';
 let existingSlotIsos = new Set();
+let stateStats = { done: 0, live: 0, planned: 0 };
 
 const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const money = (n) => { const v = Number(n || 0); return v >= 1000 ? '$' + (v/1000).toFixed(1) + 'K' : '$' + Math.round(v); };
@@ -1216,6 +1233,31 @@ const feeMoney = (n) => {
 const toast = (msg) => { const el = document.getElementById('toast'); el.textContent = msg; el.style.display = 'block'; clearTimeout(window._t); window._t = setTimeout(() => el.style.display = 'none', 3200); };
 const getKey = () => localStorage.getItem(KEY_STORAGE) || '';
 
+function calcStateStats(list) {
+  let done = 0, live = 0, planned = 0;
+  for (const s of list) {
+    if (s.status === 'done') done++;
+    else if (s.status === 'live') live++;
+    else planned++;
+  }
+  return { done, live, planned };
+}
+
+function avgGradeLabel(score) {
+  const n = Number(score || 0);
+  if (n >= 80) return 'A+';
+  if (n >= 70) return 'A';
+  if (n >= 58) return 'B';
+  if (n >= 45) return 'C';
+  return 'D';
+}
+
+function slotFeeValue(s, gradFeeUsd) {
+  const base = Number(s.est_creator_fee_usd || 0);
+  if (feeMode === 'ev') return base + (Number(s.graduation_rate_pct || 0) / 100) * gradFeeUsd;
+  return base;
+}
+
 async function fetchExistingStateIsos(key) {
   try {
     const r = await fetch('/api/launchbar/state', { headers: { 'X-LaunchBar-Key': key } });
@@ -1223,6 +1265,7 @@ async function fetchExistingStateIsos(key) {
     const st = await r.json();
     const list = Array.isArray(st.launches) ? st.launches : [];
     existingSlotIsos = new Set(list.map(s => String(s.slot_iso || s.scheduled_at || '')).filter(Boolean));
+    stateStats = calcStateStats(list);
   } catch {}
 }
 
@@ -1283,7 +1326,15 @@ function renderPlan() {
   if (!activeDay || (activeDay !== 'all' && !p.days.some(d => d.date === activeDay))) {
     activeDay = p.days[0]?.date || 'all';
   }
+  if (!hasInitExpand && p.days.length) {
+    expandedDays = new Set([p.days[0].date]);
+    hasInitExpand = true;
+  }
   document.getElementById('planTitle').textContent = p.target_coins + '-Coin Plan';
+  const launchedCount = stateStats.done + stateStats.live;
+  const lp = document.getElementById('launchedPill');
+  lp.textContent = 'Launched: ' + launchedCount + ' / ' + p.target_coins;
+  lp.title = 'Done: ' + stateStats.done + ' · Live: ' + stateStats.live + ' · Planned: ' + stateStats.planned;
   const v = String(p.readiness?.verdict || 'WAIT').toUpperCase();
   const mood = (v === 'SAFE' || v === 'GO') ? 'safe' : (v === 'CAUTION' ? 'caution' : 'wait');
   document.body.dataset.mood = mood;
@@ -1292,7 +1343,7 @@ function renderPlan() {
   vp.className = 'pill verdict-pill ' + mood;
 
   const dw = p.data_window;
-  document.getElementById('planMeta').textContent = p.days_count + ' days · ' + (p.tz || 'Asia/Dubai') + ' · Dev-buy coverage ' + (p.devBuyCoveragePct ?? 0) + '%' + (dw ? ' · ' + dw.lookback + ' (' + dw.sample_tokens + ' tokens)' : '') + ' · Synced ' + new Date(p.generated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  document.getElementById('planMeta').textContent = p.days_count + ' days · ' + (p.tz || 'Asia/Dubai') + ' · Dev-buy coverage ' + (p.devBuyCoveragePct ?? 0) + '%' + (dw ? ' · ' + dw.lookback + ' (' + dw.sample_tokens + ' tokens)' : '') + ' · synced ' + new Date(p.generated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
   const dna = p.winner_dna || {};
   const fee = dna.fee_ladder || {};
@@ -1312,75 +1363,107 @@ function renderPlan() {
     + '<div class="glass kpi" style="--accent:#38bdf8"><div class="k">Duration Median</div><div class="v">' + esc((dna.median_duration_min ?? 0) + 'm') + '</div><div class="s">Graduated streams</div></div>'
     + '<div class="glass kpi" style="--accent:var(--amber)"><div class="k">Execution Rules</div><div class="v" style="font-size:17px">5–8m kill</div><div class="s">25m wrap · cut dead flow</div></div>';
 
-  // 7-bar daily allocation mini strip (sidebar)
+  // 7-bar daily allocation rhythm
   const allocEl = document.getElementById('allocStrip');
   const maxDayCoins = Math.max(1, ...p.days.map(d => d.target_coins || 0));
-  allocEl.style.display = 'block';
+  allocEl.style.display = 'flex';
   allocEl.innerHTML = '<div class="alloc-head"><span class="alloc-title">Weekly Allocation Rhythm</span><span class="meta" style="margin:0">' + p.target_coins + ' coins</span></div>'
-    + '<div class="alloc-grid" style="grid-template-columns:repeat(' + p.days.length + ',minmax(0,1fr))">'
+    + '<div class="alloc-grid ' + (activeDay !== 'all' ? 'has-sel' : '') + '" style="grid-template-columns:repeat(' + p.days.length + ',minmax(0,1fr))">'
     + p.days.map(d => {
         const avgSc = d.slots.length ? d.slots.reduce((a, s) => a + Number(s.score || 0), 0) / d.slots.length : 0;
+        const dFees = d.slots.reduce((a, s) => a + slotFeeValue(s, gradFee), 0);
         const pct = d.target_coins > 0 ? Math.max(14, Math.round((d.target_coins / maxDayCoins) * 100)) : 4;
         const barCls = avgSc >= 75 ? 'hi' : (avgSc >= 60 ? 'mid' : 'lo');
-        return '<button type="button" class="alloc-col ' + (activeDay === d.date ? 'selected' : '') + '" data-day="' + esc(d.date) + '" title="Day ' + d.day_number + ' (' + esc(d.weekday) + '): ' + d.target_coins + ' coins · avg score ' + Math.round(avgSc) + '">'
+        const tip = 'Day ' + d.day_number + ' (' + d.weekday + ') · ' + d.target_coins + ' coins · Avg ' + avgGradeLabel(avgSc) + ' (' + Math.round(avgSc) + ') · Est. ' + (feeMode === 'ev' ? '+Grad EV ' : 'Base Fees ') + feeMoney(dFees);
+        return '<button type="button" class="alloc-col ' + (activeDay === d.date ? 'selected' : '') + '" data-day="' + esc(d.date) + '" title="' + esc(tip) + '">'
+          + '<span class="alloc-count">' + d.target_coins + '</span>'
           + '<div class="alloc-bar-wrap"><div class="alloc-bar ' + barCls + '" style="height:' + pct + '%"></div></div>'
           + '<span class="alloc-lbl">' + esc(d.weekday) + ' ' + d.target_coins + '</span></button>';
       }).join('')
     + '</div>';
   allocEl.querySelectorAll('button[data-day]').forEach(btn => btn.onclick = () => {
-    activeDay = activeDay === btn.dataset.day ? 'all' : btn.dataset.day;
+    activeDay = btn.dataset.day;
+    expandedDays = new Set([btn.dataset.day]);
     renderPlan();
   });
 
-  // Shift summary / selected day stats (sidebar)
-  const shownDays = activeDay === 'all' ? p.days : p.days.filter(d => d.date === activeDay);
-  const sumSlots = shownDays.flatMap(d => d.slots || []);
-  const sumCoins = shownDays.reduce((a, d) => a + Number(d.target_coins || 0), 0);
+  // Shift summary synced to selected day (or all days)
+  const focusDays = activeDay === 'all' ? p.days : p.days.filter(d => d.date === activeDay);
+  const sumSlots = focusDays.flatMap(d => d.slots || []);
+  const sumCoins = focusDays.reduce((a, d) => a + Number(d.target_coins || 0), 0);
   const sumAvg = sumSlots.length ? Math.round(sumSlots.reduce((a, s) => a + Number(s.score || 0), 0) / sumSlots.length) : 0;
   const sumPrime = sumSlots.filter(s => { const g = String(s.grade || '').toUpperCase(); return g === 'A' || g === 'A+'; }).length;
-  const sumFees = sumSlots.reduce((a, s) => a + Number(s.est_creator_fee_usd || 0), 0);
-  const quickDay = activeDay === 'all' ? p.days[0] : shownDays[0];
+  const sumFees = sumSlots.reduce((a, s) => a + slotFeeValue(s, gradFee), 0);
+  const quickDay = activeDay === 'all' ? p.days[0] : focusDays[0];
   const ssEl = document.getElementById('shiftSummary');
-  ssEl.style.display = 'block';
+  ssEl.style.display = 'flex';
   ssEl.innerHTML = '<div class="side-head"><span class="alloc-title">Shift Summary</span><span class="pill info">' + (activeDay === 'all' ? 'All ' + p.days_count + ' Days' : ('Day ' + quickDay.day_number + ' · ' + esc(quickDay.weekday))) + '</span></div>'
     + '<div class="sum-grid">'
     + '<div class="sum-cell"><div class="sum-k">Coins</div><div class="sum-v">' + sumCoins + '</div></div>'
     + '<div class="sum-cell"><div class="sum-k">Avg Score</div><div class="sum-v">' + sumAvg + '</div></div>'
     + '<div class="sum-cell"><div class="sum-k">A / A+ Count</div><div class="sum-v" style="color:var(--green-hi)">' + sumPrime + '</div></div>'
-    + '<div class="sum-cell"><div class="sum-k">Est. Base Fees</div><div class="sum-v">' + esc(feeMoney(sumFees)) + '</div></div>'
+    + '<div class="sum-cell"><div class="sum-k">' + (feeMode === 'ev' ? 'Est. +Grad EV' : 'Est. Base Fees') + '</div><div class="sum-v">' + esc(feeMoney(sumFees)) + '</div></div>'
     + '</div>'
-    + (quickDay ? '<div><button type="button" class="primary send-day" id="sideSendDay" style="width:100%" data-date="' + esc(quickDay.date) + '">Send Day ' + quickDay.day_number + ' to LaunchBar</button>' + (activeDay === 'all' ? '<div class="side-note">Next batch · ' + quickDay.target_coins + ' coin' + (quickDay.target_coins === 1 ? '' : 's') + '</div>' : '') + '</div>' : '');
+    + (quickDay ? '<div><button type="button" class="primary send-day" id="sideSendDay" style="width:100%" data-date="' + esc(quickDay.date) + '">Send Day ' + quickDay.day_number + ' to LaunchBar</button><div class="side-note">Next batch · ' + quickDay.target_coins + ' coin' + (quickDay.target_coins === 1 ? '' : 's') + '</div></div>' : '');
   const sideSendBtn = document.getElementById('sideSendDay');
   if (sideSendBtn) sideSendBtn.onclick = () => sendSlotsToLaunchBar(sideSendBtn.dataset.date, null, sideSendBtn);
 
-  // Day switcher + sort + clickable traps pill
+  // Filter & control toolbar
   const trapCnt = (p.avoided_traps || []).length;
-  const tabHtml = p.days.map(d => '<button type="button" class="chip ' + (activeDay === d.date ? 'active' : '') + '" data-day="' + esc(d.date) + '">Day ' + d.day_number + ' · ' + esc(d.weekday) + ' <span style="opacity:.7">' + d.target_coins + '</span></button>').join('')
+  const dt = document.getElementById('dayTabs');
+  dt.innerHTML = '<div class="days-left">'
+    + p.days.map(d => '<button type="button" class="chip ' + (activeDay === d.date ? 'active' : '') + '" data-day="' + esc(d.date) + '">Day ' + d.day_number + ' · ' + esc(d.weekday) + ' <span style="opacity:.7">' + d.target_coins + '</span></button>').join('')
     + '<button type="button" class="chip ' + (activeDay === 'all' ? 'active' : '') + '" data-day="all">All ' + p.days_count + ' Days <span style="opacity:.7">' + p.target_coins + '</span></button>'
     + (trapCnt > 0 ? '<button id="trapJumpBtn" type="button" class="pill caution pill-btn">' + trapCnt + ' trap' + (trapCnt === 1 ? '' : 's') + ' avoided ↓</button>' : '')
-    + '<div class="seg" role="group" aria-label="Sort slots"><button type="button" data-sort="time" class="' + (sortMode === 'time' ? 'active' : '') + '">Time</button><button type="button" data-sort="score" class="' + (sortMode === 'score' ? 'active' : '') + '">Score</button></div>';
-  const dt = document.getElementById('dayTabs');
-  dt.innerHTML = tabHtml;
-  dt.querySelectorAll('button[data-day]').forEach(btn => btn.onclick = () => { activeDay = btn.dataset.day; renderPlan(); });
+    + '</div><div class="controls-right">'
+    + '<div class="seg" role="group" aria-label="Sort slots"><button type="button" data-sort="time" class="' + (sortMode === 'time' ? 'active' : '') + '">Time</button><button type="button" data-sort="score" class="' + (sortMode === 'score' ? 'active' : '') + '">Score</button></div>'
+    + '<div class="seg" role="group" aria-label="Grade filter"><button type="button" data-grade="all" class="' + (gradeFilter === 'all' ? 'active' : '') + '">All</button><button type="button" data-grade="aplus" class="' + (gradeFilter === 'aplus' ? 'active' : '') + '">A+ Only</button></div>'
+    + '<div class="seg" role="group" aria-label="Fee mode"><button type="button" data-fee="base" class="' + (feeMode === 'base' ? 'active' : '') + '">Base</button><button type="button" data-fee="ev" class="' + (feeMode === 'ev' ? 'active' : '') + '">+Grad EV</button></div>'
+    + '</div>';
+  dt.querySelectorAll('button[data-day]').forEach(btn => btn.onclick = () => {
+    activeDay = btn.dataset.day;
+    expandedDays = activeDay === 'all' ? new Set(p.days.map(d => d.date)) : new Set([activeDay]);
+    renderPlan();
+  });
   dt.querySelectorAll('button[data-sort]').forEach(btn => btn.onclick = () => { sortMode = btn.dataset.sort; renderPlan(); });
+  dt.querySelectorAll('button[data-grade]').forEach(btn => btn.onclick = () => { gradeFilter = btn.dataset.grade; renderPlan(); });
+  dt.querySelectorAll('button[data-fee]').forEach(btn => btn.onclick = () => { feeMode = btn.dataset.fee; renderPlan(); });
   const trapJump = document.getElementById('trapJumpBtn');
   if (trapJump) trapJump.onclick = () => {
     const tbEl = document.getElementById('trapsBox');
     const det = tbEl?.querySelector('details');
     if (det) det.open = true;
-    tbEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    tbEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    tbEl?.classList.remove('trap-flash');
+    void tbEl?.offsetWidth;
+    tbEl?.classList.add('trap-flash');
   };
 
   const nowMs = Date.now();
-  const day1 = p.days[0];
-  const nextSlotIso = day1 ? (day1.slots.filter(s => Date.parse(s.slot_iso) > nowMs).sort((a, b) => Date.parse(a.slot_iso) - Date.parse(b.slot_iso))[0]?.slot_iso || null) : null;
+  const nextInfo = p.days.flatMap(d => d.slots.map(s => ({ date: d.date, slot_iso: s.slot_iso })))
+    .filter(x => Date.parse(x.slot_iso) > nowMs)
+    .sort((a, b) => Date.parse(a.slot_iso) - Date.parse(b.slot_iso))[0] || null;
+  const nextSlotIso = nextInfo?.slot_iso || null;
 
+  // Render all 7 days in a single full-width collapsible vertical stack
   const pd = document.getElementById('planDays');
-  pd.classList.toggle('days-grid-all', activeDay === 'all');
-  pd.innerHTML = shownDays.map(d => {
+  pd.className = 'days-stack';
+  pd.innerHTML = p.days.map(d => {
+    const isOpen = expandedDays.has(d.date);
+    const filteredSlots = gradeFilter === 'aplus'
+      ? d.slots.filter(s => String(s.grade || '').toUpperCase() === 'A+' || Number(s.score || 0) >= 80)
+      : d.slots;
+    const headHtml = '<div class="day-head ' + (isOpen ? 'open' : '') + '" data-toggle-day="' + esc(d.date) + '">'
+      + '<div class="day-head-left"><span class="chev">' + (isOpen ? '▾' : '▸') + '</span><span class="day-title">Day ' + d.day_number + ' — ' + esc(d.weekday) + ' ' + esc(d.date) + '</span><span class="day-sub">· ' + d.target_coins + ' coins · ' + (d.source === 'forecast_72h' ? 'Live 72h forecast' : 'Extrapolated 7d pattern') + (gradeFilter === 'aplus' ? (' · ' + filteredSlots.length + ' A+') : '') + '</span></div>'
+      + (isOpen
+        ? '<button type="button" class="primary send-day" data-date="' + esc(d.date) + '">Send Day ' + d.day_number + ' to LaunchBar</button>'
+        : '<span class="pill">+' + d.target_coins + ' coin' + (d.target_coins === 1 ? '' : 's') + '</span>')
+      + '</div>';
+    if (!isOpen) return '<article class="glass day-card">' + headHtml + '</article>';
+
     const orderedSlots = sortMode === 'score'
-      ? [...d.slots].sort((a, b) => (b.score - a.score) || (Date.parse(a.slot_iso) - Date.parse(b.slot_iso)))
-      : [...d.slots].sort((a, b) => Date.parse(a.slot_iso) - Date.parse(b.slot_iso));
+      ? [...filteredSlots].sort((a, b) => (b.score - a.score) || (Date.parse(a.slot_iso) - Date.parse(b.slot_iso)))
+      : [...filteredSlots].sort((a, b) => Date.parse(a.slot_iso) - Date.parse(b.slot_iso));
     const rows = orderedSlots.map(s => {
       const isNext = s.slot_iso === nextSlotIso;
       const isAdded = existingSlotIsos.has(s.slot_iso);
@@ -1388,6 +1471,10 @@ function renderPlan() {
       const brkLo = s.breakout_rate_pct <= 0;
       const volHi = s.median_vol_usd >= 1000;
       const volLo = s.median_vol_usd < 100;
+      const feeVal = slotFeeValue(s, gradFee);
+      const feeTip = feeMode === 'ev'
+        ? ('Base ' + feeMoney(s.est_creator_fee_usd) + ' + (' + s.graduation_rate_pct + '% × ' + feeMoney(gradFee) + ' grad fee)')
+        : (s.fee_tooltip || 'Base fee on med vol (0.30%)');
       const conn = s.sub_slot_total > 1 ? '<span class="pair-conn">' + (s.sub_slot_index === 1 ? '┌' : (s.sub_slot_index === s.sub_slot_total ? '└' : '│')) + '</span>' : '';
       return '<tr class="' + (isNext ? 'next-slot' : '') + '">'
         + '<td class="col-time"><div class="time-cell">' + conn + (isNext ? '<span class="next-dot"></span>' : '') + '<span>' + esc(s.time_window) + '</span>'
@@ -1397,19 +1484,24 @@ function renderPlan() {
         + '<td class="col-num ' + (brkHi ? 'hi' : (brkLo ? 'lo' : '')) + '">' + s.breakout_rate_pct + '%</td>'
         + '<td class="col-num ' + (s.graduation_rate_pct >= 10 ? 'hi' : (s.graduation_rate_pct <= 0 ? 'lo' : '')) + '">' + s.graduation_rate_pct + '%</td>'
         + '<td class="col-num ' + (volHi ? 'hi' : (volLo ? 'lo' : '')) + '">' + money(s.median_vol_usd) + '</td>'
-        + '<td class="col-num" title="' + esc(s.fee_tooltip || 'Base fee on med vol (0.30%)') + '">' + feeMoney(s.est_creator_fee_usd) + '</td>'
+        + '<td class="col-num" title="' + esc(feeTip) + '">' + feeMoney(feeVal) + '</td>'
         + '<td class="st-col"><span class="pill safe">Clean</span><span class="src-tag">' + (s.source === 'forecast_72h' ? '72h live' : '7d avg') + '</span></td>'
         + '<td class="col-act"><button type="button" class="mini add-slot ' + (isAdded ? 'added' : 'primary') + '" data-date="' + esc(d.date) + '" data-iso="' + esc(s.slot_iso) + '" ' + (isAdded ? 'disabled' : '') + '>' + (isAdded ? 'Added ✓' : '+ Add') + '</button></td>'
         + '</tr>';
     }).join('');
-    return '<article class="glass day-card">'
-      + '<div class="day-head"><div><span class="day-title">Day ' + d.day_number + ' — ' + esc(d.weekday) + ' ' + esc(d.date) + '</span><span class="day-sub">· ' + d.target_coins + ' coins · ' + (d.source === 'forecast_72h' ? 'Live 72h forecast' : 'Extrapolated 7d pattern') + '</span></div>'
-      + '<button type="button" class="primary send-day" data-date="' + esc(d.date) + '">Send Day to LaunchBar</button></div>'
-      + '<div class="tbl-wrap"><table><thead><tr><th class="col-time">Dubai Time (GST)</th><th class="col-grade">Grade / Score</th><th class="col-num">Breakout</th><th class="col-num">Grad</th><th class="col-num">Med Vol</th><th class="col-num">Est Fee</th><th class="st-col">Status</th><th class="col-act">Action</th></tr></thead><tbody>'
-      + (rows || '<tr><td colspan="8" style="color:var(--muted);padding:14px">No remaining future slots today.</td></tr>')
+    return '<article class="glass day-card">' + headHtml
+      + '<div class="tbl-wrap"><table><thead><tr><th class="col-time">Dubai Time (GST)</th><th class="col-grade">Grade / Score</th><th class="col-num">Breakout</th><th class="col-num">Grad</th><th class="col-num">Med Vol</th><th class="col-num">' + (feeMode === 'ev' ? 'Est +EV' : 'Est Fee') + '</th><th class="st-col">Status</th><th class="col-act">Action</th></tr></thead><tbody>'
+      + (rows || '<tr><td colspan="8" style="color:var(--muted);padding:14px">' + (gradeFilter === 'aplus' ? 'No A+ / >=80 slots on this day.' : 'No remaining future slots today.') + '</td></tr>')
       + '</tbody></table></div></article>';
   }).join('');
-  pd.querySelectorAll('.send-day').forEach(btn => btn.onclick = () => sendSlotsToLaunchBar(btn.dataset.date, null, btn));
+  pd.querySelectorAll('.day-head[data-toggle-day]').forEach(hdr => hdr.onclick = (e) => {
+    if (e.target.closest('button')) return;
+    const dk = hdr.dataset.toggleDay;
+    if (expandedDays.has(dk)) expandedDays.delete(dk);
+    else { expandedDays.add(dk); activeDay = dk; }
+    renderPlan();
+  });
+  pd.querySelectorAll('.send-day').forEach(btn => btn.onclick = (e) => { e.stopPropagation(); sendSlotsToLaunchBar(btn.dataset.date, null, btn); });
   pd.querySelectorAll('.add-slot:not([disabled])').forEach(btn => btn.onclick = () => sendSlotsToLaunchBar(btn.dataset.date, btn.dataset.iso, btn));
 
   const tb = document.getElementById('trapsBox');
@@ -1470,6 +1562,7 @@ async function sendSlotsToLaunchBar(dateKey, onlyIso, btn) {
     }
     if (added === 0) {
       existingSlotIsos = seenIso;
+      stateStats = calcStateStats(existing);
       renderPlan();
       toast('No new future slots to send (' + skipped + ' past/existing skipped).');
       return;
@@ -1482,6 +1575,7 @@ async function sendSlotsToLaunchBar(dateKey, onlyIso, btn) {
     });
     if (!pRes.ok) throw new Error('PUT state HTTP ' + pRes.status);
     existingSlotIsos = seenIso;
+    stateStats = calcStateStats(nextState.launches);
     renderPlan();
     toast((onlyIso ? 'Added slot ' + targets[0].time_window : ('Sent ' + added + ' slot' + (added === 1 ? '' : 's') + ' for ' + dateKey + (skipped ? ' (' + skipped + ' skipped)' : ''))));
   } catch (e) {
@@ -1498,8 +1592,30 @@ document.getElementById('unlockForm').onsubmit = async (e) => {
   localStorage.setItem(KEY_STORAGE, k);
   await fetchPlan();
 };
+document.getElementById('jumpNextBtn').onclick = () => {
+  if (!planData?.days?.length) return;
+  const nowMs = Date.now();
+  const nextInfo = planData.days.flatMap(d => d.slots.map(s => ({ date: d.date, slot_iso: s.slot_iso })))
+    .filter(x => Date.parse(x.slot_iso) > nowMs)
+    .sort((a, b) => Date.parse(a.slot_iso) - Date.parse(b.slot_iso))[0] || null;
+  if (!nextInfo) { toast('No upcoming slots left in plan.'); return; }
+  expandedDays.add(nextInfo.date);
+  activeDay = nextInfo.date;
+  if (gradeFilter === 'aplus') {
+    const slot = planData.days.find(d => d.date === nextInfo.date)?.slots.find(s => s.slot_iso === nextInfo.slot_iso);
+    if (slot && String(slot.grade || '').toUpperCase() !== 'A+' && Number(slot.score || 0) < 80) gradeFilter = 'all';
+  }
+  renderPlan();
+  const row = document.querySelector('tr.next-slot');
+  if (row) {
+    row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    row.classList.remove('next-flash');
+    void row.offsetWidth;
+    row.classList.add('next-flash');
+  }
+};
 document.getElementById('refreshBtn').onclick = fetchPlan;
-document.getElementById('lockBtn').onclick = () => { localStorage.removeItem(KEY_STORAGE); planData = null; document.getElementById('keyInput').value = ''; showUnlock(''); };
+document.getElementById('lockBtn').onclick = () => { localStorage.removeItem(KEY_STORAGE); planData = null; hasInitExpand = false; document.getElementById('keyInput').value = ''; showUnlock(''); };
 fetchPlan();
 </script>
 </body>
