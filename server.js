@@ -1042,9 +1042,8 @@ function renderPlanPageHtml() {
   .seg button.active{background:rgba(16,185,129,.22);color:var(--green-hi)}
 
   /* Day cards & compact table rows */
-  .days-grid-all{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
-  .days-grid-all .day-card{margin-bottom:0;align-self:start;height:auto}
-  .days-grid-all .day-card:last-child:nth-child(odd){grid-column:1 / -1}
+  .days-grid-all{display:flex;flex-direction:column;gap:14px}
+  .days-grid-all .day-card{margin-bottom:0}
   .day-card{margin-bottom:12px;overflow:hidden;padding:0;height:auto}
   .day-card:last-child{margin-bottom:0}
   .day-head{
@@ -1126,7 +1125,6 @@ function renderPlanPageHtml() {
     box-shadow:0 12px 32px rgba(0,0,0,.45);display:none;
   }
 
-  @media (max-width:1519px){.days-grid-all{grid-template-columns:minmax(0,1fr)}}
   @media (max-width:1320px){.trap-grid{grid-template-columns:minmax(0,1fr)}}
   @media (max-width:1024px){
     .dna{grid-template-columns:repeat(3,minmax(0,1fr))}
