@@ -907,7 +907,7 @@ function renderPlanPageHtml() {
   body[data-mood="caution"]{--mood:rgba(245,158,11,.08)}
   body[data-mood="wait"]{--mood:rgba(239,68,68,.08)}
   .num{font-variant-numeric:tabular-nums}
-  .wrap{max-width:1220px;margin:0 auto;padding:0 18px 40px}
+  .wrap{width:100%;max-width:1560px;margin:0 auto;padding:14px 20px 32px}
   .glass{
     background:var(--glass);
     backdrop-filter:blur(12px);
@@ -923,10 +923,10 @@ function renderPlanPageHtml() {
     backdrop-filter:blur(16px);
     -webkit-backdrop-filter:blur(16px);
     border-bottom:1px solid var(--hairline);
-    margin-bottom:12px;
+    margin-bottom:0;
   }
   .topbar-inner{
-    max-width:1220px;margin:0 auto;padding:9px 18px;
+    width:100%;max-width:1560px;margin:0 auto;padding:9px 20px;
     display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
   }
   .brand{display:flex;align-items:center;gap:10px;min-width:0}
@@ -992,24 +992,34 @@ function renderPlanPageHtml() {
   .fee-dot{position:absolute;top:50%;width:7px;height:7px;border-radius:999px;background:#fff;border:1.5px solid var(--bg);transform:translate(-50%,-50%);box-shadow:0 0 6px rgba(255,255,255,.4)}
   .fee-legend{display:flex;justify-content:space-between;font-size:9px;color:var(--muted);margin-top:4px;line-height:1;font-variant-numeric:tabular-nums}
 
+  /* 2-column desktop cockpit */
+  .cockpit{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:12px;align-items:start}
+  .cockpit-main{min-width:0}
+  .cockpit-side{position:sticky;top:64px;display:flex;flex-direction:column;gap:12px;min-width:0}
+  .side-card{padding:11px 14px}
+  .side-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+  .sum-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
+  .sum-cell{background:rgba(5,8,15,.38);border:1px solid var(--hairline);border-radius:8px;padding:7px 10px}
+  .sum-k{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .sum-v{font-size:16px;font-weight:800;letter-spacing:-.02em;color:var(--text);margin-top:2px;font-variant-numeric:tabular-nums;line-height:1.15}
+
   /* 7-bar weekly allocation strip */
-  .alloc-card{padding:9px 14px 8px;margin-bottom:12px}
-  .alloc-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;gap:8px;flex-wrap:wrap}
+  .alloc-card{padding:11px 14px 10px;margin:0}
+  .alloc-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;flex-wrap:wrap}
   .alloc-title{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-  .alloc-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;align-items:end;height:52px}
+  .alloc-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;min-height:104px}
   .alloc-col{
-    display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;
+    display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;
     height:100%;padding:0;border:none;background:transparent;border-radius:7px;cursor:pointer;transform:none;
   }
   .alloc-col:hover{background:rgba(148,163,184,.055);transform:none}
   .alloc-col.selected .alloc-bar-wrap{outline:1.5px solid rgba(52,211,153,.7);outline-offset:1px}
-  .alloc-count{font-size:9.5px;font-weight:800;color:var(--text);font-variant-numeric:tabular-nums;line-height:1}
-  .alloc-bar-wrap{width:100%;max-width:64px;height:28px;border-radius:5px;background:rgba(148,163,184,.07);display:flex;align-items:flex-end;overflow:hidden}
-  .alloc-bar{width:100%;border-radius:4px 4px 1px 1px;transition:height .2s ease}
+  .alloc-bar-wrap{width:100%;max-width:44px;height:78px;border-radius:6px;background:rgba(148,163,184,.07);display:flex;align-items:flex-end;overflow:hidden}
+  .alloc-bar{width:100%;border-radius:5px 5px 1px 1px;transition:height .2s ease}
   .alloc-bar.hi{background:linear-gradient(180deg,#34d399,#059669)}
   .alloc-bar.mid{background:linear-gradient(180deg,#2dd4bf,#0d9488)}
   .alloc-bar.lo{background:linear-gradient(180deg,#38bdf8,#0284c7)}
-  .alloc-lbl{font-size:9.5px;font-weight:600;color:var(--secondary);line-height:1}
+  .alloc-lbl{font-size:9.5px;font-weight:700;color:var(--secondary);line-height:1.1;white-space:nowrap;font-variant-numeric:tabular-nums}
   .alloc-col.selected .alloc-lbl{color:var(--green-hi)}
 
   /* Day switcher toolbar */
@@ -1040,7 +1050,7 @@ function renderPlanPageHtml() {
   .day-title{font-size:13.5px;font-weight:800;letter-spacing:-.01em;color:var(--text)}
   .day-sub{font-size:11px;color:var(--muted);margin-left:6px;font-variant-numeric:tabular-nums}
   .tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
-  table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;min-width:740px}
+  table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;min-width:680px}
   th{
     font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;
     color:var(--muted);text-align:left;padding:7px 12px;
@@ -1052,7 +1062,7 @@ function renderPlanPageHtml() {
   th:first-child,td:first-child{padding-left:14px}
   th:last-child,td:last-child{padding-right:14px;text-align:right}
   th.r,td.r{text-align:right}
-  th.st-col,td.st-col{padding-left:18px}
+  th.st-col,td.st-col{padding-left:14px}
   tbody tr:last-child td{border-bottom:none}
   tr.next-slot{background:rgba(16,185,129,.06)}
   tr.next-slot td:first-child{box-shadow:inset 2px 0 0 #10b981}
@@ -1070,7 +1080,7 @@ function renderPlanPageHtml() {
   .src-tag{font-size:10px;color:var(--muted);margin-left:5px}
 
   /* Avoided Traps Drawer */
-  .traps-card{padding:0;overflow:hidden;margin-top:12px}
+  .traps-card{padding:0;overflow:hidden;margin:0}
   .traps-card details summary{
     list-style:none;cursor:pointer;padding:10px 14px;
     display:flex;align-items:center;justify-content:space-between;gap:10px;
@@ -1079,13 +1089,13 @@ function renderPlanPageHtml() {
   }
   .traps-card details summary::-webkit-details-marker{display:none}
   .traps-card details[open] summary{border-bottom:1px solid var(--hairline)}
-  .trap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;padding:12px 14px}
+  .trap-grid{display:flex;flex-direction:column;gap:7px;padding:10px 12px;max-height:420px;overflow-y:auto}
   .trap-item{
     background:rgba(15,23,42,.66);
     border:1px solid var(--hairline);
-    border-radius:8px;padding:9px 11px;font-size:11.5px;
+    border-radius:8px;padding:8px 10px;font-size:11.5px;
   }
-  .trap-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:3px}
+  .trap-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:2px}
 
   /* Unlock card */
   .unlock-wrap{min-height:92vh;display:grid;place-items:center;padding:24px 16px}
@@ -1105,13 +1115,19 @@ function renderPlanPageHtml() {
     box-shadow:0 12px 32px rgba(0,0,0,.45);display:none;
   }
 
+  @media (max-width:1240px){.cockpit{grid-template-columns:minmax(0,1fr) 340px}}
+  @media (max-width:1099px){
+    .cockpit{grid-template-columns:minmax(0,1fr)}
+    .cockpit-side{position:static}
+    .trap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));max-height:none}
+  }
   @media (max-width:1024px){.dna{grid-template-columns:repeat(3,minmax(0,1fr))}}
   @media (max-width:680px){
-    .wrap{padding:0 12px 32px}
+    .wrap{padding:10px 12px 32px}
     .topbar-inner{padding:8px 12px}
     .dna{grid-template-columns:repeat(2,minmax(0,1fr))}
     .dna .kpi:last-child{grid-column:span 2}
-    .alloc-grid{gap:4px;height:48px}
+    .alloc-grid{gap:4px}
     .seg{margin-left:0}
   }
 </style>
@@ -1160,10 +1176,17 @@ function renderPlanPageHtml() {
 
   <main class="wrap">
     <section id="dnaStrip" class="dna"></section>
-    <section id="allocStrip" class="glass alloc-card" style="display:none"></section>
-    <nav id="dayTabs" class="days" aria-label="Day filter and sort"></nav>
-    <section id="planDays"></section>
-    <section id="trapsBox" class="glass traps-card" style="display:none"></section>
+    <div class="cockpit">
+      <div class="cockpit-main">
+        <nav id="dayTabs" class="days" aria-label="Day filter and sort"></nav>
+        <section id="planDays"></section>
+      </div>
+      <aside class="cockpit-side">
+        <section id="allocStrip" class="glass alloc-card" style="display:none"></section>
+        <section id="shiftSummary" class="glass side-card" style="display:none"></section>
+        <section id="trapsBox" class="glass traps-card" style="display:none"></section>
+      </aside>
+    </div>
   </main>
 </div>
 <div id="toast" class="toast"></div>
@@ -1275,26 +1298,46 @@ function renderPlan() {
     + '<div class="glass kpi" style="--accent:#38bdf8"><div class="k">Duration Median</div><div class="v">' + esc((dna.median_duration_min ?? 0) + 'm') + '</div><div class="s">Graduated streams</div></div>'
     + '<div class="glass kpi" style="--accent:var(--amber)"><div class="k">Execution Rules</div><div class="v" style="font-size:17px">5–8m kill</div><div class="s">25m wrap · cut dead flow</div></div>';
 
-  // 7-bar daily allocation mini strip
+  // 7-bar daily allocation mini strip (sidebar)
   const allocEl = document.getElementById('allocStrip');
   const maxDayCoins = Math.max(1, ...p.days.map(d => d.target_coins || 0));
   allocEl.style.display = 'block';
-  allocEl.innerHTML = '<div class="alloc-head"><span class="alloc-title">Weekly Allocation Rhythm</span><span class="meta" style="margin:0">' + p.days.map(d => esc(d.weekday) + ' ' + d.target_coins).join(' · ') + '</span></div>'
+  allocEl.innerHTML = '<div class="alloc-head"><span class="alloc-title">Weekly Allocation Rhythm</span><span class="meta" style="margin:0">' + p.target_coins + ' coins</span></div>'
     + '<div class="alloc-grid" style="grid-template-columns:repeat(' + p.days.length + ',minmax(0,1fr))">'
     + p.days.map(d => {
         const avgSc = d.slots.length ? d.slots.reduce((a, s) => a + Number(s.score || 0), 0) / d.slots.length : 0;
-        const pct = d.target_coins > 0 ? Math.max(18, Math.round((d.target_coins / maxDayCoins) * 100)) : 6;
+        const pct = d.target_coins > 0 ? Math.max(14, Math.round((d.target_coins / maxDayCoins) * 100)) : 4;
         const barCls = avgSc >= 75 ? 'hi' : (avgSc >= 60 ? 'mid' : 'lo');
         return '<button type="button" class="alloc-col ' + (activeDay === d.date ? 'selected' : '') + '" data-day="' + esc(d.date) + '" title="Day ' + d.day_number + ' (' + esc(d.weekday) + '): ' + d.target_coins + ' coins · avg score ' + Math.round(avgSc) + '">'
-          + '<span class="alloc-count">' + d.target_coins + '</span>'
           + '<div class="alloc-bar-wrap"><div class="alloc-bar ' + barCls + '" style="height:' + pct + '%"></div></div>'
-          + '<span class="alloc-lbl">' + esc(d.weekday) + '</span></button>';
+          + '<span class="alloc-lbl">' + esc(d.weekday) + ' ' + d.target_coins + '</span></button>';
       }).join('')
     + '</div>';
   allocEl.querySelectorAll('button[data-day]').forEach(btn => btn.onclick = () => {
     activeDay = activeDay === btn.dataset.day ? 'all' : btn.dataset.day;
     renderPlan();
   });
+
+  // Shift summary / selected day stats (sidebar)
+  const shownDays = activeDay === 'all' ? p.days : p.days.filter(d => d.date === activeDay);
+  const sumSlots = shownDays.flatMap(d => d.slots || []);
+  const sumCoins = shownDays.reduce((a, d) => a + Number(d.target_coins || 0), 0);
+  const sumAvg = sumSlots.length ? Math.round(sumSlots.reduce((a, s) => a + Number(s.score || 0), 0) / sumSlots.length) : 0;
+  const sumPrime = sumSlots.filter(s => { const g = String(s.grade || '').toUpperCase(); return g === 'A' || g === 'A+'; }).length;
+  const sumFees = sumSlots.reduce((a, s) => a + Number(s.est_creator_fee_usd || 0), 0);
+  const quickDay = activeDay === 'all' ? p.days[0] : shownDays[0];
+  const ssEl = document.getElementById('shiftSummary');
+  ssEl.style.display = 'block';
+  ssEl.innerHTML = '<div class="side-head"><span class="alloc-title">Shift Summary</span><span class="pill info">' + (activeDay === 'all' ? 'All ' + p.days_count + ' Days' : ('Day ' + quickDay.day_number + ' · ' + esc(quickDay.weekday))) + '</span></div>'
+    + '<div class="sum-grid">'
+    + '<div class="sum-cell"><div class="sum-k">Coins</div><div class="sum-v">' + sumCoins + '</div></div>'
+    + '<div class="sum-cell"><div class="sum-k">Avg Score</div><div class="sum-v">' + sumAvg + '</div></div>'
+    + '<div class="sum-cell"><div class="sum-k">A / A+ Count</div><div class="sum-v" style="color:var(--green-hi)">' + sumPrime + '</div></div>'
+    + '<div class="sum-cell"><div class="sum-k">Est. Base Fees</div><div class="sum-v">' + esc(feeMoney(sumFees)) + '</div></div>'
+    + '</div>'
+    + (quickDay ? '<button type="button" class="primary send-day" id="sideSendDay" style="width:100%" data-date="' + esc(quickDay.date) + '">' + (activeDay === 'all' ? ('Send Day ' + quickDay.day_number + ' to LaunchBar') : 'Send Day to LaunchBar') + '</button>' : '');
+  const sideSendBtn = document.getElementById('sideSendDay');
+  if (sideSendBtn) sideSendBtn.onclick = () => sendSlotsToLaunchBar(sideSendBtn.dataset.date, null, sideSendBtn);
 
   // Day switcher + sort + clickable traps pill
   const trapCnt = (p.avoided_traps || []).length;
@@ -1318,7 +1361,6 @@ function renderPlan() {
   const day1 = p.days[0];
   const nextSlotIso = day1 ? (day1.slots.filter(s => Date.parse(s.slot_iso) > nowMs).sort((a, b) => Date.parse(a.slot_iso) - Date.parse(b.slot_iso))[0]?.slot_iso || null) : null;
 
-  const shownDays = activeDay === 'all' ? p.days : p.days.filter(d => d.date === activeDay);
   const pd = document.getElementById('planDays');
   pd.innerHTML = shownDays.map(d => {
     const orderedSlots = sortMode === 'score'
@@ -1348,7 +1390,7 @@ function renderPlan() {
     return '<article class="glass day-card">'
       + '<div class="day-head"><div><span class="day-title">Day ' + d.day_number + ' — ' + esc(d.weekday) + ' ' + esc(d.date) + '</span><span class="day-sub">· ' + d.target_coins + ' coins · ' + (d.source === 'forecast_72h' ? 'Live 72h forecast' : 'Extrapolated 7d pattern') + '</span></div>'
       + '<button type="button" class="primary send-day" data-date="' + esc(d.date) + '">Send Day to LaunchBar</button></div>'
-      + '<div class="tbl-wrap"><table><colgroup><col style="width:22%"><col style="width:11%"><col style="width:10%"><col style="width:9%"><col style="width:11%"><col style="width:10%"><col style="width:16%"><col style="width:11%"></colgroup><thead><tr><th>Dubai Time (GST)</th><th>Grade / Score</th><th class="r">Breakout</th><th class="r">Grad</th><th class="r">Med Vol</th><th class="r">Est Fee</th><th class="st-col">Status</th><th>Action</th></tr></thead><tbody>'
+      + '<div class="tbl-wrap"><table><colgroup><col style="width:23%"><col style="width:11%"><col style="width:10%"><col style="width:9%"><col style="width:11%"><col style="width:10%"><col style="width:15%"><col style="width:11%"></colgroup><thead><tr><th>Dubai Time (GST)</th><th>Grade / Score</th><th class="r">Breakout</th><th class="r">Grad</th><th class="r">Med Vol</th><th class="r">Est Fee</th><th class="st-col">Status</th><th>Action</th></tr></thead><tbody>'
       + (rows || '<tr><td colspan="8" style="color:var(--muted);padding:14px">No remaining future slots today.</td></tr>')
       + '</tbody></table></div></article>';
   }).join('');
@@ -1358,7 +1400,7 @@ function renderPlan() {
   const tb = document.getElementById('trapsBox');
   if (trapCnt > 0) {
     tb.style.display = 'block';
-    tb.innerHTML = '<details><summary><span>Avoided Trap Hours — ' + trapCnt + ' excluded from plan</span><span class="pill caution">Toggle</span></summary><div class="trap-grid">'
+    tb.innerHTML = '<details open><summary><span>Avoided Trap Hours — ' + trapCnt + ' excluded</span><span class="pill caution">Toggle</span></summary><div class="trap-grid">'
       + p.avoided_traps.map(t => {
           const isDev = t.type === 'DEV_PUMPED' || t.type === 'BOTH';
           return '<div class="trap-item ' + (isDev ? 'dev' : '') + '"><div class="trap-head"><strong>' + esc((t.weekday ? t.weekday + ' ' : '') + t.local_label) + '</strong><span class="pill ' + (isDev ? 'wait' : 'caution') + '">' + esc(t.type) + '</span></div><div style="color:var(--secondary)">' + esc(t.reason) + '</div></div>';
