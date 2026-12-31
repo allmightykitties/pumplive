@@ -996,12 +996,21 @@ function renderPlanPageHtml() {
   .cockpit{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:12px;align-items:start}
   .cockpit-main{min-width:0}
   .cockpit-side{position:sticky;top:64px;display:flex;flex-direction:column;gap:12px;min-width:0}
+  .cockpit.all-mode{display:flex;flex-direction:column;gap:12px}
+  .cockpit.all-mode .cockpit-side{
+    order:-1;position:static;
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;align-items:stretch;
+  }
+  .cockpit.all-mode .cockpit-main{width:100%}
+  .cockpit.all-mode .side-card{display:flex;flex-direction:column;justify-content:space-between}
+  .cockpit.all-mode .trap-grid{max-height:142px}
   .side-card{padding:11px 14px}
   .side-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
-  .sum-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
+  .sum-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}
   .sum-cell{background:rgba(5,8,15,.38);border:1px solid var(--hairline);border-radius:8px;padding:7px 10px}
   .sum-k{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
   .sum-v{font-size:16px;font-weight:800;letter-spacing:-.02em;color:var(--text);margin-top:2px;font-variant-numeric:tabular-nums;line-height:1.15}
+  .side-note{font-size:10px;color:var(--muted);text-align:center;margin-top:5px;font-variant-numeric:tabular-nums}
 
   /* 7-bar weekly allocation strip */
   .alloc-card{padding:11px 14px 10px;margin:0}
@@ -1118,8 +1127,8 @@ function renderPlanPageHtml() {
   @media (max-width:1240px){.cockpit{grid-template-columns:minmax(0,1fr) 340px}}
   @media (max-width:1099px){
     .cockpit{grid-template-columns:minmax(0,1fr)}
-    .cockpit-side{position:static}
-    .trap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));max-height:none}
+    .cockpit-side,.cockpit.all-mode .cockpit-side{position:static;display:flex;flex-direction:column}
+    .trap-grid,.cockpit.all-mode .trap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));max-height:none}
   }
   @media (max-width:1024px){.dna{grid-template-columns:repeat(3,minmax(0,1fr))}}
   @media (max-width:680px){
@@ -1176,7 +1185,7 @@ function renderPlanPageHtml() {
 
   <main class="wrap">
     <section id="dnaStrip" class="dna"></section>
-    <div class="cockpit">
+    <div id="cockpit" class="cockpit">
       <div class="cockpit-main">
         <nav id="dayTabs" class="days" aria-label="Day filter and sort"></nav>
         <section id="planDays"></section>
@@ -1263,12 +1272,23 @@ function gradeCls(g) {
   return 'd';
 }
 
+const fmtTrapTime = (t) => {
+  const raw = t?.local_hour != null ? Number(t.local_hour) : Number((String(t?.local_label || '').match(/(\d{1,2}):/) || [])[1]);
+  const prefix = t?.weekday ? t.weekday + ' • ' : '';
+  if (!Number.isFinite(raw) || raw < 0 || raw > 23) return prefix + String(t?.local_label || '');
+  const h12 = raw % 12 || 12;
+  const ap = raw < 12 ? 'AM' : 'PM';
+  return prefix + h12 + ':00–' + h12 + ':59 ' + ap + ' GST';
+};
+
 function renderPlan() {
   const p = planData;
   if (!p) return;
   if (!activeDay || (activeDay !== 'all' && !p.days.some(d => d.date === activeDay))) {
     activeDay = p.days[0]?.date || 'all';
   }
+  const cockpitEl = document.getElementById('cockpit');
+  if (cockpitEl) cockpitEl.classList.toggle('all-mode', activeDay === 'all');
   document.getElementById('planTitle').textContent = p.target_coins + '-Coin Plan';
   const v = String(p.readiness?.verdict || 'WAIT').toUpperCase();
   const mood = (v === 'SAFE' || v === 'GO') ? 'safe' : (v === 'CAUTION' ? 'caution' : 'wait');
@@ -1335,7 +1355,7 @@ function renderPlan() {
     + '<div class="sum-cell"><div class="sum-k">A / A+ Count</div><div class="sum-v" style="color:var(--green-hi)">' + sumPrime + '</div></div>'
     + '<div class="sum-cell"><div class="sum-k">Est. Base Fees</div><div class="sum-v">' + esc(feeMoney(sumFees)) + '</div></div>'
     + '</div>'
-    + (quickDay ? '<button type="button" class="primary send-day" id="sideSendDay" style="width:100%" data-date="' + esc(quickDay.date) + '">' + (activeDay === 'all' ? ('Send Day ' + quickDay.day_number + ' to LaunchBar') : 'Send Day to LaunchBar') + '</button>' : '');
+    + (quickDay ? '<div><button type="button" class="primary send-day" id="sideSendDay" style="width:100%" data-date="' + esc(quickDay.date) + '">Send Day ' + quickDay.day_number + ' to LaunchBar</button>' + (activeDay === 'all' ? '<div class="side-note">Next batch · ' + quickDay.target_coins + ' coin' + (quickDay.target_coins === 1 ? '' : 's') + '</div>' : '') + '</div>' : '');
   const sideSendBtn = document.getElementById('sideSendDay');
   if (sideSendBtn) sideSendBtn.onclick = () => sendSlotsToLaunchBar(sideSendBtn.dataset.date, null, sideSendBtn);
 
@@ -1400,10 +1420,10 @@ function renderPlan() {
   const tb = document.getElementById('trapsBox');
   if (trapCnt > 0) {
     tb.style.display = 'block';
-    tb.innerHTML = '<details open><summary><span>Avoided Trap Hours — ' + trapCnt + ' excluded</span><span class="pill caution">Toggle</span></summary><div class="trap-grid">'
+    tb.innerHTML = '<details open><summary><span>Avoided Trap Hours</span><span class="pill caution">' + trapCnt + ' excluded</span></summary><div class="trap-grid">'
       + p.avoided_traps.map(t => {
           const isDev = t.type === 'DEV_PUMPED' || t.type === 'BOTH';
-          return '<div class="trap-item ' + (isDev ? 'dev' : '') + '"><div class="trap-head"><strong>' + esc((t.weekday ? t.weekday + ' ' : '') + t.local_label) + '</strong><span class="pill ' + (isDev ? 'wait' : 'caution') + '">' + esc(t.type) + '</span></div><div style="color:var(--secondary)">' + esc(t.reason) + '</div></div>';
+          return '<div class="trap-item ' + (isDev ? 'dev' : '') + '"><div class="trap-head"><strong>' + esc(fmtTrapTime(t)) + '</strong><span class="pill ' + (isDev ? 'wait' : 'caution') + '">' + esc(t.type) + '</span></div><div style="color:var(--secondary)">' + esc(t.reason) + '</div></div>';
         }).join('')
       + '</div></details>';
   } else { tb.style.display = 'none'; }
